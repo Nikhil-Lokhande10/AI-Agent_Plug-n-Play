@@ -13,7 +13,12 @@ export const [KRISHI, SAHYADRI, VIDARBHA] = TENANTS.map((t) => t.id) as [string,
 export function movableClock(iso = '2026-11-15T10:00:00+05:30') {
   let now = Temporal.Instant.from(iso);
   const clock: Clock = { now: () => now };
-  return { clock, advance: (ms: number) => void (now = now.add({ milliseconds: ms })) };
+  return {
+    clock,
+    advance: (ms: number) => {
+      now = now.add({ milliseconds: ms });
+    },
+  };
 }
 
 export interface Env {
