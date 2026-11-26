@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["id", "columns", "rows", "rowCount", "truncated", "meta"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^ds_"
+    },
+    "columns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "label", "kind", "dataType", "unit", "decimals"],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "dimension"
+              },
+              {
+                "type": "string",
+                "const": "period"
+              },
+              {
+                "type": "string",
+                "const": "measure"
+              }
+            ]
+          },
+          "dataType": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "string"
+              },
+              {
+                "type": "string",
+                "const": "number"
+              },
+              {
+                "type": "string",
+                "const": "date"
+              }
+            ]
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decimals": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "rowCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "meta": {
+      "type": "object",
+      "required": ["grain", "orderBy"],
+      "properties": {
+        "grain": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "day"
+                },
+                {
+                  "type": "string",
+                  "const": "week"
+                },
+                {
+                  "type": "string",
+                  "const": "month"
+                },
+                {
+                  "type": "string",
+                  "const": "quarter"
+                },
+                {
+                  "type": "string",
+                  "const": "year"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "orderBy": {
+          "anyOf": [
+            {
+              "type": "object",
+              "required": ["by", "name", "direction"],
+              "properties": {
+                "by": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "metric"
+                    },
+                    {
+                      "type": "string",
+                      "const": "dimension"
+                    }
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "direction": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "asc"
+                    },
+                    {
+                      "type": "string",
+                      "const": "desc"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

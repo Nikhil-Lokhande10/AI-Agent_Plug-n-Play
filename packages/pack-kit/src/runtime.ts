@@ -1,0 +1,130 @@
+import {
+  type Catalog,
+  type CellValue,
+  type Clock,
+  createAjv,
+  type Dataset,
+  type Logger,
+  ResultBlockSchema,
+  type ToolResult,
+  WingmanError,
+} from '@wingman/shared';
+import type { PackManifest } from './manifest.js';
+import type { ToolSchemas } from './validate.js';
+
+export interface QueryRows {
+  fields: string[];
+  rows: CellValue[][];
+  rowCount: number;
+  truncated: boolean;
+  ms: number;
+}
+export type AllowedValues = { open: true } | { open: false; values: string[] };
+export interface RoleCheckResult {
+  ok: boolean;
+  failures: { code: string; detail: string }[];
+  warnings: string[];
+}
+export interface TableRef {
+  schema: string;
+  table: string;
+  tenantScoped: boolean;
+}
+
+/** The broker as a pack sees it: already bound to the caller's tenant. */
+export interface BrokerHandle {
+  readonly sourceName: string;
+  runReadOnly(q: { sql: string; params: unknown[]; rowCap: number }): Promise<QueryRows>;
+  /** Distinct values for a dimension, cached per (tenant, key). */
+  allowedValues(key: string, q: { sql: string; params: unknown[] }): Promise<AllowedValues>;
+  catalog(schemas: string[]): Promise<Catalog>;
+  checkRole(tables: TableRef[]): Promise<RoleCheckResult>;
+}
+
+export interface ToolContext {
+  runId: string;
+  tenant: { id: string; dataKey: string };
+  user: { ref: string };
+  clock: Clock;
+  logger: Logger;
+  config: unknown;
+  broker?: BrokerHandle;
+  signal: AbortSignal;
+}
+export type ToolHandler = (input: unknown, ctx: ToolContext) => Promise<ToolResult>;
+export type { Dataset, ToolResult };
+
+export type PlanCheck =
+  | { ok: true; request: unknown; notes: string[] }
+  | { repair: string[] }
+  | { clarify: { question: string; options: string[] } }
+  | { refuse: { reason: string } };
+
+export interface PlannerContribution {
+  toolName: string;
+  outputSchema: object;
+  catalogText: string;
+  fewShots: { user: string; assistant: string }[];
+  /** Semantic validation of a schema-valid planner output (01 §7.2), run by the core's repair loop. */
+  validate(output: unknown): Promise<PlanCheck>;
+}
+export type PlannerCtx = Omit<ToolContext, 'runId'>;
+export type SelfTestCtx = Omit<ToolContext, 'runId'>;
+export interface SelfTestResult {
+  ok: boolean;
+  checks: { name: string; ok: boolean; detail?: string }[];
+}
+
+export interface PackModule {
+  manifest: PackManifest;
+  tools: Record<string, ToolHandler>;
+  plannerContribution?: (ctx: PlannerCtx) => Promise<PlannerContribution>;
+  selfTest: (ctx: SelfTestCtx) => Promise<SelfTestResult>;
+}
+
+export interface LoadedPack {
+  manifest: PackManifest;
+  schemas: ToolSchemas;
+  module: PackModule;
+}
+
+/** The context with the broker removed unless the manifest asks for a connection. */
+export function packContext<T extends { broker?: BrokerHandle }>(manifest: PackManifest, ctx: T): T {
+  if (manifest.permissions.connections.length > 0) return ctx;
+  const { broker: _drop, ...rest } = ctx;
+  return rest as T;
+}
+
+const ajv = createAjv();
+const blockValid = ajv.compile(ResultBlockSchema);
+const compiled = new WeakMap<object, ReturnType<typeof ajv.compile>>();
+function validatorFor(schema: object) {
+  let v = compiled.get(schema);
+  if (!v) {
+    v = ajv.compile(schema);
+    compiled.set(schema, v);
+  }
+  return v;
+}
+
+/** The core's tool invoker: validate input, inject the broker only if permitted, call, validate output. */
+export async function invokeTool(
+  pack: LoadedPack,
+  toolName: string,
+  input: unknown,
+  ctx: ToolContext,
+): Promise<ToolResult> {
+  const entry = pack.manifest.tools.find((t) => t.name === toolName);
+  const handler = pack.module.tools[toolName];
+  const schemas = pack.schemas[toolName];
+  if (!entry || !handler || !schemas)
+    throw new WingmanError('PACK_INVALID', `unknown tool ${pack.manifest.id}.${toolName}`);
+  if (!validatorFor(schemas.input)(input))
+    throw new WingmanError('REQUEST_INVALID', `input for ${toolName} does not match its schema`);
+  const result = await handler(input, packContext(pack.manifest, ctx));
+  const allowed = new Set<string>(entry.resultBlocks);
+  const blocksOk = Array.isArray(result?.blocks) && result.blocks.every((b) => blockValid(b) && allowed.has(b.type));
+  if (!blocksOk || !validatorFor(schemas.output)(result))
+    throw new WingmanError('TOOL_OUTPUT_INVALID', `${pack.manifest.id}.${toolName} returned invalid output`);
+  return result;
+}

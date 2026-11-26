@@ -1,0 +1,78 @@
+import { BLOCK_TYPES } from '@wingman/shared';
+import Type, { type Static } from 'typebox';
+
+const strict = { additionalProperties: false } as const;
+const SchemaRef = Type.Object({}, { additionalProperties: true }); // inline JSON Schema or { $ref }
+
+export const ToolEntrySchema = Type.Object(
+  {
+    name: Type.String({ pattern: '^[a-z][a-z0-9_]{2,47}$' }),
+    description: Type.String({ minLength: 20, maxLength: 500 }),
+    risk: Type.Union([Type.Literal('read'), Type.Literal('write'), Type.Literal('destructive')]),
+    inputSchema: SchemaRef,
+    outputSchema: SchemaRef,
+    cache: Type.Object(
+      {
+        mode: Type.Union([Type.Literal('pure'), Type.Literal('ttl'), Type.Literal('none')]),
+        ttlSeconds: Type.Optional(Type.Integer({ exclusiveMinimum: 0 })),
+        optIn: Type.Optional(Type.Boolean()),
+        scope: Type.Optional(Type.Union([Type.Literal('tenant'), Type.Literal('user')])),
+        keyFields: Type.Optional(Type.Array(Type.String())),
+        sideEffects: Type.Boolean(),
+      },
+      strict,
+    ),
+    resultBlocks: Type.Array(Type.Union(BLOCK_TYPES.map((b) => Type.Literal(b))), { minItems: 1, uniqueItems: true }),
+    modelHint: Type.Optional(Type.String({ minLength: 1 })),
+  },
+  strict,
+);
+
+// id, version and engines.core are plain strings here: their own checks give their own error codes.
+export const ManifestSchema = Type.Object(
+  {
+    manifestVersion: Type.Literal(1),
+    id: Type.String({ minLength: 1 }),
+    name: Type.String({ minLength: 3, maxLength: 60 }),
+    version: Type.String({ minLength: 1 }),
+    publisher: Type.String({ minLength: 2, maxLength: 60 }),
+    description: Type.String({ minLength: 20, maxLength: 300 }),
+    engines: Type.Object({ core: Type.String({ minLength: 1 }) }, strict),
+    sku: Type.String({ pattern: '^(edition|addon):[a-z0-9-]+$' }),
+    roles: Type.Array(Type.Union([Type.Literal('data-source'), Type.Literal('visualizer')]), { uniqueItems: true }),
+    tools: Type.Array(ToolEntrySchema, { minItems: 1, maxItems: 20 }),
+    permissions: Type.Object(
+      {
+        connections: Type.Array(
+          Type.Object(
+            {
+              types: Type.Array(Type.Literal('postgres'), { minItems: 1 }),
+              access: Type.Literal('read-only'),
+            },
+            strict,
+          ),
+          { maxItems: 1 },
+        ),
+        egress: Type.Array(Type.String()),
+      },
+      strict,
+    ),
+    configSchema: Type.Object({ type: Type.Literal('object') }, { additionalProperties: true }),
+    skills: Type.Array(Type.String({ minLength: 1 })),
+    selfTest: Type.String({ pattern: '^[A-Za-z_$][A-Za-z0-9_$]*$' }),
+    evals: Type.Optional(
+      Type.Object(
+        {
+          sets: Type.Array(Type.String({ minLength: 1 }), { minItems: 1 }),
+          minAccuracy: Type.Number({ minimum: 0, maximum: 1 }),
+          minCoverage: Type.Number({ minimum: 0, maximum: 1 }),
+        },
+        strict,
+      ),
+    ),
+  },
+  strict,
+);
+
+export type PackManifest = Static<typeof ManifestSchema>;
+export type ToolEntry = Static<typeof ToolEntrySchema>;

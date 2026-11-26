@@ -1,0 +1,43 @@
+{
+  "manifestVersion": 1,
+  "id": "pdrl.charts",
+  "name": "Charts",
+  "version": "0.1.0",
+  "publisher": "PDRL",
+  "description": "Chooses a suitable chart for a dataset by rules and returns a validated Vega-Lite specification.",
+  "engines": {
+    "core": ">=0.1.0 <1.0.0"
+  },
+  "sku": "edition:data-assistant",
+  "roles": ["visualizer"],
+  "tools": [
+    {
+      "name": "recommend_chart",
+      "description": "Given a dataset's columns and rows, return the best chart as a Vega-Lite spec, or no chart when a table is clearer.",
+      "risk": "read",
+      "inputSchema": {
+        "$ref": "schemas/dataset.json"
+      },
+      "outputSchema": {
+        "$ref": "schemas/tool-result.json"
+      },
+      "cache": {
+        "mode": "pure",
+        "keyFields": ["datasetDigest"],
+        "sideEffects": false
+      },
+      "resultBlocks": ["chart"]
+    }
+  ],
+  "permissions": {
+    "connections": [],
+    "egress": []
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "skills": [],
+  "selfTest": "selfTest"
+}

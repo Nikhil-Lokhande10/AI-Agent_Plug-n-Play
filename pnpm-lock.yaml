@@ -40,7 +40,14 @@ importers:
 
   packages/llm: {}
 
-  packages/pack-kit: {}
+  packages/pack-kit:
+    dependencies:
+      '@wingman/shared':
+        specifier: workspace:*
+        version: link:../shared
+      typebox:
+        specifier: 1.4.7
+        version: 1.4.7
 
   packages/semantic: {}
 

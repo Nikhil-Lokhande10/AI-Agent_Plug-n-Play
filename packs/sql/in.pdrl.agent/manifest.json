@@ -1,0 +1,92 @@
+{
+  "manifestVersion": 1,
+  "id": "pdrl.sql",
+  "name": "Database Q&A",
+  "version": "0.1.0",
+  "publisher": "PDRL",
+  "description": "Answers questions about approved metrics from a PostgreSQL database, through a semantic layer.",
+  "engines": {
+    "core": ">=0.1.0 <1.0.0"
+  },
+  "sku": "edition:data-assistant",
+  "roles": ["data-source"],
+  "tools": [
+    {
+      "name": "query_metric",
+      "description": "Answer a question using approved metrics, optionally grouped by dimensions, filtered, and limited to a time range.",
+      "risk": "read",
+      "inputSchema": {
+        "$ref": "schemas/planner-output.json"
+      },
+      "outputSchema": {
+        "$ref": "schemas/tool-result.json"
+      },
+      "cache": {
+        "mode": "none",
+        "sideEffects": false
+      },
+      "resultBlocks": ["text", "kpi", "table", "sql", "provenance", "clarification", "refusal"],
+      "modelHint": "sql-planning"
+    },
+    {
+      "name": "list_metrics",
+      "description": "List the metrics and dimensions this user can ask about, with plain-language descriptions.",
+      "risk": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$ref": "schemas/tool-result.json"
+      },
+      "cache": {
+        "mode": "pure",
+        "keyFields": ["semanticLayerVersion", "tenant"],
+        "sideEffects": false
+      },
+      "resultBlocks": ["text", "table"]
+    }
+  ],
+  "permissions": {
+    "connections": [
+      {
+        "types": ["postgres"],
+        "access": "read-only"
+      }
+    ],
+    "egress": []
+  },
+  "configSchema": {
+    "type": "object",
+    "required": ["semanticLayerPath"],
+    "additionalProperties": false,
+    "properties": {
+      "semanticLayerPath": {
+        "type": "string",
+        "minLength": 1
+      },
+      "mode": {
+        "enum": ["strict"],
+        "default": "strict"
+      },
+      "maxRows": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000,
+        "default": 1000
+      },
+      "fewShotPath": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "skills": ["skills/choosing-metrics/SKILL.md"],
+  "selfTest": "selfTest",
+  "evals": {
+    "sets": ["evals/demo-ops.yaml"],
+    "minAccuracy": 0.85,
+    "minCoverage": 0.7
+  }
+}

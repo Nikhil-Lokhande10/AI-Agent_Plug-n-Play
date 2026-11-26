@@ -1,0 +1,49 @@
+{
+  "manifestVersion": 1,
+  "id": "test.minimal",
+  "name": "Minimal pack",
+  "version": "0.1.0",
+  "publisher": "PDRL",
+  "description": "A minimal pack used by the manifest validator tests.",
+  "engines": {
+    "core": ">=0.1.0 <1.0.0"
+  },
+  "sku": "edition:test",
+  "roles": [
+    "visualizer"
+  ],
+  "tools": [
+    {
+      "name": "do_thing",
+      "description": "Turns a dataset into a chart specification for display.",
+      "risk": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      },
+      "cache": {
+        "mode": "none",
+        "sideEffects": false
+      },
+      "resultBlocks": [
+        "text"
+      ]
+    }
+  ],
+  "permissions": {
+    "connections": [],
+    "egress": []
+  },
+  "configSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "skills": [],
+  "selfTest": "selfTest",
+  "unexpected": true
+}
