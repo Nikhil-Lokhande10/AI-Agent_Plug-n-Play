@@ -1,0 +1,293 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`compiler > snapshot 01-single-count-last-month 1`] = `
+{
+  "params": [
+    "completed",
+    "2026-10-01T00:00:00+05:30",
+    "2026-11-01T00:00:00+05:30",
+  ],
+  "sql": "SELECT COUNT(f."id") AS "flight_count"
+FROM "ops"."flights" AS f
+WHERE f."operator_id" = current_setting('app.tenant')::uuid
+  AND f."status" = $1::text
+  AND f."started_at" >= $2::timestamptz
+  AND f."started_at" < $3::timestamptz",
+}
+`;
+
+exports[`compiler > snapshot 02-flight-hours-by-district-last-month 1`] = `
+{
+  "params": [
+    "completed",
+    "2026-10-01T00:00:00+05:30",
+    "2026-11-01T00:00:00+05:30",
+    1000,
+  ],
+  "sql": "SELECT f."district" AS "district",
+       (SUM(f."duration_min"))::numeric / 60 AS "flight_hours"
+FROM "ops"."flights" AS f
+WHERE f."operator_id" = current_setting('app.tenant')::uuid
+  AND f."status" = $1::text
+  AND f."started_at" >= $2::timestamptz
+  AND f."started_at" < $3::timestamptz
+GROUP BY 1
+ORDER BY 2 DESC NULLS LAST, 1 ASC
+LIMIT $4::int",
+}
+`;
+
+exports[`compiler > snapshot 03-top5-pilots-by-hours 1`] = `
+{
+  "params": [
+    "completed",
+    "2026-01-01T00:00:00+05:30",
+    "2026-11-16T00:00:00+05:30",
+    5,
+  ],
+  "sql": "SELECT p."name" AS "pilot_name",
+       (SUM(f."duration_min"))::numeric / 60 AS "flight_hours"
+FROM "ops"."flights" AS f
+JOIN "ops"."pilots" AS p ON f."pilot_id" = p."id"
+WHERE f."operator_id" = current_setting('app.tenant')::uuid
+  AND p."operator_id" = current_setting('app.tenant')::uuid
+  AND f."status" = $1::text
+  AND f."started_at" >= $2::timestamptz
+  AND f."started_at" < $3::timestamptz
+GROUP BY 1
+ORDER BY 2 DESC NULLS LAST, 1 ASC
+LIMIT $4::int",
+}
+`;
+
+exports[`compiler > snapshot 04-spray-time-via-flights 1`] = `
+{
+  "params": [
+    "2026-07-01T00:00:00+05:30",
+    "2026-10-01T00:00:00+05:30",
+  ],
+  "sql": "SELECT SUM(s."sprayed_area_ha") AS "sprayed_area_ha"
+FROM "ops"."spray_jobs" AS s
+JOIN "ops"."flights" AS f ON s."flight_id" = f."id"
+WHERE s."operator_id" = current_setting('app.tenant')::uuid
+  AND f."operator_id" = current_setting('app.tenant')::uuid
+  AND f."started_at" >= $1::timestamptz
+  AND f."started_at" < $2::timestamptz",
+}
+`;
+
+exports[`compiler > snapshot 05-ratio-mixed-filters 1`] = `
+{
+  "params": [
+    "aborted",
+    "2026-10-01T00:00:00+05:30",
+    "2026-11-01T00:00:00+05:30",
+  ],
+  "sql": "SELECT ((COUNT(f."id") FILTER (WHERE f."status" = $1::text))::numeric * 100 / NULLIF((COUNT(f."id"))::numeric, 0)) AS "abort_rate_pct"
+FROM "ops"."flights" AS f
+WHERE f."operator_id" = current_setting('app.tenant')::uuid
+  AND f."started_at" >= $2::timestamptz
+  AND f."started_at" < $3::timestamptz",
+}
+`;
+
+exports[`compiler > snapshot 06-ratio-no-filters 1`] = `
+{
+  "params": [
+    "2026-01-01T00:00:00+05:30",
+    "2026-11-16T00:00:00+05:30",
+    1000,
+  ],
+  "sql": "SELECT s."chemical" AS "chemical",
+       ((SUM(s."litres_used"))::numeric * 1 / NULLIF((SUM(s."sprayed_area_ha"))::numeric, 0)) AS "litres_per_ha"
+FROM "ops"."spray_jobs" AS s
+JOIN "ops"."flights" AS f ON s."flight_id" = f."id"
+WHERE s."operator_id" = current_setting('app.tenant')::uuid
+  AND f."operator_id" = current_setting('app.tenant')::uuid
+  AND f."started_at" >= $1::timestamptz
+  AND f."started_at" < $2::timestamptz
+GROUP BY 1
+ORDER BY 2 DESC NULLS LAST, 1 ASC
+LIMIT $3::int",
+}
+`;
+
+exports[`compiler > snapshot 07-two-metrics-shared-filter 1`] = `
+{
+  "params": [
+    "completed",
+    "2026-11-01T00:00:00+05:30",
+    "2026-11-16T00:00:00+05:30",
+    1000,
+  ],
+  "sql": "SELECT f."district" AS "district",
+       (SUM(f."duration_min"))::numeric / 60 AS "flight_hours",
+       COUNT(f."id") AS "flight_count"
+FROM "ops"."flights" AS f
+WHERE f."operator_id" = current_setting('app.tenant')::uuid
+  AND f."status" = $1::text
+  AND f."started_at" >= $2::timestamptz
+  AND f."started_at" < $3::timestamptz
+GROUP BY 1
+ORDER BY 2 DESC NULLS LAST, 1 ASC
+LIMIT $4::int",
+}
+`;
+
+exports[`compiler > snapshot 08-two-metrics-different-filters 1`] = `
+{
+  "params": [
+    "completed",
+    "aborted",
+    "2026-01-01T00:00:00+05:30",
+    "2026-11-16T00:00:00+05:30",
+  ],
+  "sql": "SELECT COUNT(f."id") FILTER (WHERE f."status" = $1::text) AS "flight_count",
+       COUNT(f."id") FILTER (WHERE f."status" = $2::text) AS "aborted_flight_count"
+FROM "ops"."flights" AS f
+WHERE f."operator_id" = current_setting('app.tenant')::uuid
+  AND f."started_at" >= $3::timestamptz
+  AND f."started_at" < $4::timestamptz",
+}
+`;
+
+exports[`compiler > snapshot 09-month-grain-timestamptz 1`] = `
+{
+  "params": [
+    "Asia/Kolkata",
+    "2026-01-01T00:00:00+05:30",
+    "2026-11-16T00:00:00+05:30",
+    1000,
+  ],
+  "sql": "SELECT (date_trunc('month', f."started_at" AT TIME ZONE $1::text))::date AS "period",
+       SUM(s."litres_used") AS "litres_used"
+FROM "ops"."spray_jobs" AS s
+JOIN "ops"."flights" AS f ON s."flight_id" = f."id"
+WHERE s."operator_id" = current_setting('app.tenant')::uuid
+  AND f."operator_id" = current_setting('app.tenant')::uuid
+  AND f."started_at" >= $2::timestamptz
+  AND f."started_at" < $3::timestamptz
+GROUP BY 1
+ORDER BY 1 ASC
+LIMIT $4::int",
+}
+`;
+
+exports[`compiler > snapshot 10-month-grain-date 1`] = `
+{
+  "params": [
+    "2026-01-01",
+    "2026-11-16",
+    1000,
+  ],
+  "sql": "SELECT (date_trunc('month', m."performed_on"::timestamp))::date AS "period",
+       SUM(m."cost_inr") AS "maintenance_cost_inr"
+FROM "ops"."maintenance_events" AS m
+WHERE m."operator_id" = current_setting('app.tenant')::uuid
+  AND m."performed_on" >= $1::date
+  AND m."performed_on" < $2::date
+GROUP BY 1
+ORDER BY 1 ASC
+LIMIT $3::int",
+}
+`;
+
+exports[`compiler > snapshot 11-two-hop-join 1`] = `
+{
+  "params": [
+    "2026-01-01T00:00:00+05:30",
+    "2026-11-16T00:00:00+05:30",
+    "agri",
+    1000,
+  ],
+  "sql": "SELECT i."category" AS "incident_category",
+       COUNT(i."id") AS "incident_count"
+FROM "ops"."incidents" AS i
+JOIN "ops"."flights" AS f ON i."flight_id" = f."id"
+JOIN "ops"."drones" AS d ON f."drone_id" = d."id"
+WHERE i."operator_id" = current_setting('app.tenant')::uuid
+  AND f."operator_id" = current_setting('app.tenant')::uuid
+  AND d."operator_id" = current_setting('app.tenant')::uuid
+  AND i."occurred_at" >= $1::timestamptz
+  AND i."occurred_at" < $2::timestamptz
+  AND d."category" = $3::text
+GROUP BY 1
+ORDER BY 2 DESC NULLS LAST, 1 ASC
+LIMIT $4::int",
+}
+`;
+
+exports[`compiler > snapshot 12-in-and-not-in 1`] = `
+{
+  "params": [
+    "completed",
+    "2026-10-01T00:00:00+05:30",
+    "2026-11-01T00:00:00+05:30",
+    [
+      "Nashik",
+      "Jalgaon",
+    ],
+    [
+      "training",
+    ],
+  ],
+  "sql": "SELECT COUNT(f."id") AS "flight_count"
+FROM "ops"."flights" AS f
+WHERE f."operator_id" = current_setting('app.tenant')::uuid
+  AND f."status" = $1::text
+  AND f."started_at" >= $2::timestamptz
+  AND f."started_at" < $3::timestamptz
+  AND f."district" = ANY($4::text[])
+  AND f."mission_type" <> ALL($5::text[])",
+}
+`;
+
+exports[`compiler > snapshot 13-non-time-metric 1`] = `
+{
+  "params": [
+    "active",
+  ],
+  "sql": "SELECT COUNT(d."id") AS "active_drone_count"
+FROM "ops"."drones" AS d
+WHERE d."operator_id" = current_setting('app.tenant')::uuid
+  AND d."status" = $1::text",
+}
+`;
+
+exports[`compiler > snapshot 14-dimension-plus-grain 1`] = `
+{
+  "params": [
+    "Asia/Kolkata",
+    "2026-01-01T00:00:00+05:30",
+    "2026-11-16T00:00:00+05:30",
+    1000,
+  ],
+  "sql": "SELECT i."severity" AS "incident_severity",
+       (date_trunc('month', i."occurred_at" AT TIME ZONE $1::text))::date AS "period",
+       COUNT(i."id") AS "incident_count"
+FROM "ops"."incidents" AS i
+WHERE i."operator_id" = current_setting('app.tenant')::uuid
+  AND i."occurred_at" >= $2::timestamptz
+  AND i."occurred_at" < $3::timestamptz
+GROUP BY 1, 2
+ORDER BY 2 ASC, 1 ASC
+LIMIT $4::int",
+}
+`;
+
+exports[`compiler > snapshot 15-all-time 1`] = `
+{
+  "params": [
+    "completed",
+    1000,
+  ],
+  "sql": "SELECT f."district" AS "district",
+       COUNT(f."id") AS "flight_count"
+FROM "ops"."flights" AS f
+WHERE f."operator_id" = current_setting('app.tenant')::uuid
+  AND f."status" = $1::text
+GROUP BY 1
+ORDER BY 2 DESC NULLS LAST, 1 ASC
+LIMIT $2::int",
+}
+`;

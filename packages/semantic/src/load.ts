@@ -172,6 +172,7 @@ export function parseSemanticLayer(text: string, catalog: Catalog): LoadedLayer 
     const e = layer.entities[entityName];
     if (!e) return issue('ENTITY_UNKNOWN', at, `entity "${entityName}" does not exist`);
     if (!IDENT.test(col)) return issue('IDENT_INVALID', at, `"${col}" is not a plain identifier`);
+    if (!catalog.columns.some((c) => c.schema === e.schema && c.table === e.table)) return; // reported as TABLE_MISSING
     const t = colType(e, col);
     if (t === undefined) return issue('COLUMN_MISSING', at, `column ${e.schema}.${e.table}.${col} does not exist`);
     if (types && !types.includes(t))
@@ -206,17 +207,20 @@ export function parseSemanticLayer(text: string, catalog: Catalog): LoadedLayer 
 
   // 3: joins
   const names = Object.keys(layer.entities);
-  layer.joins.forEach((j, i) => {
+  for (const [i, j] of layer.joins.entries()) {
     const at = `/joins/${i}`;
     const from = layer.entities[j.from];
     const to = layer.entities[j.to];
-    if (!from || !to) return issue('ENTITY_UNKNOWN', at, `join ${j.from} -> ${j.to} names an unknown entity`);
+    if (!from || !to) {
+      issue('ENTITY_UNKNOWN', at, `join ${j.from} -> ${j.to} names an unknown entity`);
+      continue;
+    }
     needColumn(j.from, j.fromColumn, `${at}/fromColumn`);
     needColumn(j.to, j.toColumn, `${at}/toColumn`);
     const a = colType(from, j.fromColumn);
     const b = colType(to, j.toColumn);
     if (a && b && a !== b) issue('TYPE_MISMATCH', at, `join columns have different types (${a} vs ${b})`);
-  });
+  }
   const { paths, issues: graphIssues } = joinPaths(
     names,
     layer.joins.filter((j) => layer.entities[j.from] && layer.entities[j.to]),
