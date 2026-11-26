@@ -1,0 +1,44 @@
+# Few-shot examples for the planner (02 §4.7). Never graded; never copied from a graded set.
+# Omitted fields default to null / []. Dates are relative to the injected "today" (2026-11-15).
+version: 1
+items:
+  - question: "How many survey flights did we complete in March?"
+    output:
+      kind: query
+      query:
+        metrics: [flight_count]
+        filters: [{ dimension: mission_type, op: eq, values: [survey] }]
+        timeRange: { type: absolute, from: "2026-03-01", to: "2026-03-31" }
+  - question: "Litres used by crop last month"
+    output:
+      kind: query
+      query:
+        metrics: [litres_used]
+        dimensions: [crop]
+        timeRange: { type: relative, token: last_month }
+  - question: "Top 3 districts by flight hours in the past 30 days"
+    output:
+      kind: query
+      query:
+        metrics: [flight_hours]
+        dimensions: [district]
+        timeRange: { type: relative, token: last_n_days, n: 30 }
+        orderBy: { by: metric, name: flight_hours, direction: desc }
+        limit: 3
+  - question: "Number of incidents per month this year"
+    output:
+      kind: query
+      query:
+        metrics: [incident_count]
+        timeGrain: month
+        timeRange: { type: relative, token: this_year }
+  - question: "What's our profit margin?"
+    output:
+      kind: cannot_answer
+      reason: "Profit isn't available — I can answer questions about flights, spraying, incidents and maintenance."
+  - question: "How much did each pilot do last week?"
+    output:
+      kind: clarify
+      clarification:
+        question: "Which measure do you want per pilot?"
+        options: ["Flight hours", "Completed flights", "Distance flown"]

@@ -175,6 +175,16 @@ importers:
       '@wingman/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
+    devDependencies:
+      '@wingman/broker':
+        specifier: workspace:*
+        version: link:../../packages/broker
+      '@wingman/demo':
+        specifier: workspace:*
+        version: link:../../packages/demo
 
 packages:
 

@@ -109,28 +109,7 @@
         "grain": {
           "anyOf": [
             {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "const": "day"
-                },
-                {
-                  "type": "string",
-                  "const": "week"
-                },
-                {
-                  "type": "string",
-                  "const": "month"
-                },
-                {
-                  "type": "string",
-                  "const": "quarter"
-                },
-                {
-                  "type": "string",
-                  "const": "year"
-                }
-              ]
+              "enum": ["day", "week", "month", "quarter", "year"]
             },
             {
               "type": "null"

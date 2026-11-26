@@ -2,7 +2,7 @@ import Type, { type Static } from 'typebox';
 import { CellValueSchema, ColumnSchema, ResultBlockSchema } from './blocks.js';
 
 export const GRAINS = ['day', 'week', 'month', 'quarter', 'year'] as const;
-export const GrainSchema = Type.Union(GRAINS.map((g) => Type.Literal(g)));
+export const GrainSchema = Type.Enum(GRAINS);
 export type Grain = (typeof GRAINS)[number];
 
 export const OrderBySchema = Type.Object(

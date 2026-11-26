@@ -1,4 +1,4 @@
-import type { PlannerOutput } from './types.js';
+import type { PlannerOutput, PlannerQuery, TimeRange } from './types.js';
 
 /** 01 §7.1 consistency rules, checked after schema validation. Each message is repairable. */
 export function consistencyProblems(o: PlannerOutput): string[] {
@@ -26,4 +26,40 @@ export function consistencyProblems(o: PlannerOutput): string[] {
     if (t.token !== null || t.n !== null) p.push('an absolute timeRange needs "token" and "n" to be null.');
   }
   return p;
+}
+
+type PartialQuery = Partial<Omit<PlannerQuery, 'timeRange'>> & {
+  metrics: string[];
+  timeRange?: Partial<TimeRange> & Pick<TimeRange, 'type'>;
+};
+
+/** Pad a short-hand query (golden sets, few-shots) to the full planner shape: omitted → null / []. */
+export function padQuery(p: PartialQuery): PlannerQuery {
+  const t = p.timeRange;
+  return {
+    metrics: p.metrics,
+    dimensions: p.dimensions ?? [],
+    filters: p.filters ?? [],
+    timeRange: t
+      ? { type: t.type, token: t.token ?? null, n: t.n ?? null, from: t.from ?? null, to: t.to ?? null }
+      : null,
+    timeGrain: p.timeGrain ?? null,
+    orderBy: p.orderBy ?? null,
+    limit: p.limit ?? null,
+  };
+}
+
+/** Pad a short-hand planner output. */
+export function padOutput(o: {
+  kind: PlannerOutput['kind'];
+  query?: PartialQuery | null;
+  clarification?: PlannerOutput['clarification'];
+  reason?: string | null;
+}): PlannerOutput {
+  return {
+    kind: o.kind,
+    query: o.query ? padQuery(o.query) : null,
+    clarification: o.clarification ?? null,
+    reason: o.reason ?? null,
+  };
 }
