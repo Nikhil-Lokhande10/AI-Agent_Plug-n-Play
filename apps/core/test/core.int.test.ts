@@ -77,6 +77,14 @@ const script = new Map<string, unknown>([
     out({ kind: 'query', query: { metrics: ['flight_hours'], dimensions: ['pilot_name'], timeRange: TY } }),
   ],
   [key('bad json please'), 'not an object'],
+  [key('drop it'), out({ kind: 'query', query: { metrics: ['flight_count; DROP TABLE ops.flights'] } })],
+  [
+    key('long value'),
+    out({
+      kind: 'query',
+      query: { metrics: ['flight_count'], filters: [{ dimension: 'district', op: 'eq', values: ['x'.repeat(101)] }] },
+    }),
+  ],
 ]);
 
 let h: Harness & { stop(): Promise<void> };
@@ -141,6 +149,17 @@ describe('core loop with the scripted planner (02 §7.2)', () => {
     expect(blocks(bad)[0]).toEqual({ type: 'refusal', reason: "I couldn't map that question to an approved metric." });
     expect(h.model.calls.length - before).toBe(3);
     expect(bad.at(-1)?.data).toMatchObject({ outcome: 'refused', llm: { calls: 3 } });
+  });
+
+  it('SQL safety (02 §7.4 items 2 and 4): an injected metric name or an over-long value is repaired, then refused, never compiled', async () => {
+    for (const q of ['drop it', 'long value']) {
+      const before = h.model.calls.length;
+      const f = await ask(h, await newConversation(h), q);
+      expect(blocks(f).map((b) => b.type)).toEqual(['refusal']);
+      expect(h.model.calls.length - before).toBe(3);
+      expect(h.model.calls.at(-1)?.messages.at(-1)?.content).toMatch(/^Your output had these problems:/);
+    }
+    expect(h.logs()).not.toContain('DROP TABLE');
   });
 
   it('a script miss fails safely with a Problem and no internals', async () => {
