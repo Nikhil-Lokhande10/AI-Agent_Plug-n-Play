@@ -3,6 +3,7 @@ import type { BrokerHandle } from '@wingman/pack-kit';
 import {
   compileAllowedValues,
   type LoadedLayer,
+  layerSchemas,
   loadSemanticLayer,
   type PlannerOutput,
   padOutput,
@@ -24,11 +25,7 @@ export function getLayer(config: SqlConfig, broker: BrokerHandle): Promise<Loade
   let p = layers.get(config.semanticLayerPath);
   if (!p) {
     p = (async () => {
-      const raw = parse(readFileSync(config.semanticLayerPath, 'utf8')) as {
-        entities?: Record<string, { schema: string }>;
-      };
-      const schemas = [...new Set(Object.values(raw.entities ?? {}).map((e) => e.schema))];
-      return loadSemanticLayer(config.semanticLayerPath, await broker.catalog(schemas));
+      return loadSemanticLayer(config.semanticLayerPath, await broker.catalog(layerSchemas(config.semanticLayerPath)));
     })();
     layers.set(config.semanticLayerPath, p);
     p.catch(() => layers.delete(config.semanticLayerPath));

@@ -1,0 +1,72 @@
+import { bigserial, char, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+
+// wingman_core (01 §18). RLS on the core DB itself is a Milestone 2 item: every core query filters by tenant_id.
+export const wingman = pgSchema('wingman');
+const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'string' });
+
+export const tenants = wingman.table('tenants', {
+  id: uuid('id').primaryKey(),
+  slug: text('slug').notNull().unique(),
+  displayName: text('display_name').notNull(),
+  dataTenantKey: text('data_tenant_key').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const conversations = wingman.table('conversations', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => tenants.id),
+  userRef: text('user_ref').notNull(),
+  createdAt: ts('created_at').notNull(),
+  updatedAt: ts('updated_at').notNull(),
+});
+
+export const contextRecords = wingman.table('context_records', {
+  conversationId: uuid('conversation_id')
+    .primaryKey()
+    .references(() => conversations.id),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => tenants.id),
+  lastRequest: jsonb('last_request'),
+  lastDatasetId: text('last_dataset_id'),
+  pendingClarification: jsonb('pending_clarification'),
+  updatedAt: ts('updated_at').notNull(),
+});
+
+export const runs = wingman.table('runs', {
+  id: uuid('id').primaryKey(),
+  conversationId: uuid('conversation_id')
+    .notNull()
+    .references(() => conversations.id),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => tenants.id),
+  userRef: text('user_ref').notNull(),
+  questionDigest: text('question_digest').notNull(),
+  questionText: text('question_text'),
+  status: text('status').notNull(),
+  outcome: text('outcome'),
+  plannerOutput: jsonb('planner_output'),
+  validatedRequest: jsonb('validated_request'),
+  sqlDigest: text('sql_digest'),
+  rowCount: integer('row_count'),
+  timings: jsonb('timings'),
+  llm: jsonb('llm'),
+  createdAt: ts('created_at').notNull(),
+  finishedAt: ts('finished_at'),
+});
+
+export const auditLog = wingman.table('audit_log', {
+  seq: bigserial('seq', { mode: 'number' }).primaryKey(),
+  id: uuid('id').notNull(),
+  at: ts('at').notNull(),
+  tenantId: uuid('tenant_id').notNull(),
+  actor: text('actor').notNull(),
+  action: text('action').notNull(),
+  runId: uuid('run_id'),
+  payload: jsonb('payload').notNull(),
+  prevHash: char('prev_hash', { length: 64 }).notNull(),
+  hash: char('hash', { length: 64 }).notNull(),
+});

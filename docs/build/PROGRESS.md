@@ -48,6 +48,34 @@
 - **LLM gateway:** the Anthropic provider is skipped (no v2.1 gateway exists); selecting it gives CONFIG_INVALID.
 - Dependencies added since Step 0: pg 8.23.1 (MIT), @types/pg 8.23.1, yaml 2.9.1 (ISC), testcontainers + @testcontainers/postgresql 11.14.0 (MIT).
 
+## Steps 4–8 (2026-11-26)
+
+- **Step 4, semantic:** loader with every 01 §6.2 rule (codes such as `AMBIGUOUS_JOIN_PATH`, `RLS_MISSING`; all failures reported together), date resolver (all §8.3 rows and the three extra cases), request validation (01 §7.2), SQL compiler (15 snapshots, worked example §9.3 matched character for character, 500-request property test with hostile values). 84 tests, 95.6% line coverage.
+- **Step 5, broker:** `runReadOnly` exactly as 01 §10.2; reader-role check with every 01 §10.3 code; live catalog reader; per-tenant allowed-values cache (10 min, keyed by tenant). 25 Testcontainers tests, 94.8% coverage.
+- **Step 6, audit:** hash chain per 01 §19; 1,000-entry chain, edit/delete/reorder detection, 20 concurrent writers. 100% coverage.
+- **Step 7, LLM gateway and packs:** `ollama`, `openai_compat` and `scripted` providers (24 tests); sql pack (`query_metric`, `list_metrics`, planner contribution, selfTest; conformance passes); charts pack (32 tests; conformance passes).
+- **Step 8, core:** Fastify app, agent loop with the repair loop (≤ 3 model calls, 60 s), conversation context (follow-ups, clarification answers by text or number), SSE, dev identity, `/health`, the dev playground and a CLI with `demo seed`, `db check-role`, `pack validate`, `audit verify`. 17 core tests (API end to end, leak checks, tenant isolation item 8). Verified live with Ollama `qwen2.5-coder:7b`: cold first call 56 s (model load), then about 10 s per question with one model call.
+
+### Decisions in steps 4–8
+
+- **Truncation detection:** the sql pack compiles with `maxRows + 1` and asks the broker for `maxRows` rows, so a full result can be told from a cut one (with an inner `LIMIT maxRows` the broker could never see the extra row). The SQL block therefore shows `LIMIT 1001`.
+- **Chart order:** 01 §13 says "after the table"; 02 §7.6 says last. Charts are emitted after provenance, which satisfies both.
+- **PREVIOUS REQUEST** is rendered as RFC 8785 canonical JSON, because JSONB reorders keys and the planner prompt (and scripted keys) must not change with storage.
+- **Clarification answers** send the planner `"<original question>
+The user chose: <option>"` with the original previous request.
+- **Pending clarifications** store the original question text in `context_records` (user text, never row values).
+- **Playground CSP** is strict (`script-src 'self'`, no `unsafe-eval`): `vega-interpreter` ships only as ESM, so `/dev/vendor/vega-interpreter.js` serves it rebound to the vega UMD global. The playground script is an external file (`/dev/playground.js`) because the CSP forbids inline scripts.
+- **No `@fastify/static`:** the dev routes serve a fixed allow-list of five files with `readFileSync`; nothing else is reachable.
+- **Core boots migrations** (forward-only, Drizzle journal in schema `drizzle`) and, in dev mode, upserts the three demo tenants; `wingman demo seed` does the same so the clean-start order works.
+- **Core tenant IDs** equal the operator UUIDs (`data_tenant_key`).
+- `vega-interpreter` 2.3.2 (BSD-3-Clause), `canonicalize` 5.1.0 (Apache-2.0), drizzle-orm 0.45.4 / drizzle-kit 0.31.11 (Apache-2.0), fastify 5.12.8 (MIT), commander 15.1.0 (MIT), vega 6.4.0 / vega-lite 6.5.0 / vega-embed 7.4.0 (BSD-3-Clause) added.
+- `semantic.padQuery`/`padOutput` pad short-hand requests (few-shots, golden sets) to the full planner shape.
+
+### Open questions for the STOP review
+
+1. **Unknown values with a real model:** for "Show flights in Pune last month" `qwen2.5-coder:7b` returned `cannot_answer` itself, so no clarification listing krishi's districts was shown. The validator does produce that clarification when the planner passes the value through (tested with the scripted planner). A one-line prompt rule ("if a value is not in the listed values, still put it in filters as the user wrote it; the system will ask the user") would fix it, but prompt changes must be measured on the dev split (02 §5), so it waits for step 10.
+2. **Latency:** about 10 s warm on the 6 GB laptop GPU with ~2,300 prompt tokens (catalog plus six few-shots). The 3 s p50 goal looks unreachable on this GPU; to be measured properly in step 10.
+
 ## Ideas for later
 
 (none yet)

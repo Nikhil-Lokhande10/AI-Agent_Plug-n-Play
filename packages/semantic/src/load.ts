@@ -313,3 +313,9 @@ export function timeColumn(
 }
 
 export type { Expr };
+
+/** The database schemas a layer file uses, for reading the catalog before a full load. */
+export function layerSchemas(path: string): string[] {
+  const raw = parse(readFileSync(path, 'utf8')) as { entities?: Record<string, { schema?: unknown }> };
+  return [...new Set(Object.values(raw?.entities ?? {}).map((e) => String(e?.schema)))];
+}

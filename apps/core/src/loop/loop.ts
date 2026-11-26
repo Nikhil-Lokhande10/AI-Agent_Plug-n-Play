@@ -1,0 +1,256 @@
+import { appendAudit } from '@wingman/audit';
+import type { Broker } from '@wingman/broker';
+import type { ChatModel } from '@wingman/llm';
+import { invokeTool, type ToolContext } from '@wingman/pack-kit';
+import {
+  type Clock,
+  type Dataset,
+  type Logger,
+  monotonicMs,
+  newId,
+  type Problem,
+  type ResultBlock,
+  sha256,
+  type ToolResult,
+  toProblem,
+  WingmanError,
+} from '@wingman/shared';
+import { eq } from 'drizzle-orm';
+import type pg from 'pg';
+import { type DatasetCache, interpret, loadContext, saveContext } from '../context/index.js';
+import { type CoreDb, schema } from '../db/index.js';
+import type { Identity } from '../identity/index.js';
+import { type RegisteredPack, type Registry, selectTools } from '../registry/index.js';
+import { plan } from './planner.js';
+
+export type SseEvent =
+  | { event: 'run.started'; data: { runId: string; conversationId: string } }
+  | { event: 'block'; data: { runId: string; block: ResultBlock } }
+  | { event: 'run.completed'; data: { runId: string; outcome: Outcome; timings: Timings; llm: LlmUsage } }
+  | { event: 'run.failed'; data: { runId: string; problem: Problem } };
+type Outcome = 'answered' | 'clarified' | 'refused' | 'failed';
+interface Timings {
+  planMs: number;
+  queryMs: number;
+  totalMs: number;
+}
+interface LlmUsage {
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  provider: string;
+  model: string;
+}
+
+export interface LoopDeps {
+  db: CoreDb;
+  corePool: pg.Pool;
+  broker: Broker;
+  registry: Registry;
+  modelFor: (hint: string | undefined) => ChatModel;
+  clock: Clock;
+  logger: Logger;
+  datasets: DatasetCache<Dataset>;
+  storeQuestionText: boolean;
+  runTimeoutMs?: number;
+}
+
+/** 01 §13: one message in, a stream of result blocks out. */
+export async function* handleMessage(
+  input: { conversationId: string; text: string },
+  identity: Identity,
+  deps: LoopDeps,
+): AsyncGenerator<SseEvent> {
+  const runId = newId();
+  const started = monotonicMs();
+  const log = deps.logger.child({ runId, tenant: identity.tenant.slug });
+  const text = input.text.trim();
+  const timings: Timings = { planMs: 0, queryMs: 0, totalMs: 0 };
+  const dsPack = deps.registry.dataSource;
+  const tool = dsPack.manifest.tools.find((t) => t.name === 'query_metric');
+  const model = deps.modelFor(tool?.modelHint);
+  const llm: LlmUsage = { calls: 0, inputTokens: 0, outputTokens: 0, provider: model.provider, model: model.model };
+  const audit: Record<string, unknown> = { questionDigest: sha256(text), plannerKind: null, llmCalls: 0 };
+  let runCreated = false;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), deps.runTimeoutMs ?? 60_000);
+
+  try {
+    if (text.length < 1 || text.length > 500)
+      throw new WingmanError('INPUT_INVALID', 'the question must be 1–500 characters');
+    const nowIso = deps.clock.now().toString();
+    await deps.db.insert(schema.runs).values({
+      id: runId,
+      conversationId: input.conversationId,
+      tenantId: identity.tenant.id,
+      userRef: identity.user.ref,
+      questionDigest: audit.questionDigest as string,
+      questionText: deps.storeQuestionText ? text : null,
+      status: 'running',
+      createdAt: nowIso,
+    });
+    runCreated = true;
+    log.info({ questionDigest: audit.questionDigest }, 'run.started');
+    yield { event: 'run.started', data: { runId, conversationId: input.conversationId } };
+
+    const ctxRec = await loadContext(deps.db, input.conversationId, identity.tenant.id);
+    const turn = interpret(text, ctxRec, deps.clock);
+    selectTools(text, deps.registry);
+    const toolCtx = (pack: RegisteredPack): ToolContext => ({
+      runId,
+      tenant: { id: identity.tenant.id, dataKey: identity.tenant.dataKey },
+      user: identity.user,
+      clock: deps.clock,
+      logger: log,
+      config: pack.config,
+      broker: deps.broker.handle(identity.tenant.dataKey),
+      signal: abort.signal,
+    });
+
+    const contribution = await dsPack.module.plannerContribution!(toolCtx(dsPack));
+    const p = await plan({
+      model,
+      contribution,
+      question: turn.question,
+      previous: turn.previous,
+      signal: abort.signal,
+      deadline: started + (deps.runTimeoutMs ?? 60_000),
+      logger: log,
+    }).catch((e) => {
+      if (abort.signal.aborted) throw new WingmanError('PLANNER_TIMEOUT', 'the run took too long');
+      throw e;
+    });
+    Object.assign(llm, { calls: p.calls, inputTokens: p.inputTokens, outputTokens: p.outputTokens });
+    Object.assign(audit, { plannerKind: p.outcome.kind, llmCalls: p.calls });
+    timings.planMs = p.planMs;
+
+    let outcome: Outcome;
+    let result: ToolResult | null = null;
+    const keep = {
+      lastRequest: ctxRec?.lastRequest ?? null,
+      lastDatasetId: ctxRec?.lastDatasetId ?? null,
+      pending: null,
+    };
+    const pending = (c: { question: string; options: string[] }) => ({
+      ...keep,
+      pending: { question: turn.question, options: c.options, previous: turn.previous },
+    });
+
+    if (p.outcome.kind === 'clarify') {
+      yield block({ type: 'clarification', ...p.outcome.clarification });
+      await saveContext(
+        deps.db,
+        input.conversationId,
+        identity.tenant.id,
+        pending(p.outcome.clarification),
+        deps.clock,
+      );
+      outcome = 'clarified';
+    } else if (p.outcome.kind === 'cannot_answer' || p.outcome.kind === 'refused') {
+      yield block({
+        type: 'refusal',
+        reason: p.outcome.kind === 'cannot_answer' ? p.outcome.reason : p.outcome.reason,
+      });
+      await saveContext(deps.db, input.conversationId, identity.tenant.id, keep, deps.clock);
+      outcome = 'refused';
+    } else if (p.outcome.kind === 'help') {
+      result = await invokeTool(dsPack, 'list_metrics', {}, toolCtx(dsPack));
+      for (const b of result.blocks) yield block(b);
+      outcome = 'answered';
+    } else {
+      const input2 = { kind: 'query', query: p.outcome.request, clarification: null, reason: null };
+      result = await invokeTool(dsPack, 'query_metric', input2, toolCtx(dsPack));
+      const details = result.auditDetails as Record<string, unknown>;
+      timings.queryMs = Number(details.queryMs ?? 0);
+      Object.assign(audit, details);
+      log.info({ sqlDigest: details.sqlDigest, rowCount: details.rowCount, ms: timings.queryMs }, 'query.executed');
+      for (const b of result.blocks) yield block(b);
+      if (result.status === 'ok' && result.dataset) {
+        deps.datasets.set(identity.tenant.id, input.conversationId, result.dataset.id, result.dataset);
+        const viz = deps.registry.visualizer;
+        if (viz && result.dataset.rowCount >= 2) {
+          const chart = await invokeTool(viz, 'recommend_chart', result.dataset, toolCtx(viz));
+          for (const b of chart.blocks) yield block(b);
+        }
+        await saveContext(
+          deps.db,
+          input.conversationId,
+          identity.tenant.id,
+          { lastRequest: p.outcome.request, lastDatasetId: result.dataset.id, pending: null },
+          deps.clock,
+        );
+        outcome = 'answered';
+      } else if (result.status === 'clarify') {
+        const c = result.blocks.find((b) => b.type === 'clarification') as { question: string; options: string[] };
+        await saveContext(deps.db, input.conversationId, identity.tenant.id, pending(c), deps.clock);
+        outcome = 'clarified';
+      } else {
+        await saveContext(deps.db, input.conversationId, identity.tenant.id, keep, deps.clock);
+        outcome = 'refused';
+      }
+    }
+
+    timings.totalMs = Math.round(monotonicMs() - started);
+    await finish(outcome, p.output, p.outcome.kind === 'query' ? p.outcome.request : null);
+    yield { event: 'run.completed', data: { runId, outcome, timings, llm } };
+  } catch (e) {
+    const problem = toProblem(e);
+    log.error({ code: problem.code, ...(log.isLevelEnabled('debug') ? { stack: (e as Error).stack } : {}) }, 'error');
+    timings.totalMs = Math.round(monotonicMs() - started);
+    if (runCreated)
+      await finish('failed', null, null).catch((ae) => log.error({ code: toProblem(ae).code }, 'audit.failed'));
+    yield block({ type: 'error', problem });
+    yield { event: 'run.failed', data: { runId, problem } };
+  } finally {
+    clearTimeout(timer);
+  }
+
+  function block(b: ResultBlock): SseEvent {
+    return { event: 'block', data: { runId, block: b } };
+  }
+
+  async function finish(outcome: Outcome, plannerOutput: unknown, validated: unknown) {
+    await deps.db
+      .update(schema.runs)
+      .set({
+        status: outcome === 'failed' ? 'failed' : 'done',
+        outcome,
+        plannerOutput: plannerOutput as object | null,
+        validatedRequest: validated as object | null,
+        sqlDigest: (audit.sqlDigest as string | undefined) ?? null,
+        rowCount: (audit.rowCount as number | undefined) ?? null,
+        timings,
+        llm,
+        finishedAt: deps.clock.now().toString(),
+      })
+      .where(eq(schema.runs.id, runId));
+    await appendAudit(
+      deps.corePool,
+      {
+        tenantId: identity.tenant.id,
+        actor: `user:${identity.user.ref}`,
+        action: 'run.finished',
+        runId,
+        payload: {
+          outcome,
+          questionDigest: audit.questionDigest,
+          plannerKind: audit.plannerKind,
+          metrics: audit.metrics ?? [],
+          dimensions: audit.dimensions ?? [],
+          filterDimensions: audit.filterDimensions ?? [],
+          timeLabel: audit.timeLabel ?? null,
+          sqlDigest: audit.sqlDigest ?? null,
+          paramsDigest: audit.paramsDigest ?? null,
+          rowCount: audit.rowCount ?? null,
+          truncated: audit.truncated ?? null,
+          model: llm.model,
+          provider: llm.provider,
+          llmCalls: llm.calls,
+          policy: 'allow',
+        },
+      },
+      deps.clock,
+    );
+    log.info({ outcome, totalMs: timings.totalMs, llmCalls: llm.calls }, 'run.finished');
+  }
+}

@@ -15,7 +15,7 @@
     "dev": "pnpm --filter @wingman/core dev",
     "db:migrate": "pnpm --filter @wingman/core db:migrate",
     "demo:seed": "pnpm wingman demo seed",
-    "wingman": "tsx --conditions=source apps/cli/src/main.ts",
+    "wingman": "node --conditions=source --env-file-if-exists=.env --import tsx apps/cli/src/main.ts",
     "gen:schemas": "tsx --conditions=source scripts/gen-pack-schemas.ts"
   },
   "devDependencies": {

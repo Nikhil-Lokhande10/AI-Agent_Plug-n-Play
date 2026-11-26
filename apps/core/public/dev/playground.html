@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wingman dev playground</title>
+<style>
+  :root { --fg: #1d2330; --muted: #6b7280; --line: #e5e7eb; --bg: #f7f8fa; --accent: #2563eb; --err: #b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0 12px 0 0; }
+  header label { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+  #conv-label { color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  select, input, button { font: inherit; }
+  input[type=text], select { padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
+  button { padding: 5px 12px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; padding: 16px; max-width: 1400px; margin: 0 auto; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+  #ask-form { display: flex; gap: 8px; margin-bottom: 8px; }
+  #question { flex: 1; padding: 8px 10px; }
+  #chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  #chips button { border-radius: 999px; font-size: 12px; padding: 3px 10px; background: #eef2ff; border-color: #c7d2fe; }
+  .turn { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+  .question { font-weight: 600; margin-bottom: 8px; }
+  .question::before { content: "Q: "; color: var(--muted); }
+  .block { margin: 8px 0; }
+  .divider { color: var(--muted); font-size: 12px; text-align: center; margin: 10px 0; }
+  .kpi-value { font-size: 32px; font-weight: 700; }
+  .kpi-label { color: var(--muted); }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 4px 10px; text-align: left; white-space: nowrap; }
+  th { background: #f3f4f6; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .note { color: var(--muted); font-size: 12px; }
+  .chart { width: 100%; min-height: 60px; }
+  details.sql summary { cursor: pointer; color: var(--muted); }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 6px; overflow-x: auto; font-size: 12px; white-space: pre-wrap; }
+  .params { margin: 4px 0; padding-left: 18px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .provenance { color: var(--muted); font-size: 11px; }
+  .clarification .options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .notice { padding: 8px 10px; border-radius: 6px; border: 1px solid; }
+  .notice.refusal { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+  .notice.error { background: #fef2f2; border-color: #fca5a5; color: var(--err); }
+  .notice .code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; margin-left: 6px; }
+  aside { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; align-self: start; position: sticky; top: 16px; }
+  aside h2 { font-size: 14px; margin: 0 0 8px; }
+  aside dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; font-size: 13px; }
+  aside dt { color: var(--muted); }
+  aside dd { margin: 0; font-variant-numeric: tabular-nums; word-break: break-all; }
+  #run-status { margin-bottom: 8px; font-weight: 600; }
+  #run-status.running { color: var(--accent); }
+  #run-status.failed { color: var(--err); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wingman playground</h1>
+  <label>Tenant
+    <select id="tenant">
+      <option value="krishi" selected>krishi</option>
+      <option value="sahyadri">sahyadri</option>
+      <option value="vidarbha">vidarbha</option>
+    </select>
+  </label>
+  <label>User <input type="text" id="user" value="dev1" size="10" autocomplete="off"></label>
+  <button type="button" id="new-conv">New conversation</button>
+  <span id="conv-label">no conversation</span>
+</header>
+<div class="layout">
+  <main>
+    <form id="ask-form" autocomplete="off">
+      <input type="text" id="question" placeholder="Ask a question about your operations..." maxlength="2000">
+      <button type="submit" id="ask" class="primary">Ask</button>
+    </form>
+    <div id="chips">
+      <button type="button" data-run-lock>How many flights did we complete last month?</button>
+      <button type="button" data-run-lock>Flight hours by district last month</button>
+      <button type="button" data-run-lock>only Nashik and Jalgaon</button>
+      <button type="button" data-run-lock>Spray coverage percentage by crop this year</button>
+    </div>
+    <div id="transcript"></div>
+  </main>
+  <aside>
+    <h2>Run</h2>
+    <div id="run-status">idle</div>
+    <dl id="run-details"></dl>
+  </aside>
+</div>
+<script src="/dev/vendor/vega.min.js"></script>
+<script src="/dev/vendor/vega-lite.min.js"></script>
+<script src="/dev/vendor/vega-embed.min.js"></script>
+<script src="/dev/vendor/vega-interpreter.js"></script>
+<script src="/dev/playground.js"></script>
+</body>
+</html>

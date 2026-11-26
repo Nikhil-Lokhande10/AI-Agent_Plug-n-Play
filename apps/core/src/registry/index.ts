@@ -1,0 +1,78 @@
+import { join } from 'node:path';
+import { type LoadedPack, type PackModule, validateManifest, validatePackSet } from '@wingman/pack-kit';
+import { ajvMessages, createAjv, WingmanError } from '@wingman/shared';
+
+// The packs this core knows how to load (01 §13 step 4). Third-party packs arrive in v2.
+const KNOWN: Record<string, { dir: string; load: () => Promise<PackModule> }> = {
+  sql: { dir: 'packs/sql', load: async () => (await import('@wingman/pack-sql')).sqlPack },
+  charts: { dir: 'packs/charts', load: async () => (await import('@wingman/pack-charts')).chartsPack },
+};
+
+export interface RegisteredPack extends LoadedPack {
+  name: string;
+  config: unknown;
+}
+export interface Registry {
+  packs: RegisteredPack[];
+  dataSource: RegisteredPack;
+  visualizer: RegisteredPack | null;
+}
+
+/**
+ * Load the enabled packs at boot: validate each manifest (including the core version), the set as a
+ * whole, the module's tool keys and the pack config. Any problem refuses to start.
+ */
+export async function loadRegistry(names: string[], home: string, configs: Record<string, unknown>): Promise<Registry> {
+  const ajv = createAjv();
+  const packs: RegisteredPack[] = [];
+  for (const name of names) {
+    const known = KNOWN[name];
+    if (!known) throw new WingmanError('PACK_LOAD_FAILED', `unknown pack "${name}"`);
+    const v = validateManifest(join(home, known.dir));
+    if (!v.ok)
+      throw new WingmanError('PACK_INVALID', `${name}: ${v.errors.map((e) => `${e.code} ${e.path}`).join('; ')}`);
+    let module: PackModule;
+    try {
+      module = await known.load();
+    } catch (e) {
+      throw new WingmanError('PACK_LOAD_FAILED', `${name} could not be imported`, { cause: e });
+    }
+    const keys = Object.keys(module.tools).sort().join(',');
+    if (
+      keys !==
+      v.manifest.tools
+        .map((t) => t.name)
+        .sort()
+        .join(',')
+    )
+      throw new WingmanError('PACK_INVALID', `${name}: module tools do not match the manifest`);
+    const check = ajv.compile(v.manifest.configSchema);
+    const withDefaults = applyDefaults(v.manifest.configSchema, (configs[name] ?? {}) as Record<string, unknown>);
+    if (!check(withDefaults))
+      throw new WingmanError('PACK_INVALID', `${name} config: ${ajvMessages(check.errors).join('; ')}`);
+    packs.push({ name, manifest: v.manifest, schemas: v.schemas, module, config: withDefaults });
+  }
+  const overlap = validatePackSet(packs.map((p) => p.manifest));
+  if (overlap.length > 0) throw new WingmanError('PACK_INVALID', overlap.map((e) => `${e.code} ${e.path}`).join('; '));
+  const dataSources = packs.filter((p) => p.manifest.roles.includes('data-source'));
+  if (dataSources.length !== 1)
+    throw new WingmanError('PACK_INVALID', 'exactly one data-source pack must be enabled in Milestone 1');
+  return {
+    packs,
+    dataSource: dataSources[0]!,
+    visualizer: packs.find((p) => p.manifest.roles.includes('visualizer')) ?? null,
+  };
+}
+
+/** Top-level `default`s from the config schema (the only defaults pack configs use). */
+function applyDefaults(schema: object, config: Record<string, unknown>): Record<string, unknown> {
+  const props = (schema as { properties?: Record<string, { default?: unknown }> }).properties ?? {};
+  const out = { ...config };
+  for (const [k, p] of Object.entries(props)) if (out[k] === undefined && p.default !== undefined) out[k] = p.default;
+  return out;
+}
+
+/** 01 §13 step 4: the enabled tools (≤ 20). Search-based selection comes in Milestone 2. */
+export function selectTools(_question: string, registry: Registry) {
+  return registry.packs.flatMap((p) => p.manifest.tools.map((t) => ({ pack: p.name, tool: t.name }))).slice(0, 20);
+}
