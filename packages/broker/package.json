@@ -16,7 +16,13 @@
     "test": "vitest run --config ../../vitest.config.ts --coverage.enabled --coverage.thresholds.lines=80"
   },
   "dependencies": {
+    "@wingman/pack-kit": "workspace:*",
     "@wingman/shared": "workspace:*",
-    "@wingman/pack-kit": "workspace:*"
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1",
+    "@wingman/demo": "workspace:*",
+    "@wingman/semantic": "workspace:*"
   }
 }

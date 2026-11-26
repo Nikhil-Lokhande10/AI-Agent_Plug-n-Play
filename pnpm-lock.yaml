@@ -51,6 +51,19 @@ importers:
       '@wingman/shared':
         specifier: workspace:*
         version: link:../shared
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      '@wingman/demo':
+        specifier: workspace:*
+        version: link:../demo
+      '@wingman/semantic':
+        specifier: workspace:*
+        version: link:../semantic
 
   packages/demo:
     dependencies:
