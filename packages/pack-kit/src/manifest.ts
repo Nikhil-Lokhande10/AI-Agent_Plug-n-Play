@@ -22,7 +22,7 @@ export const ToolEntrySchema = Type.Object(
       },
       strict,
     ),
-    resultBlocks: Type.Array(Type.Union(BLOCK_TYPES.map((b) => Type.Literal(b))), { minItems: 1, uniqueItems: true }),
+    resultBlocks: Type.Array(Type.Enum(BLOCK_TYPES), { minItems: 1, uniqueItems: true }),
     modelHint: Type.Optional(Type.String({ minLength: 1 })),
   },
   strict,

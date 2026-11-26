@@ -32,7 +32,21 @@
 
 ## Disagreements between the briefs
 
-(none yet)
+1. **Date labels:** 01 §8.1 says to build labels with `Intl.DateTimeFormat('en-IN')`, but ICU's en-IN prints "Sept" and puts spaces around the range dash, while the §8.3 table expects "30 Sep" and "1 Oct–15 Nov". The table wins: labels use a fixed English month map.
+2. **demo_owner login:** 01 §21 lists demo_owner as LOGIN; 02 §1.3 says NOLOGIN. Chose NOLOGIN (safer; seeding uses SET ROLE).
+3. **Maintenance volume:** 02 §2.4 expects 800–1,100 maintenance events, but the §2.3 rules give about 430 (21 drones × 12 inspections + ~84 services + ~90 repairs). Followed the rules; actual counts: 6,453 flights, 3,683 spray jobs, 281 incidents, 426 maintenance events.
+4. **Test seed scale:** 02 §7.2 says `--scale 0.1`, but the §2.3 rule `floor(count × scale)` gives vidarbha and sahyadri zero flights at 0.1. Integration tests use 0.2 (krishi 463, sahyadri 233, vidarbha 148 flights).
+
+## Further decisions (2026-11-26)
+
+- **Node 22.14 vs Testcontainers 12:** Testcontainers 12 needs undici 8, which needs Node ≥ 22.19. Pinned `testcontainers`/`@testcontainers/postgresql` 11.14.0 (undici 7). **Open:** upgrade Node to 24 LTS, then move to 12.x.
+- **Port 5432 taken** by a native PostgreSQL service on this machine: Compose host port is `${WINGMAN_PG_PORT:-5432}`; this machine uses 55432 via `infrastructure/dev/.env` (git-ignored).
+- **New dev-only package `@wingman/demo`** (`packages/demo`): seed generator, fingerprint, Testcontainers helper (`@wingman/demo/testing`). Not in the 01 §1 layout; it keeps seed code importable by the CLI and by every integration test.
+- **Role init is a shell script** (`00-roles.sh`, not `.sql`) so passwords come from the environment.
+- **sql pack config** gains `fewShotPath` (the manifest's configSchema is `additionalProperties: false`).
+- **PlannerContribution.validate()** added so the core's repair loop stays generic while semantic validation lives in the sql pack.
+- **LLM gateway:** the Anthropic provider is skipped (no v2.1 gateway exists); selecting it gives CONFIG_INVALID.
+- Dependencies added since Step 0: pg 8.23.1 (MIT), @types/pg 8.23.1, yaml 2.9.1 (ISC), testcontainers + @testcontainers/postgresql 11.14.0 (MIT).
 
 ## Ideas for later
 

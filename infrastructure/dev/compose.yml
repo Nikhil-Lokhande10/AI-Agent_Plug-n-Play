@@ -1,0 +1,31 @@
+# Dev only. Start with: docker compose -f infrastructure/dev/compose.yml up -d
+name: wingman-dev
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devpass}
+      # Password for wingman_core_owner and wingman_reader (dev only).
+      WINGMAN_DEV_DB_PASSWORD: ${POSTGRES_PASSWORD:-devpass}
+    ports:
+      - "127.0.0.1:${WINGMAN_PG_PORT:-5432}:5432" # loopback only; set WINGMAN_PG_PORT if 5432 is taken
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d demo_ops"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  ollama:
+    profiles: [ollama]
+    image: ollama/ollama:latest
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+
+volumes:
+  pgdata:
+  ollama:

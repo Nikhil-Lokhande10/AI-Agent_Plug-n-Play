@@ -14,5 +14,10 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config ../../vitest.config.ts --passWithNoTests"
+  },
+  "dependencies": {
+    "@wingman/shared": "workspace:*",
+    "@wingman/pack-kit": "workspace:*",
+    "@wingman/semantic": "workspace:*"
   }
 }

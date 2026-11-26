@@ -13,6 +13,10 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --config ../../vitest.config.ts --passWithNoTests"
+    "test": "vitest run --config ../../vitest.config.ts --coverage.enabled --coverage.thresholds.lines=80"
+  },
+  "dependencies": {
+    "@wingman/shared": "workspace:*",
+    "@wingman/pack-kit": "workspace:*"
   }
 }

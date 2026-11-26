@@ -1,0 +1,462 @@
+version: "2026-11-26.1"
+dialect: postgresql
+timezone: Asia/Kolkata
+weekStart: monday
+tenant: { setting: app.tenant, type: uuid }
+
+entities:
+  flights:
+    {
+      schema: ops,
+      table: flights,
+      alias: f,
+      primaryKey: id,
+      tenantColumn: operator_id,
+      time: { column: started_at, type: timestamptz },
+    }
+  drones: { schema: ops, table: drones, alias: d, primaryKey: id, tenantColumn: operator_id, time: null }
+  pilots: { schema: ops, table: pilots, alias: p, primaryKey: id, tenantColumn: operator_id, time: null }
+  spray_jobs:
+    { schema: ops, table: spray_jobs, alias: s, primaryKey: id, tenantColumn: operator_id, time: { via: flights } }
+  incidents:
+    {
+      schema: ops,
+      table: incidents,
+      alias: i,
+      primaryKey: id,
+      tenantColumn: operator_id,
+      time: { column: occurred_at, type: timestamptz },
+    }
+  maintenance:
+    {
+      schema: ops,
+      table: maintenance_events,
+      alias: m,
+      primaryKey: id,
+      tenantColumn: operator_id,
+      time: { column: performed_on, type: date },
+    }
+
+joins:
+  - { from: flights, to: drones, fromColumn: drone_id, toColumn: id, kind: many_to_one, nullable: false }
+  - { from: flights, to: pilots, fromColumn: pilot_id, toColumn: id, kind: many_to_one, nullable: false }
+  - { from: spray_jobs, to: flights, fromColumn: flight_id, toColumn: id, kind: many_to_one, nullable: false }
+  - { from: incidents, to: flights, fromColumn: flight_id, toColumn: id, kind: many_to_one, nullable: false }
+  - { from: maintenance, to: drones, fromColumn: drone_id, toColumn: id, kind: many_to_one, nullable: false }
+
+metrics:
+  total_flight_count:
+    {
+      type: aggregate,
+      entity: flights,
+      agg: count,
+      expr: { column: id },
+      label: "Flights (all statuses)",
+      description: "Number of flights of any status: completed, aborted or failed",
+      synonyms: ["all flights", "flights including aborted", "total flights"],
+      unit: null,
+      decimals: 0,
+      timeBased: true,
+    }
+  flight_count:
+    {
+      type: aggregate,
+      entity: flights,
+      agg: count,
+      expr: { column: id },
+      filters: [{ column: status, op: eq, values: [completed] }],
+      label: "Completed flights",
+      description: "Number of completed flights",
+      synonyms: ["flights", "sorties", "missions", "flights flown", "flights done"],
+      unit: null,
+      decimals: 0,
+      timeBased: true,
+    }
+  aborted_flight_count:
+    {
+      type: aggregate,
+      entity: flights,
+      agg: count,
+      expr: { column: id },
+      filters: [{ column: status, op: eq, values: [aborted] }],
+      label: "Aborted flights",
+      description: "Number of flights that were aborted before finishing",
+      synonyms: ["aborted", "abandoned flights", "cut-short flights"],
+      unit: null,
+      decimals: 0,
+      timeBased: true,
+    }
+  abort_rate_pct:
+    {
+      type: ratio,
+      numerator: aborted_flight_count,
+      denominator: total_flight_count,
+      multiplyBy: 100,
+      label: "Abort rate",
+      description: "Aborted flights as a percentage of all flights",
+      synonyms: ["share of aborted flights", "percentage aborted", "abort percentage"],
+      unit: "%",
+      decimals: 1,
+      timeBased: true,
+    }
+  flight_hours:
+    {
+      type: aggregate,
+      entity: flights,
+      agg: sum,
+      expr: { column: duration_min },
+      filters: [{ column: status, op: eq, values: [completed] }],
+      scale: { divideBy: 60 },
+      label: "Flight hours",
+      description: "Total duration of completed flights, in hours",
+      synonyms: ["flying hours", "airtime", "hours flown", "hours"],
+      unit: "h",
+      decimals: 1,
+      timeBased: true,
+    }
+  avg_flight_duration_min:
+    {
+      type: aggregate,
+      entity: flights,
+      agg: avg,
+      expr: { column: duration_min },
+      filters: [{ column: status, op: eq, values: [completed] }],
+      label: "Average flight duration",
+      description: "Average duration of a completed flight, in minutes",
+      synonyms: ["average flight time", "mean duration", "average duration"],
+      unit: "min",
+      decimals: 1,
+      timeBased: true,
+    }
+  distance_km:
+    {
+      type: aggregate,
+      entity: flights,
+      agg: sum,
+      expr: { column: distance_km },
+      filters: [{ column: status, op: eq, values: [completed] }],
+      label: "Distance flown",
+      description: "Total distance of completed flights, in kilometres",
+      synonyms: ["kilometres flown", "km flown", "distance"],
+      unit: "km",
+      decimals: 1,
+      timeBased: true,
+    }
+  pilot_count:
+    {
+      type: aggregate,
+      entity: flights,
+      agg: count_distinct,
+      expr: { column: pilot_id },
+      filters: [{ column: status, op: eq, values: [completed] }],
+      label: "Pilots who flew",
+      description: "Number of different pilots with at least one completed flight",
+      synonyms: ["active pilots", "number of pilots", "pilots flying"],
+      unit: null,
+      decimals: 0,
+      timeBased: true,
+    }
+  sprayed_area_ha:
+    {
+      type: aggregate,
+      entity: spray_jobs,
+      agg: sum,
+      expr: { column: sprayed_area_ha },
+      label: "Sprayed area",
+      description: "Total area sprayed, including overlaps, in hectares",
+      synonyms: ["area sprayed", "hectares sprayed", "spray area"],
+      unit: "ha",
+      decimals: 2,
+      timeBased: true,
+    }
+  planned_area_ha:
+    {
+      type: aggregate,
+      entity: spray_jobs,
+      agg: sum,
+      expr: { column: planned_area_ha },
+      label: "Planned spray area",
+      description: "Total area planned for spraying, in hectares",
+      synonyms: ["planned area", "target area"],
+      unit: "ha",
+      decimals: 2,
+      timeBased: true,
+    }
+  overlap_area_ha:
+    {
+      type: aggregate,
+      entity: spray_jobs,
+      agg: sum,
+      expr: { column: overlap_area_ha },
+      label: "Overlap area",
+      description: "Area sprayed more than once, in hectares",
+      synonyms: ["overlap", "double-sprayed area", "overspray"],
+      unit: "ha",
+      decimals: 2,
+      timeBased: true,
+    }
+  effective_area_ha:
+    {
+      type: aggregate,
+      entity: spray_jobs,
+      agg: sum,
+      expr: { sub: [{ column: sprayed_area_ha }, { column: overlap_area_ha }] },
+      label: "Effectively covered area",
+      description: "Area covered at least once (sprayed minus overlap), in hectares",
+      synonyms: ["covered area", "effective area"],
+      unit: "ha",
+      decimals: 2,
+      timeBased: true,
+    }
+  missed_area_ha:
+    {
+      type: aggregate,
+      entity: spray_jobs,
+      agg: sum,
+      expr: { sub: [{ column: planned_area_ha }, { sub: [{ column: sprayed_area_ha }, { column: overlap_area_ha }] }] },
+      label: "Missed area",
+      description: "Planned area that was not covered, in hectares",
+      synonyms: ["area missed", "unsprayed area", "gaps", "missed hectares"],
+      unit: "ha",
+      decimals: 2,
+      timeBased: true,
+    }
+  spray_coverage_pct:
+    {
+      type: ratio,
+      numerator: effective_area_ha,
+      denominator: planned_area_ha,
+      multiplyBy: 100,
+      label: "Spray coverage",
+      description: "Covered area as a percentage of planned area",
+      synonyms: ["coverage", "coverage percentage", "spray coverage percentage"],
+      unit: "%",
+      decimals: 1,
+      timeBased: true,
+    }
+  litres_used:
+    {
+      type: aggregate,
+      entity: spray_jobs,
+      agg: sum,
+      expr: { column: litres_used },
+      label: "Chemical used",
+      description: "Total liquid chemical used for spraying, in litres",
+      synonyms: ["litres", "chemical used", "liquid used", "pesticide used"],
+      unit: "L",
+      decimals: 1,
+      timeBased: true,
+    }
+  litres_per_ha:
+    {
+      type: ratio,
+      numerator: litres_used,
+      denominator: sprayed_area_ha,
+      multiplyBy: 1,
+      label: "Chemical per hectare",
+      description: "Litres of chemical used per hectare sprayed",
+      synonyms: ["application rate", "litres per hectare", "dosage"],
+      unit: "L/ha",
+      decimals: 2,
+      timeBased: true,
+    }
+  incident_count:
+    {
+      type: aggregate,
+      entity: incidents,
+      agg: count,
+      expr: { column: id },
+      label: "Incidents",
+      description: "Number of safety incidents recorded during flights",
+      synonyms: ["accidents", "safety events", "mishaps", "incidents"],
+      unit: null,
+      decimals: 0,
+      timeBased: true,
+    }
+  maintenance_cost_inr:
+    {
+      type: aggregate,
+      entity: maintenance,
+      agg: sum,
+      expr: { column: cost_inr },
+      label: "Maintenance cost",
+      description: "Total maintenance spending, in rupees",
+      synonyms: ["repair cost", "servicing cost", "upkeep cost", "maintenance spend"],
+      unit: "₹",
+      decimals: 0,
+      timeBased: true,
+    }
+  downtime_hours:
+    {
+      type: aggregate,
+      entity: maintenance,
+      agg: sum,
+      expr: { column: downtime_hours },
+      label: "Downtime",
+      description: "Hours drones were out of service for maintenance",
+      synonyms: ["hours out of service", "downtime hours"],
+      unit: "h",
+      decimals: 1,
+      timeBased: true,
+    }
+  maintenance_event_count:
+    {
+      type: aggregate,
+      entity: maintenance,
+      agg: count,
+      expr: { column: id },
+      label: "Maintenance events",
+      description: "Number of maintenance events (inspections, scheduled services, repairs)",
+      synonyms: ["services", "maintenance jobs"],
+      unit: null,
+      decimals: 0,
+      timeBased: true,
+    }
+  active_drone_count:
+    {
+      type: aggregate,
+      entity: drones,
+      agg: count,
+      expr: { column: id },
+      filters: [{ column: status, op: eq, values: [active] }],
+      label: "Active drones",
+      description: "Number of drones currently in active service (a current count, not time-based)",
+      synonyms: ["drones in service", "operational drones", "active fleet"],
+      unit: null,
+      decimals: 0,
+      timeBased: false,
+    }
+
+dimensions:
+  district:
+    {
+      entity: flights,
+      column: district,
+      dataType: string,
+      label: "District",
+      description: "District where the flight took place",
+      synonyms: ["area", "location", "region"],
+      sensitive: false,
+      maxValuesInPrompt: 50,
+      phrase: "in {value}",
+    }
+  mission_type:
+    {
+      entity: flights,
+      column: mission_type,
+      dataType: string,
+      label: "Mission type",
+      description: "Purpose of the flight",
+      synonyms: ["mission", "flight type", "purpose"],
+      sensitive: false,
+      maxValuesInPrompt: 50,
+      phrase: "for {value} missions",
+    }
+  flight_status:
+    {
+      entity: flights,
+      column: status,
+      dataType: string,
+      label: "Flight status",
+      description: "Whether the flight completed, was aborted or failed",
+      synonyms: ["status", "outcome"],
+      sensitive: false,
+      maxValuesInPrompt: 50,
+      phrase: "with status {value}",
+    }
+  drone_model:
+    {
+      entity: drones,
+      column: model,
+      dataType: string,
+      label: "Drone model",
+      description: "Drone model name",
+      synonyms: ["model", "drone type"],
+      sensitive: false,
+      maxValuesInPrompt: 50,
+      phrase: "for {value} drones",
+    }
+  drone_category:
+    {
+      entity: drones,
+      column: category,
+      dataType: string,
+      label: "Drone category",
+      description: "agri (spraying), survey (mapping) or surveillance",
+      synonyms: ["category", "kind of drone", "agri drones", "survey drones"],
+      sensitive: false,
+      maxValuesInPrompt: 50,
+      phrase: "for {value} drones",
+    }
+  pilot_name:
+    {
+      entity: pilots,
+      column: name,
+      dataType: string,
+      label: "Pilot",
+      description: "Name of the pilot who flew",
+      synonyms: ["pilot", "operator", "flyer"],
+      sensitive: true,
+      maxValuesInPrompt: 0,
+      phrase: "flown by {value}",
+    }
+  crop:
+    {
+      entity: spray_jobs,
+      column: crop,
+      dataType: string,
+      label: "Crop",
+      description: "Crop that was sprayed",
+      synonyms: ["crop type", "field crop"],
+      sensitive: false,
+      maxValuesInPrompt: 50,
+      phrase: "on {value}",
+    }
+  chemical:
+    {
+      entity: spray_jobs,
+      column: chemical,
+      dataType: string,
+      label: "Chemical",
+      description: "Chemical that was sprayed",
+      synonyms: ["pesticide", "product", "agrochemical"],
+      sensitive: false,
+      maxValuesInPrompt: 50,
+      phrase: "using {value}",
+    }
+  incident_severity:
+    {
+      entity: incidents,
+      column: severity,
+      dataType: string,
+      label: "Incident severity",
+      description: "minor, major or critical",
+      synonyms: ["severity", "seriousness"],
+      sensitive: false,
+      maxValuesInPrompt: 50,
+      phrase: "of {value} severity",
+    }
+  incident_category:
+    {
+      entity: incidents,
+      column: category,
+      dataType: string,
+      label: "Incident type",
+      description: "What kind of incident it was",
+      synonyms: ["incident type", "cause", "kind of incident"],
+      sensitive: false,
+      maxValuesInPrompt: 50,
+      phrase: "of type {value}",
+    }
+  maintenance_kind:
+    {
+      entity: maintenance,
+      column: kind,
+      dataType: string,
+      label: "Maintenance type",
+      description: "inspection, scheduled service or repair",
+      synonyms: ["maintenance type", "service type"],
+      sensitive: false,
+      maxValuesInPrompt: 50,
+      phrase: "for {value} maintenance",
+    }

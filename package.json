@@ -15,7 +15,8 @@
     "dev": "pnpm --filter @wingman/core dev",
     "db:migrate": "pnpm --filter @wingman/core db:migrate",
     "demo:seed": "pnpm wingman demo seed",
-    "wingman": "tsx --conditions=source apps/cli/src/main.ts"
+    "wingman": "tsx --conditions=source apps/cli/src/main.ts",
+    "gen:schemas": "tsx --conditions=source scripts/gen-pack-schemas.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
@@ -24,6 +25,7 @@
     "tsx": "4.23.15",
     "turbo": "2.11.13",
     "typescript": "7.0.2",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "@wingman/shared": "workspace:*"
   }
 }

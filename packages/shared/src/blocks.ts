@@ -30,7 +30,7 @@ export const ProblemSchema = Type.Object(
     type: Type.String(),
     title: Type.String(),
     status: Type.Integer(),
-    code: Type.Union(PROBLEM_CODES.map((c) => Type.Literal(c))),
+    code: Type.Enum(PROBLEM_CODES),
     detail: Type.Optional(Type.String()),
     instance: Type.Optional(Type.String()),
   },

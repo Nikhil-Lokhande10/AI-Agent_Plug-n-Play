@@ -345,87 +345,27 @@
                     "type": "integer"
                   },
                   "code": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "const": "CONFIG_INVALID"
-                      },
-                      {
-                        "type": "string",
-                        "const": "UNAUTHENTICATED"
-                      },
-                      {
-                        "type": "string",
-                        "const": "TENANT_UNKNOWN"
-                      },
-                      {
-                        "type": "string",
-                        "const": "INPUT_INVALID"
-                      },
-                      {
-                        "type": "string",
-                        "const": "PLANNER_FAILED"
-                      },
-                      {
-                        "type": "string",
-                        "const": "PLANNER_TIMEOUT"
-                      },
-                      {
-                        "type": "string",
-                        "const": "REQUEST_INVALID"
-                      },
-                      {
-                        "type": "string",
-                        "const": "METRIC_UNKNOWN"
-                      },
-                      {
-                        "type": "string",
-                        "const": "DIMENSION_UNREACHABLE"
-                      },
-                      {
-                        "type": "string",
-                        "const": "VALUE_UNKNOWN"
-                      },
-                      {
-                        "type": "string",
-                        "const": "QUERY_TIMEOUT"
-                      },
-                      {
-                        "type": "string",
-                        "const": "QUERY_TOO_EXPENSIVE"
-                      },
-                      {
-                        "type": "string",
-                        "const": "QUERY_FAILED"
-                      },
-                      {
-                        "type": "string",
-                        "const": "ROLE_UNSAFE"
-                      },
-                      {
-                        "type": "string",
-                        "const": "PACK_INVALID"
-                      },
-                      {
-                        "type": "string",
-                        "const": "PACK_LOAD_FAILED"
-                      },
-                      {
-                        "type": "string",
-                        "const": "TOOL_OUTPUT_INVALID"
-                      },
-                      {
-                        "type": "string",
-                        "const": "AUDIT_WRITE_FAILED"
-                      },
-                      {
-                        "type": "string",
-                        "const": "LIMIT_EXCEEDED"
-                      },
-                      {
-                        "type": "string",
-                        "const": "INTERNAL"
-                      }
+                    "enum": [
+                      "CONFIG_INVALID",
+                      "UNAUTHENTICATED",
+                      "TENANT_UNKNOWN",
+                      "INPUT_INVALID",
+                      "PLANNER_FAILED",
+                      "PLANNER_TIMEOUT",
+                      "REQUEST_INVALID",
+                      "METRIC_UNKNOWN",
+                      "DIMENSION_UNREACHABLE",
+                      "VALUE_UNKNOWN",
+                      "QUERY_TIMEOUT",
+                      "QUERY_TOO_EXPENSIVE",
+                      "QUERY_FAILED",
+                      "ROLE_UNSAFE",
+                      "PACK_INVALID",
+                      "PACK_LOAD_FAILED",
+                      "TOOL_OUTPUT_INVALID",
+                      "AUDIT_WRITE_FAILED",
+                      "LIMIT_EXCEEDED",
+                      "INTERNAL"
                     ]
                   },
                   "detail": {

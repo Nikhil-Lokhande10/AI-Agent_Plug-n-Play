@@ -1,0 +1,33 @@
+{
+  "name": "@wingman/demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dev-only: the synthetic demo_ops database (02 §1-2) and a Testcontainers helper for integration tests.",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "source": "./src/testing.ts",
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --config ../../vitest.config.ts"
+  },
+  "dependencies": {
+    "@testcontainers/postgresql": "11.14.0",
+    "@wingman/shared": "workspace:*",
+    "pg": "8.23.1",
+    "testcontainers": "11.14.0"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
+  }
+}
