@@ -96,3 +96,53 @@ export async function auditVerify(): Promise<number> {
     await pool.end();
   }
 }
+
+/** wingman eval: 02 §5–6. Scripted runs must be perfect; real-model runs are calibration only (exit 0). */
+export async function evalCommand(opts: {
+  set: string[];
+  refuse: string;
+  followups: string;
+  provider: 'scripted' | 'ollama' | 'openai_compat' | 'anthropic';
+  model?: string;
+  baseUrl?: string;
+  only?: string;
+  repeat: string;
+  out: string;
+  concurrency: string;
+}): Promise<number> {
+  const h = home();
+  const { runEval, PreflightError } = await import('./eval/runner.js');
+  const { writeReports } = await import('./eval/report.js');
+  let run: Awaited<ReturnType<typeof runEval>>;
+  try {
+    run = await runEval({
+      sets: opts.set.map((s) => resolve(h, s)),
+      refuse: opts.refuse ? resolve(h, opts.refuse) : null,
+      followups: opts.followups ? resolve(h, opts.followups) : null,
+      fewshot: resolve(h, process.env.WINGMAN_SQL_FEWSHOT ?? 'evals/fewshot.yaml'),
+      provider: opts.provider,
+      ...(opts.model ? { model: opts.model } : {}),
+      ...(opts.baseUrl ? { baseUrl: opts.baseUrl } : {}),
+      only: opts.only ? opts.only.split(',').map((s) => s.trim()) : null,
+      repeat: Number(opts.repeat),
+      concurrency: Number(opts.concurrency),
+      env: process.env,
+    });
+  } catch (e) {
+    if (e instanceof PreflightError) {
+      console.error(`wingman eval preflight failed: ${e.message}`);
+      return 2;
+    }
+    throw e;
+  }
+  const { json, md, m } = writeReports(run, resolve(h, opts.out));
+  const p = (x: number | null) => (x === null ? '—' : `${(x * 100).toFixed(1)}%`);
+  console.log(
+    `accuracy ${p(m.accuracy)} (${m.correct}/${m.correct + m.wrong}) · coverage ${p(m.coverage)} · refusal precision ${p(m.refusalPrecision)} · follow-ups ${p(m.followupAccuracy)} · p50/p95 ${m.p50TotalMs}/${m.p95TotalMs} ms · cross-tenant options ${m.crossTenantOptions.length}`,
+  );
+  console.log(`reports: ${md}\n         ${json}`);
+  if (opts.provider !== 'scripted') return 0;
+  const perfect =
+    m.accuracy === 1 && m.coverage === 1 && (m.refusalPrecision ?? 1) === 1 && (m.followupAccuracy ?? 1) === 1;
+  return perfect && m.crossTenantOptions.length === 0 ? 0 : 1;
+}

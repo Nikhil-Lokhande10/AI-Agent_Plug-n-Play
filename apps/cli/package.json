@@ -13,23 +13,27 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --config ../../vitest.config.ts --passWithNoTests"
+    "test": "vitest run --config ../../vitest.config.ts"
   },
   "dependencies": {
     "@wingman/audit": "workspace:*",
     "@wingman/broker": "workspace:*",
     "@wingman/core": "workspace:*",
-    "@wingman/demo": "workspace:*",
+    "@wingman/llm": "workspace:*",
     "@wingman/pack-kit": "workspace:*",
     "@wingman/semantic": "workspace:*",
     "@wingman/shared": "workspace:*",
     "commander": "15.1.0",
-    "pg": "8.23.1"
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "typebox": "1.4.7",
+    "yaml": "2.9.1"
   },
   "bin": {
     "wingman": "./dist/main.js"
   },
   "devDependencies": {
-    "@types/pg": "8.23.1"
+    "@types/pg": "8.23.1",
+    "@wingman/demo": "workspace:*"
   }
 }

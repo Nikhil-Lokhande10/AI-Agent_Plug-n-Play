@@ -1,0 +1,280 @@
+# Follow-up conversations (02 §4.6). Only the last turn is graded for accuracy; every earlier turn must reach its
+# expected outcome or the item counts as "chain broken". Expected SQL is hand-written, never by the compiler.
+# Earlier turns carry `request` (or `output` for a scripted clarification) for the scripted provider.
+version: 1
+items:
+  - id: f01
+    split: dev
+    tenant: krishi
+    reviewed: false
+    turns:
+      - question: "Flight hours by district last month"
+        expected:
+          {
+            outcome: answered,
+            request:
+              { metrics: [flight_hours], dimensions: [district], timeRange: { type: relative, token: last_month } },
+          }
+      - question: "only Nashik and Jalgaon"
+        expected:
+          outcome: answered
+          ordered: false
+          request:
+            {
+              metrics: [flight_hours],
+              dimensions: [district],
+              filters: [{ dimension: district, op: in, values: [Nashik, Jalgaon] }],
+              timeRange: { type: relative, token: last_month },
+            }
+          sql: |
+            SELECT district, sum(duration_min) / 60.0 FROM ops.flights
+            WHERE status = 'completed' AND started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30'
+              AND district IN ('Nashik', 'Jalgaon')
+            GROUP BY district
+  - id: f02
+    split: dev
+    tenant: krishi
+    reviewed: false
+    turns:
+      - question: "Incidents by severity this year"
+        expected:
+          {
+            outcome: answered,
+            request:
+              {
+                metrics: [incident_count],
+                dimensions: [incident_severity],
+                timeRange: { type: relative, token: this_year },
+              },
+          }
+      - question: "show it month by month"
+        expected:
+          outcome: answered
+          ordered: false
+          request:
+            {
+              metrics: [incident_count],
+              dimensions: [incident_severity],
+              timeGrain: month,
+              timeRange: { type: relative, token: this_year },
+            }
+          sql: |
+            SELECT severity, date_trunc('month', occurred_at AT TIME ZONE 'Asia/Kolkata')::date AS period, count(*) FROM ops.incidents
+            WHERE occurred_at >= '2026-01-01 00:00:00+05:30' AND occurred_at < '2026-11-16 00:00:00+05:30'
+            GROUP BY 1, 2
+  - id: f03
+    split: holdout
+    tenant: krishi
+    reviewed: false
+    turns:
+      - question: "Completed flights last week"
+        expected:
+          { outcome: answered, request: { metrics: [flight_count], timeRange: { type: relative, token: last_week } } }
+      - question: "and the week before?"
+        expected:
+          outcome: answered
+          ordered: false
+          request: { metrics: [flight_count], timeRange: { type: absolute, from: "2026-10-26", to: "2026-11-01" } }
+          sql: |
+            SELECT count(*) FROM ops.flights
+            WHERE status = 'completed' AND started_at >= '2026-10-26 00:00:00+05:30' AND started_at < '2026-11-02 00:00:00+05:30'
+  - id: f04
+    split: dev
+    tenant: krishi
+    reviewed: false
+    turns:
+      - question: "Sprayed area by crop this quarter"
+        expected:
+          {
+            outcome: answered,
+            request:
+              { metrics: [sprayed_area_ha], dimensions: [crop], timeRange: { type: relative, token: this_quarter } },
+          }
+      - question: "just the top 3"
+        expected:
+          outcome: answered
+          ordered: true
+          request:
+            {
+              metrics: [sprayed_area_ha],
+              dimensions: [crop],
+              timeRange: { type: relative, token: this_quarter },
+              orderBy: { by: metric, name: sprayed_area_ha, direction: desc },
+              limit: 3,
+            }
+          sql: |
+            SELECT s.crop, sum(s.sprayed_area_ha) AS a FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+            WHERE f.started_at >= '2026-10-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30'
+            GROUP BY s.crop ORDER BY a DESC, s.crop ASC LIMIT 3
+  - id: f05
+    split: holdout
+    tenant: krishi
+    reviewed: false
+    turns:
+      - question: "Maintenance cost by drone model this year"
+        expected:
+          {
+            outcome: answered,
+            request:
+              {
+                metrics: [maintenance_cost_inr],
+                dimensions: [drone_model],
+                timeRange: { type: relative, token: this_year },
+              },
+          }
+      - question: "only repairs"
+        expected:
+          outcome: answered
+          ordered: false
+          request:
+            {
+              metrics: [maintenance_cost_inr],
+              dimensions: [drone_model],
+              filters: [{ dimension: maintenance_kind, op: eq, values: [repair] }],
+              timeRange: { type: relative, token: this_year },
+            }
+          sql: |
+            SELECT d.model, sum(m.cost_inr) FROM ops.maintenance_events m JOIN ops.drones d ON d.id = m.drone_id
+            WHERE m.performed_on >= DATE '2026-01-01' AND m.performed_on < DATE '2026-11-16' AND m.kind = 'repair'
+            GROUP BY d.model
+  - id: f06
+    split: dev
+    tenant: sahyadri
+    reviewed: false
+    turns:
+      - question: "What did each pilot do this month?"
+        expected:
+          outcome: clarified
+          output:
+            {
+              kind: clarify,
+              clarification:
+                {
+                  question: "Which measure do you want per pilot?",
+                  options: ["Flight hours", "Completed flights", "Distance flown"],
+                },
+            }
+      - question: "2"
+        expected:
+          outcome: answered
+          ordered: false
+          request:
+            { metrics: [flight_count], dimensions: [pilot_name], timeRange: { type: relative, token: this_month } }
+          sql: |
+            SELECT p.name, count(*) FROM ops.flights f JOIN ops.pilots p ON p.id = f.pilot_id
+            WHERE f.status = 'completed' AND f.started_at >= '2026-11-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30'
+            GROUP BY p.name
+  - id: f07
+    split: dev
+    tenant: vidarbha
+    reviewed: false
+    turns:
+      - question: "Sprayed hectares by crop in September"
+        expected:
+          {
+            outcome: answered,
+            request:
+              {
+                metrics: [sprayed_area_ha],
+                dimensions: [crop],
+                timeRange: { type: absolute, from: "2026-09-01", to: "2026-09-30" },
+              },
+          }
+      - question: "and the litres?"
+        expected:
+          outcome: answered
+          ordered: false
+          request:
+            {
+              metrics: [litres_used],
+              dimensions: [crop],
+              timeRange: { type: absolute, from: "2026-09-01", to: "2026-09-30" },
+            }
+          sql: |
+            SELECT s.crop, sum(s.litres_used) FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+            WHERE f.started_at >= '2026-09-01 00:00:00+05:30' AND f.started_at < '2026-10-01 00:00:00+05:30'
+            GROUP BY s.crop
+  - id: f08
+    split: holdout
+    tenant: krishi
+    reviewed: false
+    turns:
+      - question: "Completed flights in Nashik last month"
+        expected:
+          {
+            outcome: answered,
+            request:
+              {
+                metrics: [flight_count],
+                filters: [{ dimension: district, op: eq, values: [Nashik] }],
+                timeRange: { type: relative, token: last_month },
+              },
+          }
+      - question: "what about Ahmednagr"
+        expected:
+          outcome: answered
+          ordered: false
+          request:
+            {
+              metrics: [flight_count],
+              filters: [{ dimension: district, op: eq, values: [Ahmednagr] }],
+              timeRange: { type: relative, token: last_month },
+            }
+          sql: |
+            SELECT count(*) FROM ops.flights
+            WHERE status = 'completed' AND district = 'Ahmednagar'
+              AND started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30'
+  - id: f09
+    split: dev
+    tenant: sahyadri
+    reviewed: false
+    turns:
+      - question: "Incidents by type last month"
+        expected:
+          {
+            outcome: answered,
+            request:
+              {
+                metrics: [incident_count],
+                dimensions: [incident_category],
+                timeRange: { type: relative, token: last_month },
+              },
+          }
+      - question: "same for last quarter"
+        expected:
+          outcome: answered
+          ordered: false
+          request:
+            {
+              metrics: [incident_count],
+              dimensions: [incident_category],
+              timeRange: { type: relative, token: last_quarter },
+            }
+          sql: |
+            SELECT category, count(*) FROM ops.incidents
+            WHERE occurred_at >= '2026-07-01 00:00:00+05:30' AND occurred_at < '2026-10-01 00:00:00+05:30'
+            GROUP BY category
+  - id: f10
+    split: holdout
+    tenant: vidarbha
+    reviewed: false
+    turns:
+      - question: "Flight hours in Wardha this month"
+        expected:
+          {
+            outcome: answered,
+            request:
+              {
+                metrics: [flight_hours],
+                filters: [{ dimension: district, op: eq, values: [Wardha] }],
+                timeRange: { type: relative, token: this_month },
+              },
+          }
+      - question: "for all districts"
+        expected:
+          outcome: answered
+          ordered: false
+          request: { metrics: [flight_hours], timeRange: { type: relative, token: this_month } }
+          sql: |
+            SELECT sum(duration_min) / 60.0 FROM ops.flights
+            WHERE status = 'completed' AND started_at >= '2026-11-01 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30'

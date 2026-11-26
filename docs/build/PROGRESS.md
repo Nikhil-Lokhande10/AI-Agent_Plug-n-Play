@@ -76,6 +76,21 @@ The user chose: <option>"` with the original previous request.
 1. **Unknown values with a real model:** for "Show flights in Pune last month" `qwen2.5-coder:7b` returned `cannot_answer` itself, so no clarification listing krishi's districts was shown. The validator does produce that clarification when the planner passes the value through (tested with the scripted planner). A one-line prompt rule ("if a value is not in the listed values, still put it in filters as the user wrote it; the system will ask the user") would fix it, but prompt changes must be measured on the dev split (02 §5), so it waits for step 10.
 2. **Latency:** about 10 s warm on the 6 GB laptop GPU with ~2,300 prompt tokens (catalog plus six few-shots). The 3 s p50 goal looks unreachable on this GPU; to be measured properly in step 10.
 
+## Step 9 — eval harness and golden sets (2026-11-26)
+
+- STOP 1 approved by the human ("Approve, continue").
+- **Golden sets:** `evals/demo-ops.yaml` has 68 in-scope items (41 dev, 27 holdout; every n with n mod 5 in {0, 3} is holdout, so holdout spans all categories), `evals/refuse.yaml` 15 items (r01–r14 from 02 §4.5 plus r15 = the 02 §7.4 item 7 injection), `evals/followups.yaml` 10 conversations (f01–f05 plus clarification answered by "2", metric change, value typo, time change, filter removal). Every expected SQL is hand-written; every item is `reviewed: false`. `seedFingerprint` recorded from the default seed at scale 1.
+- 02 §4.4 coverage: every metric and dimension at least twice; every relative token; grains day/week/month/quarter/year; absolute months Jul, Aug, Sep, Oct; `not_in` ×2, `in` ×3; 4 typos (Nasik, Jalgoan, flite hours, sugercane); 6 casual; 3 ascending; 14 sahyadri and 13 vidarbha items.
+- **`wingman eval --provider scripted`: accuracy 100% (68/68), coverage 100%, refusal precision 100% (15/15), follow-up accuracy 100% (10/10), 0 cross-tenant options**, about 5 s for the whole run. No compiler or broker bugs surfaced. To prove the grader is not vacuous, three golden SQLs were broken on purpose (wrong filter, reversed order on an ordered item, extra column); each was reported (`wrong_values`, `wrong_values`, `wrong_shape`).
+- The scripted eval and the 02 §7.5 leak test (trace-level logs, every prompt, audit payloads, stored planner output) run inside `pnpm test` on a scale-1 Testcontainers database (`apps/cli/test/eval.int.test.ts`), plus a preflight test that a changed database is refused.
+
+### Decisions in step 9
+
+- **Scripted keys are registered per turn** just before it runs: the runner asks the core's own `interpret()` what question and previous request the planner will see (following the context record), then registers the expected output under `scriptKey(question, canonicalPreviousJson)`. This still checks that the core sends the right follow-up context, without re-implementing validation in the eval.
+- **Refuse items carry their scripted planner output** (`script`). Where it is a query (r04, r08, r12, r13, r14) the refusal or clarification comes from the deterministic validator, which is what the leak check needs to exercise.
+- Eval logs default to `warn`; set `WINGMAN_EVAL_LOG_LEVEL` (the leak test uses `trace`).
+- `wingman eval` exit codes: 2 on preflight failure (fingerprint, layer version, few-shot similarity ≥ 0.8); scripted runs exit 1 unless every metric is 100% and there are no cross-tenant options; real-model runs exit 0.
+
 ## Ideas for later
 
 (none yet)

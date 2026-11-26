@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { toProblem, WingmanError } from '@wingman/shared';
 import { Command } from 'commander';
-import { auditVerify, checkRole, demoSeed, packValidate } from './commands.js';
+import { auditVerify, checkRole, demoSeed, evalCommand, packValidate } from './commands.js';
 
 const program = new Command('wingman').description('Wingman developer CLI (Milestone 1)');
 const run =
@@ -46,5 +46,24 @@ program
   .command('verify')
   .description('verify the hash-chained audit log (01 §19)')
   .action(run(() => auditVerify()));
+
+program
+  .command('eval')
+  .description('run the golden sets through the core loop in-process (02 §5)')
+  .option('--set <path>', 'golden set (repeatable)', (v: string, acc: string[]) => [...acc, v], [] as string[])
+  .option('--refuse <path>', 'should-refuse set', 'evals/refuse.yaml')
+  .option('--followups <path>', 'follow-up set', 'evals/followups.yaml')
+  .option('--provider <name>', 'scripted | ollama | openai_compat | anthropic', 'scripted')
+  .option('--model <name>', 'model name for real providers')
+  .option('--base-url <url>', 'LLM base URL')
+  .option('--only <ids>', 'comma-separated item ids, e.g. q001,q007')
+  .option('--repeat <n>', 'repeat every item n times', '1')
+  .option('--out <dir>', 'report directory', 'reports')
+  .option('--concurrency <n>', 'parallel items (1 for local models)', '1')
+  .action(
+    run((o: Parameters<typeof evalCommand>[0]) =>
+      evalCommand({ ...o, set: o.set.length > 0 ? o.set : ['evals/demo-ops.yaml'] }),
+    ),
+  );
 
 await program.parseAsync();

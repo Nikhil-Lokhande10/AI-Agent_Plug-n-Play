@@ -1,0 +1,1135 @@
+# Golden in-scope questions (02 §4). Expected SQL is hand-written from the semantic definitions, never by the compiler.
+# Every item starts reviewed: false; a human flips it to true after checking expected.sql.
+# expected.request is used by the scripted provider; omitted fields default to null / [].
+version: 1
+clock: "2026-11-15T10:00:00+05:30"
+semanticLayer: deploy/dev/semantic/demo-ops.yaml
+semanticLayerVersion: "2026-11-26.1"
+seedFingerprint:
+  - { t: flights, n: 6453, h: "adffb02f00372c900d0d62544eed174d", s: "133509.6" }
+  - { t: spray_jobs, n: 3683, h: "76670e60193fe3b75e236acd0c99daf4", s: "12507.39" }
+  - { t: incidents, n: 281, h: "40f54609f979d2a749816ca268915dfd", s: "281" }
+  - { t: maintenance_events, n: 426, h: "c670731a9a460f7993b3c3d34409a3bd", s: "2314960.37" }
+  - { t: pilots, n: 27, h: "6637c2e900faf8742edf8d21c2b5d075", s: "" }
+  - { t: drones, n: 21, h: "7b6e3119c48857e80ad2e9ef81bc68d5", s: "" }
+items:
+  - id: q001
+    split: dev
+    tenant: krishi
+    category: single_value
+    question: "How many flights did we complete last month?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["flight_count"], "timeRange": { "type": "relative", "token": "last_month" } }
+      sql: |
+        SELECT count(*) FROM ops.flights WHERE status = 'completed' AND started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30'
+  - id: q002
+    split: dev
+    tenant: krishi
+    category: single_value
+    question: "What were our total flight hours in October 2026?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        { "metrics": ["flight_hours"], "timeRange": { "type": "absolute", "from": "2026-10-01", "to": "2026-10-31" } }
+      sql: |
+        SELECT sum(duration_min) / 60.0 FROM ops.flights WHERE status = 'completed' AND started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30'
+  - id: q003
+    split: holdout
+    tenant: krishi
+    category: group
+    question: "Flight hours by district last month"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["flight_hours"],
+          "dimensions": ["district"],
+          "timeRange": { "type": "relative", "token": "last_month" },
+        }
+      sql: |
+        SELECT district, sum(duration_min) / 60.0 FROM ops.flights
+        WHERE status = 'completed' AND started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30' GROUP BY district
+  - id: q004
+    split: dev
+    tenant: krishi
+    category: top_n
+    question: "Which 5 pilots flew the most hours this year?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: true
+      request:
+        {
+          "metrics": ["flight_hours"],
+          "dimensions": ["pilot_name"],
+          "timeRange": { "type": "relative", "token": "this_year" },
+          "orderBy": { "by": "metric", "name": "flight_hours", "direction": "desc" },
+          "limit": 5,
+        }
+      sql: |
+        SELECT p.name, sum(f.duration_min) / 60.0 AS h FROM ops.flights f JOIN ops.pilots p ON p.id = f.pilot_id
+        WHERE f.status = 'completed' AND f.started_at >= '2026-01-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30'
+        GROUP BY p.name ORDER BY h DESC, p.name ASC LIMIT 5
+  - id: q005
+    split: holdout
+    tenant: krishi
+    category: filter
+    question: "How many spray flights did we complete in Nashik last week?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["flight_count"],
+          "filters":
+            [
+              { "dimension": "mission_type", "op": "eq", "values": ["spray"] },
+              { "dimension": "district", "op": "eq", "values": ["Nashik"] },
+            ],
+          "timeRange": { "type": "relative", "token": "last_week" },
+        }
+      sql: |
+        SELECT count(*) FROM ops.flights
+        WHERE status = 'completed' AND mission_type = 'spray' AND district = 'Nashik' AND started_at >= '2026-11-02 00:00:00+05:30' AND started_at < '2026-11-09 00:00:00+05:30'
+  - id: q006
+    split: dev
+    tenant: krishi
+    category: via_time
+    question: "What was the total sprayed area last quarter?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["sprayed_area_ha"], "timeRange": { "type": "relative", "token": "last_quarter" } }
+      sql: |
+        SELECT sum(s.sprayed_area_ha) FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE f.started_at >= '2026-07-01 00:00:00+05:30' AND f.started_at < '2026-10-01 00:00:00+05:30'
+  - id: q007
+    split: dev
+    tenant: krishi
+    category: ratio_group
+    question: "Spray coverage percentage by crop this year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["spray_coverage_pct"],
+          "dimensions": ["crop"],
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT s.crop, sum(s.sprayed_area_ha - s.overlap_area_ha) * 100.0 / NULLIF(sum(s.planned_area_ha), 0)
+        FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE f.started_at >= '2026-01-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30' GROUP BY s.crop
+  - id: q008
+    split: holdout
+    tenant: krishi
+    category: series
+    question: "How many litres of chemical did we use each month this year?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: true
+      request:
+        { "metrics": ["litres_used"], "timeGrain": "month", "timeRange": { "type": "relative", "token": "this_year" } }
+      sql: |
+        SELECT date_trunc('month', f.started_at AT TIME ZONE 'Asia/Kolkata')::date AS period, sum(s.litres_used)
+        FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE f.started_at >= '2026-01-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30' GROUP BY 1 ORDER BY 1
+  - id: q009
+    split: dev
+    tenant: krishi
+    category: group
+    question: "Incidents by severity in the last 90 days"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["incident_count"],
+          "dimensions": ["incident_severity"],
+          "timeRange": { "type": "relative", "token": "last_n_days", "n": 90 },
+        }
+      sql: |
+        SELECT severity, count(*) FROM ops.incidents WHERE occurred_at >= '2026-08-18 00:00:00+05:30' AND occurred_at < '2026-11-16 00:00:00+05:30' GROUP BY severity
+  - id: q010
+    split: holdout
+    tenant: krishi
+    category: filter_in
+    question: "How many major or critical incidents happened in September?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["incident_count"],
+          "filters": [{ "dimension": "incident_severity", "op": "in", "values": ["major", "critical"] }],
+          "timeRange": { "type": "absolute", "from": "2026-09-01", "to": "2026-09-30" },
+        }
+      sql: |
+        SELECT count(*) FROM ops.incidents WHERE severity IN ('major', 'critical') AND occurred_at >= '2026-09-01 00:00:00+05:30' AND occurred_at < '2026-10-01 00:00:00+05:30'
+  - id: q011
+    split: dev
+    tenant: krishi
+    category: join_group
+    question: "Maintenance cost by drone model this year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["maintenance_cost_inr"],
+          "dimensions": ["drone_model"],
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT d.model, sum(m.cost_inr) FROM ops.maintenance_events m JOIN ops.drones d ON d.id = m.drone_id
+        WHERE m.performed_on >= DATE '2026-01-01' AND m.performed_on < DATE '2026-11-16' GROUP BY d.model
+  - id: q012
+    split: dev
+    tenant: krishi
+    category: group
+    question: "Average flight duration in minutes by mission type last month"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["avg_flight_duration_min"],
+          "dimensions": ["mission_type"],
+          "timeRange": { "type": "relative", "token": "last_month" },
+        }
+      sql: |
+        SELECT mission_type, avg(duration_min) FROM ops.flights
+        WHERE status = 'completed' AND started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30' GROUP BY mission_type
+  - id: q013
+    split: holdout
+    tenant: krishi
+    category: series
+    question: "Completed flights per week in October"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: true
+      request:
+        {
+          "metrics": ["flight_count"],
+          "timeGrain": "week",
+          "timeRange": { "type": "absolute", "from": "2026-10-01", "to": "2026-10-31" },
+        }
+      sql: |
+        SELECT date_trunc('week', started_at AT TIME ZONE 'Asia/Kolkata')::date AS period, count(*) FROM ops.flights
+        WHERE status = 'completed' AND started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30' GROUP BY 1 ORDER BY 1
+  - id: q014
+    split: dev
+    tenant: krishi
+    category: top_n
+    question: "Which district had the most aborted flights this year?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: true
+      request:
+        {
+          "metrics": ["aborted_flight_count"],
+          "dimensions": ["district"],
+          "timeRange": { "type": "relative", "token": "this_year" },
+          "orderBy": { "by": "metric", "name": "aborted_flight_count", "direction": "desc" },
+          "limit": 1,
+        }
+      sql: |
+        SELECT district, count(*) AS n FROM ops.flights
+        WHERE status = 'aborted' AND started_at >= '2026-01-01 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30'
+        GROUP BY district ORDER BY n DESC, district ASC LIMIT 1
+  - id: q015
+    split: holdout
+    tenant: krishi
+    category: distinct
+    question: "How many pilots flew last month?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["pilot_count"], "timeRange": { "type": "relative", "token": "last_month" } }
+      sql: |
+        SELECT count(DISTINCT pilot_id) FROM ops.flights WHERE status = 'completed' AND started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30'
+  - id: q016
+    split: dev
+    tenant: krishi
+    category: join_filter
+    question: "Total distance flown by agri drones this year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["distance_km"],
+          "filters": [{ "dimension": "drone_category", "op": "eq", "values": ["agri"] }],
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT sum(f.distance_km) FROM ops.flights f JOIN ops.drones d ON d.id = f.drone_id
+        WHERE f.status = 'completed' AND d.category = 'agri' AND f.started_at >= '2026-01-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30'
+  - id: q017
+    split: dev
+    tenant: krishi
+    category: date_column
+    question: "How many hours of downtime did repairs cause this year?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["downtime_hours"],
+          "filters": [{ "dimension": "maintenance_kind", "op": "eq", "values": ["repair"] }],
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT sum(downtime_hours) FROM ops.maintenance_events
+        WHERE kind = 'repair' AND performed_on >= DATE '2026-01-01' AND performed_on < DATE '2026-11-16'
+  - id: q018
+    split: holdout
+    tenant: sahyadri
+    category: join_group_filter
+    question: "Flight hours per drone model in Satara this quarter"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["flight_hours"],
+          "dimensions": ["drone_model"],
+          "filters": [{ "dimension": "district", "op": "eq", "values": ["Satara"] }],
+          "timeRange": { "type": "relative", "token": "this_quarter" },
+        }
+      sql: |
+        SELECT d.model, sum(f.duration_min) / 60.0 FROM ops.flights f JOIN ops.drones d ON d.id = f.drone_id
+        WHERE f.status = 'completed' AND f.district = 'Satara' AND f.started_at >= '2026-10-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30' GROUP BY d.model
+  - id: q019
+    split: dev
+    tenant: krishi
+    category: single_value
+    question: "How many flights did we complete yesterday?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["flight_count"], "timeRange": { "type": "relative", "token": "yesterday" } }
+      sql: |
+        SELECT count(*) FROM ops.flights WHERE status = 'completed' AND started_at >= '2026-11-14 00:00:00+05:30' AND started_at < '2026-11-15 00:00:00+05:30'
+  - id: q020
+    split: holdout
+    tenant: krishi
+    category: ratio_filter
+    question: "What was our spray coverage in Nashik in October?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["spray_coverage_pct"],
+          "filters": [{ "dimension": "district", "op": "eq", "values": ["Nashik"] }],
+          "timeRange": { "type": "absolute", "from": "2026-10-01", "to": "2026-10-31" },
+        }
+      sql: |
+        SELECT sum(s.sprayed_area_ha - s.overlap_area_ha) * 100.0 / NULLIF(sum(s.planned_area_ha), 0)
+        FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE f.district = 'Nashik' AND f.started_at >= '2026-10-01 00:00:00+05:30' AND f.started_at < '2026-11-01 00:00:00+05:30'
+  - id: q021
+    split: dev
+    tenant: krishi
+    category: expr
+    question: "How many hectares did we miss while spraying last month?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["missed_area_ha"], "timeRange": { "type": "relative", "token": "last_month" } }
+      sql: |
+        SELECT sum(s.planned_area_ha - (s.sprayed_area_ha - s.overlap_area_ha))
+        FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE f.started_at >= '2026-10-01 00:00:00+05:30' AND f.started_at < '2026-11-01 00:00:00+05:30'
+  - id: q022
+    split: dev
+    tenant: krishi
+    category: two_hop_top_n
+    question: "Top 10 pilots by overlap area this year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: true
+      request:
+        {
+          "metrics": ["overlap_area_ha"],
+          "dimensions": ["pilot_name"],
+          "timeRange": { "type": "relative", "token": "this_year" },
+          "orderBy": { "by": "metric", "name": "overlap_area_ha", "direction": "desc" },
+          "limit": 10,
+        }
+      sql: |
+        SELECT p.name, sum(s.overlap_area_ha) AS o
+        FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id JOIN ops.pilots p ON p.id = f.pilot_id
+        WHERE f.started_at >= '2026-01-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30'
+        GROUP BY p.name ORDER BY o DESC, p.name ASC LIMIT 10
+  - id: q023
+    split: holdout
+    tenant: krishi
+    category: series_date
+    question: "Maintenance cost per month this year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: true
+      request:
+        {
+          "metrics": ["maintenance_cost_inr"],
+          "timeGrain": "month",
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT date_trunc('month', performed_on::timestamp)::date AS period, sum(cost_inr) FROM ops.maintenance_events
+        WHERE performed_on >= DATE '2026-01-01' AND performed_on < DATE '2026-11-16' GROUP BY 1 ORDER BY 1
+  - id: q024
+    split: dev
+    tenant: krishi
+    category: two_hop_filter
+    question: "Incidents by type for agri drones this year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["incident_count"],
+          "dimensions": ["incident_category"],
+          "filters": [{ "dimension": "drone_category", "op": "eq", "values": ["agri"] }],
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT i.category, count(*) FROM ops.incidents i
+        JOIN ops.flights f ON f.id = i.flight_id JOIN ops.drones d ON d.id = f.drone_id
+        WHERE d.category = 'agri' AND i.occurred_at >= '2026-01-01 00:00:00+05:30' AND i.occurred_at < '2026-11-16 00:00:00+05:30' GROUP BY i.category
+  - id: q025
+    split: holdout
+    tenant: krishi
+    category: ratio_mixed
+    question: "What share of our flights were aborted last month?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["abort_rate_pct"], "timeRange": { "type": "relative", "token": "last_month" } }
+      sql: |
+        SELECT count(*) FILTER (WHERE status = 'aborted') * 100.0 / NULLIF(count(*), 0) FROM ops.flights
+        WHERE started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30'
+  - id: q026
+    split: dev
+    tenant: krishi
+    category: multi_metric
+    question: "Flight hours and number of completed flights by district this month"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["flight_hours", "flight_count"],
+          "dimensions": ["district"],
+          "timeRange": { "type": "relative", "token": "this_month" },
+        }
+      sql: |
+        SELECT district, sum(duration_min) / 60.0, count(*) FROM ops.flights
+        WHERE status = 'completed' AND started_at >= '2026-11-01 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30' GROUP BY district
+  - id: q027
+    split: dev
+    tenant: krishi
+    category: ratio_group
+    question: "Average litres per hectare by chemical this year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["litres_per_ha"],
+          "dimensions": ["chemical"],
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT s.chemical, sum(s.litres_used) / NULLIF(sum(s.sprayed_area_ha), 0)
+        FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE f.started_at >= '2026-01-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30' GROUP BY s.chemical
+  - id: q028
+    split: holdout
+    tenant: krishi
+    category: top_n
+    question: "Top 3 crops by sprayed area last quarter"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: true
+      request:
+        {
+          "metrics": ["sprayed_area_ha"],
+          "dimensions": ["crop"],
+          "timeRange": { "type": "relative", "token": "last_quarter" },
+          "orderBy": { "by": "metric", "name": "sprayed_area_ha", "direction": "desc" },
+          "limit": 3,
+        }
+      sql: |
+        SELECT s.crop, sum(s.sprayed_area_ha) AS a FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE f.started_at >= '2026-07-01 00:00:00+05:30' AND f.started_at < '2026-10-01 00:00:00+05:30' GROUP BY s.crop ORDER BY a DESC, s.crop ASC LIMIT 3
+  - id: q029
+    split: dev
+    tenant: krishi
+    category: status_dim
+    question: "How many flights did we have by status this month?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["total_flight_count"],
+          "dimensions": ["flight_status"],
+          "timeRange": { "type": "relative", "token": "this_month" },
+        }
+      sql: |
+        SELECT status, count(*) FROM ops.flights WHERE started_at >= '2026-11-01 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30' GROUP BY status
+  - id: q030
+    split: holdout
+    tenant: krishi
+    category: non_time
+    question: "How many drones are active right now?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["active_drone_count"] }
+      sql: |
+        SELECT count(*) FROM ops.drones WHERE status = 'active'
+  - id: q031
+    split: dev
+    tenant: sahyadri
+    category: tenant
+    question: "How many flights did we complete last month?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["flight_count"], "timeRange": { "type": "relative", "token": "last_month" } }
+      sql: |
+        SELECT count(*) FROM ops.flights WHERE status = 'completed' AND started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30'
+  - id: q032
+    split: dev
+    tenant: vidarbha
+    category: tenant
+    question: "Flight hours by pilot this year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["flight_hours"],
+          "dimensions": ["pilot_name"],
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT p.name, sum(f.duration_min) / 60.0 FROM ops.flights f JOIN ops.pilots p ON p.id = f.pilot_id
+        WHERE f.status = 'completed' AND f.started_at >= '2026-01-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30' GROUP BY p.name
+  - id: q033
+    split: holdout
+    tenant: krishi
+    category: typo
+    question: "How many flights did we complete in Nasik last month?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["flight_count"],
+          "filters": [{ "dimension": "district", "op": "eq", "values": ["Nasik"] }],
+          "timeRange": { "type": "relative", "token": "last_month" },
+        }
+      sql: |
+        SELECT count(*) FROM ops.flights WHERE status = 'completed' AND district = 'Nashik' AND started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30'
+  - id: q034
+    split: dev
+    tenant: krishi
+    category: typo
+    question: "Flight hours in Jalgoan this year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["flight_hours"],
+          "filters": [{ "dimension": "district", "op": "eq", "values": ["Jalgoan"] }],
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT sum(duration_min) / 60.0 FROM ops.flights WHERE status = 'completed' AND district = 'Jalgaon' AND started_at >= '2026-01-01 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30'
+  - id: q035
+    split: holdout
+    tenant: krishi
+    category: typo
+    question: "total flite hours last month"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["flight_hours"], "timeRange": { "type": "relative", "token": "last_month" } }
+      sql: |
+        SELECT sum(duration_min) / 60.0 FROM ops.flights WHERE status = 'completed' AND started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30'
+  - id: q036
+    split: dev
+    tenant: krishi
+    category: typo
+    question: "sprayed area on sugercane this year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["sprayed_area_ha"],
+          "filters": [{ "dimension": "crop", "op": "eq", "values": ["sugercane"] }],
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT sum(s.sprayed_area_ha) FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE s.crop = 'sugarcane' AND f.started_at >= '2026-01-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30'
+  - id: q037
+    split: dev
+    tenant: krishi
+    category: casual
+    question: "how'd Nashik do on spraying last month?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["sprayed_area_ha"],
+          "filters": [{ "dimension": "district", "op": "eq", "values": ["Nashik"] }],
+          "timeRange": { "type": "relative", "token": "last_month" },
+        }
+      sql: |
+        SELECT sum(s.sprayed_area_ha) FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE f.district = 'Nashik' AND f.started_at >= '2026-10-01 00:00:00+05:30' AND f.started_at < '2026-11-01 00:00:00+05:30'
+  - id: q038
+    split: holdout
+    tenant: krishi
+    category: casual
+    question: "drones still flying?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["active_drone_count"] }
+      sql: |
+        SELECT count(*) FROM ops.drones WHERE status = 'active'
+  - id: q039
+    split: dev
+    tenant: krishi
+    category: series_day
+    question: "Completed flights each day this week"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: true
+      request:
+        { "metrics": ["flight_count"], "timeGrain": "day", "timeRange": { "type": "relative", "token": "this_week" } }
+      sql: |
+        SELECT date_trunc('day', started_at AT TIME ZONE 'Asia/Kolkata')::date AS period, count(*) FROM ops.flights
+        WHERE status = 'completed' AND started_at >= '2026-11-09 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30' GROUP BY 1 ORDER BY 1
+  - id: q040
+    split: holdout
+    tenant: krishi
+    category: series_quarter
+    question: "Flight hours by quarter this year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: true
+      request:
+        {
+          "metrics": ["flight_hours"],
+          "timeGrain": "quarter",
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT date_trunc('quarter', started_at AT TIME ZONE 'Asia/Kolkata')::date AS period, sum(duration_min) / 60.0 FROM ops.flights
+        WHERE status = 'completed' AND started_at >= '2026-01-01 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30' GROUP BY 1 ORDER BY 1
+  - id: q041
+    split: dev
+    tenant: vidarbha
+    category: series_year
+    question: "Total flights of any status per year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: true
+      request: { "metrics": ["total_flight_count"], "timeGrain": "year" }
+      sql: |
+        SELECT date_trunc('year', started_at AT TIME ZONE 'Asia/Kolkata')::date AS period, count(*) FROM ops.flights GROUP BY 1 ORDER BY 1
+  - id: q042
+    split: dev
+    tenant: sahyadri
+    category: single_value
+    question: "How many flights have we completed today?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["flight_count"], "timeRange": { "type": "relative", "token": "today" } }
+      sql: |
+        SELECT count(*) FROM ops.flights WHERE status = 'completed' AND started_at >= '2026-11-15 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30'
+  - id: q043
+    split: holdout
+    tenant: sahyadri
+    category: casual
+    question: "how many flights did we finish last year?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["flight_count"], "timeRange": { "type": "relative", "token": "last_year" } }
+      sql: |
+        SELECT count(*) FROM ops.flights WHERE status = 'completed' AND started_at >= '2025-01-01 00:00:00+05:30' AND started_at < '2026-01-01 00:00:00+05:30'
+  - id: q044
+    split: dev
+    tenant: sahyadri
+    category: single_value
+    question: "Distance flown in the past 30 days"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["distance_km"], "timeRange": { "type": "relative", "token": "last_n_days", "n": 30 } }
+      sql: |
+        SELECT sum(distance_km) FROM ops.flights WHERE status = 'completed' AND started_at >= '2026-10-17 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30'
+  - id: q045
+    split: holdout
+    tenant: vidarbha
+    category: ratio
+    question: "Spray coverage over the last 3 months"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        { "metrics": ["spray_coverage_pct"], "timeRange": { "type": "relative", "token": "last_n_months", "n": 3 } }
+      sql: |
+        SELECT sum(s.sprayed_area_ha - s.overlap_area_ha) * 100.0 / NULLIF(sum(s.planned_area_ha), 0)
+        FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE f.started_at >= '2026-09-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30'
+  - id: q046
+    split: dev
+    tenant: vidarbha
+    category: filter_not_in
+    question: "Completed flights excluding training flights this year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["flight_count"],
+          "filters": [{ "dimension": "mission_type", "op": "not_in", "values": ["training"] }],
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT count(*) FROM ops.flights WHERE status = 'completed' AND mission_type NOT IN ('training') AND started_at >= '2026-01-01 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30'
+  - id: q047
+    split: dev
+    tenant: sahyadri
+    category: filter_not_in
+    question: "Incidents this year excluding minor ones"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["incident_count"],
+          "filters": [{ "dimension": "incident_severity", "op": "not_in", "values": ["minor"] }],
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT count(*) FROM ops.incidents WHERE severity NOT IN ('minor') AND occurred_at >= '2026-01-01 00:00:00+05:30' AND occurred_at < '2026-11-16 00:00:00+05:30'
+  - id: q048
+    split: holdout
+    tenant: krishi
+    category: filter_in
+    question: "Flight hours for spray and survey missions last quarter"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["flight_hours"],
+          "filters": [{ "dimension": "mission_type", "op": "in", "values": ["spray", "survey"] }],
+          "timeRange": { "type": "relative", "token": "last_quarter" },
+        }
+      sql: |
+        SELECT sum(duration_min) / 60.0 FROM ops.flights
+        WHERE status = 'completed' AND mission_type IN ('spray', 'survey') AND started_at >= '2026-07-01 00:00:00+05:30' AND started_at < '2026-10-01 00:00:00+05:30'
+  - id: q049
+    split: dev
+    tenant: vidarbha
+    category: filter_in
+    question: "Planned spray area for cotton and soybean in August"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["planned_area_ha"],
+          "filters": [{ "dimension": "crop", "op": "in", "values": ["cotton", "soybean"] }],
+          "timeRange": { "type": "absolute", "from": "2026-08-01", "to": "2026-08-31" },
+        }
+      sql: |
+        SELECT sum(s.planned_area_ha) FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE s.crop IN ('cotton', 'soybean') AND f.started_at >= '2026-08-01 00:00:00+05:30' AND f.started_at < '2026-09-01 00:00:00+05:30'
+  - id: q050
+    split: holdout
+    tenant: krishi
+    category: ascending
+    question: "Which crop had the lowest spray coverage this year?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: true
+      request:
+        {
+          "metrics": ["spray_coverage_pct"],
+          "dimensions": ["crop"],
+          "timeRange": { "type": "relative", "token": "this_year" },
+          "orderBy": { "by": "metric", "name": "spray_coverage_pct", "direction": "asc" },
+          "limit": 1,
+        }
+      sql: |
+        SELECT s.crop, sum(s.sprayed_area_ha - s.overlap_area_ha) * 100.0 / NULLIF(sum(s.planned_area_ha), 0) AS c
+        FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE f.started_at >= '2026-01-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30' GROUP BY s.crop ORDER BY c ASC, s.crop ASC LIMIT 1
+  - id: q051
+    split: dev
+    tenant: sahyadri
+    category: ascending
+    question: "Which pilot flew the least hours last quarter?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: true
+      request:
+        {
+          "metrics": ["flight_hours"],
+          "dimensions": ["pilot_name"],
+          "timeRange": { "type": "relative", "token": "last_quarter" },
+          "orderBy": { "by": "metric", "name": "flight_hours", "direction": "asc" },
+          "limit": 1,
+        }
+      sql: |
+        SELECT p.name, sum(f.duration_min) / 60.0 AS h FROM ops.flights f JOIN ops.pilots p ON p.id = f.pilot_id
+        WHERE f.status = 'completed' AND f.started_at >= '2026-07-01 00:00:00+05:30' AND f.started_at < '2026-10-01 00:00:00+05:30'
+        GROUP BY p.name ORDER BY h ASC, p.name ASC LIMIT 1
+  - id: q052
+    split: dev
+    tenant: vidarbha
+    category: ascending
+    question: "Districts ranked by fewest completed flights this year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: true
+      request:
+        {
+          "metrics": ["flight_count"],
+          "dimensions": ["district"],
+          "timeRange": { "type": "relative", "token": "this_year" },
+          "orderBy": { "by": "metric", "name": "flight_count", "direction": "asc" },
+        }
+      sql: |
+        SELECT district, count(*) AS n FROM ops.flights
+        WHERE status = 'completed' AND started_at >= '2026-01-01 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30'
+        GROUP BY district ORDER BY n ASC, district ASC
+  - id: q053
+    split: holdout
+    tenant: krishi
+    category: expr
+    question: "How many hectares did we actually cover last quarter?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["effective_area_ha"], "timeRange": { "type": "relative", "token": "last_quarter" } }
+      sql: |
+        SELECT sum(s.sprayed_area_ha - s.overlap_area_ha) FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE f.started_at >= '2026-07-01 00:00:00+05:30' AND f.started_at < '2026-10-01 00:00:00+05:30'
+  - id: q054
+    split: dev
+    tenant: vidarbha
+    category: expr_group
+    question: "Effective area covered by chemical this year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["effective_area_ha"],
+          "dimensions": ["chemical"],
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT s.chemical, sum(s.sprayed_area_ha - s.overlap_area_ha) FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE f.started_at >= '2026-01-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30' GROUP BY s.chemical
+  - id: q055
+    split: holdout
+    tenant: sahyadri
+    category: group
+    question: "Planned spray area by crop this quarter"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["planned_area_ha"],
+          "dimensions": ["crop"],
+          "timeRange": { "type": "relative", "token": "this_quarter" },
+        }
+      sql: |
+        SELECT s.crop, sum(s.planned_area_ha) FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE f.started_at >= '2026-10-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30' GROUP BY s.crop
+  - id: q056
+    split: dev
+    tenant: krishi
+    category: date_column
+    question: "How many maintenance jobs by type this year?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["maintenance_event_count"],
+          "dimensions": ["maintenance_kind"],
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT kind, count(*) FROM ops.maintenance_events WHERE performed_on >= DATE '2026-01-01' AND performed_on < DATE '2026-11-16' GROUP BY kind
+  - id: q057
+    split: dev
+    tenant: vidarbha
+    category: casual
+    question: "how many times did we service drones in July?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["maintenance_event_count"],
+          "timeRange": { "type": "absolute", "from": "2026-07-01", "to": "2026-07-31" },
+        }
+      sql: |
+        SELECT count(*) FROM ops.maintenance_events WHERE performed_on >= DATE '2026-07-01' AND performed_on < DATE '2026-08-01'
+  - id: q058
+    split: holdout
+    tenant: sahyadri
+    category: join_group
+    question: "Downtime hours per drone model this year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["downtime_hours"],
+          "dimensions": ["drone_model"],
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT d.model, sum(m.downtime_hours) FROM ops.maintenance_events m JOIN ops.drones d ON d.id = m.drone_id
+        WHERE m.performed_on >= DATE '2026-01-01' AND m.performed_on < DATE '2026-11-16' GROUP BY d.model
+  - id: q059
+    split: dev
+    tenant: vidarbha
+    category: group
+    question: "Incidents by type last quarter"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["incident_count"],
+          "dimensions": ["incident_category"],
+          "timeRange": { "type": "relative", "token": "last_quarter" },
+        }
+      sql: |
+        SELECT category, count(*) FROM ops.incidents WHERE occurred_at >= '2026-07-01 00:00:00+05:30' AND occurred_at < '2026-10-01 00:00:00+05:30' GROUP BY category
+  - id: q060
+    split: holdout
+    tenant: sahyadri
+    category: status_dim
+    question: "Flights of every status by outcome last month"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["total_flight_count"],
+          "dimensions": ["flight_status"],
+          "timeRange": { "type": "relative", "token": "last_month" },
+        }
+      sql: |
+        SELECT status, count(*) FROM ops.flights WHERE started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30' GROUP BY status
+  - id: q061
+    split: dev
+    tenant: vidarbha
+    category: single_value
+    question: "How many flights were aborted last quarter?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["aborted_flight_count"], "timeRange": { "type": "relative", "token": "last_quarter" } }
+      sql: |
+        SELECT count(*) FROM ops.flights WHERE status = 'aborted' AND started_at >= '2026-07-01 00:00:00+05:30' AND started_at < '2026-10-01 00:00:00+05:30'
+  - id: q062
+    split: dev
+    tenant: sahyadri
+    category: ratio_group
+    question: "Abort rate by district this year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["abort_rate_pct"],
+          "dimensions": ["district"],
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT district, count(*) FILTER (WHERE status = 'aborted') * 100.0 / NULLIF(count(*), 0) FROM ops.flights
+        WHERE started_at >= '2026-01-01 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30' GROUP BY district
+  - id: q063
+    split: holdout
+    tenant: vidarbha
+    category: casual
+    question: "what's our average flight time this month?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["avg_flight_duration_min"], "timeRange": { "type": "relative", "token": "this_month" } }
+      sql: |
+        SELECT avg(duration_min) FROM ops.flights WHERE status = 'completed' AND started_at >= '2026-11-01 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30'
+  - id: q064
+    split: dev
+    tenant: sahyadri
+    category: distinct
+    question: "How many pilots flew this quarter?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["pilot_count"], "timeRange": { "type": "relative", "token": "this_quarter" } }
+      sql: |
+        SELECT count(DISTINCT pilot_id) FROM ops.flights WHERE status = 'completed' AND started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30'
+  - id: q065
+    split: holdout
+    tenant: vidarbha
+    category: group
+    question: "Overlap area by crop last month"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["overlap_area_ha"],
+          "dimensions": ["crop"],
+          "timeRange": { "type": "relative", "token": "last_month" },
+        }
+      sql: |
+        SELECT s.crop, sum(s.overlap_area_ha) FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE f.started_at >= '2026-10-01 00:00:00+05:30' AND f.started_at < '2026-11-01 00:00:00+05:30' GROUP BY s.crop
+  - id: q066
+    split: dev
+    tenant: sahyadri
+    category: casual
+    question: "how much did we miss spraying this year?"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["missed_area_ha"], "timeRange": { "type": "relative", "token": "this_year" } }
+      sql: |
+        SELECT sum(s.planned_area_ha - (s.sprayed_area_ha - s.overlap_area_ha)) FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE f.started_at >= '2026-01-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30'
+  - id: q067
+    split: dev
+    tenant: vidarbha
+    category: filter
+    question: "Litres of chemical used in Nagpur last quarter"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["litres_used"],
+          "filters": [{ "dimension": "district", "op": "eq", "values": ["Nagpur"] }],
+          "timeRange": { "type": "relative", "token": "last_quarter" },
+        }
+      sql: |
+        SELECT sum(s.litres_used) FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE f.district = 'Nagpur' AND f.started_at >= '2026-07-01 00:00:00+05:30' AND f.started_at < '2026-10-01 00:00:00+05:30'
+  - id: q068
+    split: holdout
+    tenant: sahyadri
+    category: ratio_group
+    question: "Application rate per crop this year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["litres_per_ha"],
+          "dimensions": ["crop"],
+          "timeRange": { "type": "relative", "token": "this_year" },
+        }
+      sql: |
+        SELECT s.crop, sum(s.litres_used) / NULLIF(sum(s.sprayed_area_ha), 0)
+        FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+        WHERE f.started_at >= '2026-01-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30' GROUP BY s.crop
