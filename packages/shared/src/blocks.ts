@@ -1,0 +1,124 @@
+import Type, { type Static } from 'typebox';
+import { PROBLEM_CODES } from './errors.js';
+
+const Nullable = <T extends Type.TSchema>(t: T) => Type.Union([t, Type.Null()]);
+
+export const ColumnSchema = Type.Object(
+  {
+    key: Type.String(),
+    label: Type.String(),
+    kind: Type.Union([Type.Literal('dimension'), Type.Literal('period'), Type.Literal('measure')]),
+    dataType: Type.Union([Type.Literal('string'), Type.Literal('number'), Type.Literal('date')]),
+    unit: Nullable(Type.String()),
+    decimals: Nullable(Type.Integer()),
+  },
+  { additionalProperties: false },
+);
+export type Column = Static<typeof ColumnSchema>;
+
+export const CellValueSchema = Type.Union([Type.String(), Type.Number(), Type.Null()]);
+export type CellValue = Static<typeof CellValueSchema>;
+
+export const DisplayParamSchema = Type.Object(
+  { position: Type.Integer({ minimum: 1 }), value: Type.String(), note: Nullable(Type.String()) },
+  { additionalProperties: false },
+);
+export type DisplayParam = Static<typeof DisplayParamSchema>;
+
+export const ProblemSchema = Type.Object(
+  {
+    type: Type.String(),
+    title: Type.String(),
+    status: Type.Integer(),
+    code: Type.Union(PROBLEM_CODES.map((c) => Type.Literal(c))),
+    detail: Type.Optional(Type.String()),
+    instance: Type.Optional(Type.String()),
+  },
+  { additionalProperties: false },
+);
+
+const strict = { additionalProperties: false } as const;
+
+export const TextBlock = Type.Object({ type: Type.Literal('text'), text: Type.String() }, strict);
+export const KpiBlock = Type.Object(
+  {
+    type: Type.Literal('kpi'),
+    label: Type.String(),
+    value: Nullable(Type.Number()),
+    unit: Nullable(Type.String()),
+    formatted: Type.String(),
+  },
+  strict,
+);
+export const TableBlock = Type.Object(
+  {
+    type: Type.Literal('table'),
+    datasetId: Type.String(),
+    columns: Type.Array(ColumnSchema),
+    rows: Type.Array(Type.Array(CellValueSchema)),
+    rowCount: Type.Integer({ minimum: 0 }),
+    truncated: Type.Boolean(),
+  },
+  strict,
+);
+export const ChartBlock = Type.Object(
+  {
+    type: Type.Literal('chart'),
+    datasetId: Type.String(),
+    library: Type.Literal('vega-lite'),
+    spec: Type.Object({}, { additionalProperties: true }),
+  },
+  strict,
+);
+export const SqlBlock = Type.Object(
+  {
+    type: Type.Literal('sql'),
+    dialect: Type.Literal('postgresql'),
+    sql: Type.String(),
+    params: Type.Array(DisplayParamSchema),
+    explanation: Type.String(),
+  },
+  strict,
+);
+export const ProvenanceBlock = Type.Object(
+  {
+    type: Type.Literal('provenance'),
+    asOf: Type.String(),
+    source: Type.String(),
+    semanticLayerVersion: Type.String(),
+    metrics: Type.Array(Type.String()),
+    notes: Type.Array(Type.String()),
+  },
+  strict,
+);
+export const ClarificationBlock = Type.Object(
+  { type: Type.Literal('clarification'), question: Type.String(), options: Type.Array(Type.String()) },
+  strict,
+);
+export const RefusalBlock = Type.Object({ type: Type.Literal('refusal'), reason: Type.String() }, strict);
+export const ErrorBlock = Type.Object({ type: Type.Literal('error'), problem: ProblemSchema }, strict);
+
+export const ResultBlockSchema = Type.Union([
+  TextBlock,
+  KpiBlock,
+  TableBlock,
+  ChartBlock,
+  SqlBlock,
+  ProvenanceBlock,
+  ClarificationBlock,
+  RefusalBlock,
+  ErrorBlock,
+]);
+export type ResultBlock = Static<typeof ResultBlockSchema>;
+export type BlockType = ResultBlock['type'];
+export const BLOCK_TYPES: readonly BlockType[] = [
+  'text',
+  'kpi',
+  'table',
+  'chart',
+  'sql',
+  'provenance',
+  'clarification',
+  'refusal',
+  'error',
+];
