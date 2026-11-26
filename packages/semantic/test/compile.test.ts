@@ -1,3 +1,4 @@
+import { mulberry32 } from '@wingman/demo';
 import { describe, expect, it } from 'vitest';
 import {
   type AllowedValuesFn,
@@ -106,8 +107,7 @@ LIMIT $4::int`),
 
 describe('SQL-safety property test (01 §9.4, 02 §7.4)', () => {
   // Deterministic PRNG so failures reproduce.
-  let s = 42;
-  const rand = () => (s = (s * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
+  const rand = mulberry32(42);
   const pick = <T>(xs: T[]): T => xs[Math.floor(rand() * xs.length)] as T;
   const HOSTILE = ["x'; DROP TABLE ops.flights; --", '/* c */', "O'Brien", '$1', '"quoted"'];
   const TOKENS = [

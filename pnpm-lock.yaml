@@ -100,6 +100,10 @@ importers:
       yaml:
         specifier: 2.9.1
         version: 2.9.1
+    devDependencies:
+      '@wingman/demo':
+        specifier: workspace:*
+        version: link:../demo
 
   packages/shared:
     dependencies:
