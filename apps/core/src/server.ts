@@ -15,7 +15,7 @@ export interface AppDeps extends LoopDeps {
 
 /** Build the Fastify app without listening, so tests can use inject(). */
 export function buildApp(deps: AppDeps): FastifyInstance {
-  const app = Fastify({ bodyLimit: 4096, logger: false, disableRequestLogging: true });
+  const app = Fastify({ bodyLimit: 4096, logger: false });
 
   app.setErrorHandler((err, _req, reply) => {
     const e = err as { code?: string; statusCode?: number; validation?: unknown };

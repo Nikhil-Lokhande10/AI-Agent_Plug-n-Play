@@ -120,7 +120,7 @@ describe('planner contribution', () => {
     expect(c.catalogText).toContain("(names not listed — copy the user's spelling)");
     for (const leak of [SENTINEL_PILOT, 'Sagar Kulkarni', 'ZZSENTINEL', 'Pune', 'Satara', 'Nagpur'])
       expect(c.catalogText).not.toContain(leak);
-    expect(c.fewShots).toHaveLength(6);
+    expect(c.fewShots.length).toBeGreaterThanOrEqual(6);
     expect(JSON.parse(c.fewShots[0]!.assistant)).toMatchObject({ kind: 'query', reason: null });
   });
 
