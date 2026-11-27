@@ -89,6 +89,15 @@ describe('leak test (02 §7.5)', () => {
   });
 });
 
+describe('--split', () => {
+  it('runs only that split (plus the refuse set, which has none)', async () => {
+    const r = await runEval({ ...opts(), split: 'holdout' });
+    const sets = new Set(r.results.filter((x) => x.set !== 'refuse').map((x) => x.split));
+    expect([...sets]).toEqual(['holdout']);
+    expect(r.results.some((x) => x.set === 'refuse')).toBe(true);
+  });
+});
+
 describe('preflight', () => {
   it('refuses a mismatched seed fingerprint', async () => {
     const admin = new pg.Client(db.url('postgres', 'demo_ops'));

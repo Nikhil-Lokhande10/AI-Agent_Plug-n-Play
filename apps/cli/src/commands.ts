@@ -106,6 +106,7 @@ export async function evalCommand(opts: {
   model?: string;
   baseUrl?: string;
   only?: string;
+  split?: 'dev' | 'holdout';
   repeat: string;
   out: string;
   concurrency: string;
@@ -124,6 +125,7 @@ export async function evalCommand(opts: {
       ...(opts.model ? { model: opts.model } : {}),
       ...(opts.baseUrl ? { baseUrl: opts.baseUrl } : {}),
       only: opts.only ? opts.only.split(',').map((s) => s.trim()) : null,
+      split: opts.split ?? null,
       repeat: Number(opts.repeat),
       concurrency: Number(opts.concurrency),
       env: process.env,

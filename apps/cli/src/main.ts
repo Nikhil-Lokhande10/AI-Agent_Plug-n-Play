@@ -57,6 +57,7 @@ program
   .option('--model <name>', 'model name for real providers')
   .option('--base-url <url>', 'LLM base URL')
   .option('--only <ids>', 'comma-separated item ids, e.g. q001,q007')
+  .option('--split <name>', 'dev or holdout: only that split (prompt changes are measured on dev)')
   .option('--repeat <n>', 'repeat every item n times', '1')
   .option('--out <dir>', 'report directory', 'reports')
   .option('--concurrency <n>', 'parallel items (1 for local models)', '1')

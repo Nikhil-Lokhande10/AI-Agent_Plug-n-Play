@@ -36,6 +36,8 @@ export interface EvalOptions {
   model?: string;
   baseUrl?: string;
   only: string[] | null;
+  /** Only golden and follow-up items of this split (refuse items have no split and always run). */
+  split?: 'dev' | 'holdout' | null;
   repeat: number;
   concurrency: number;
   env: Record<string, string | undefined>;
@@ -93,7 +95,11 @@ export async function runEval(opts: EvalOptions): Promise<EvalRun> {
   const refuse = opts.refuse ? loadRefuse(opts.refuse).items : [];
   const followups = opts.followups ? loadFollowups(opts.followups).items : [];
   const fewshot = loadFewShotSet(opts.fewshot).items;
-  const pick = <T extends { id: string }>(xs: T[]) => (opts.only ? xs.filter((x) => opts.only!.includes(x.id)) : xs);
+  const pick = <T extends { id: string; split?: string }>(xs: T[]) =>
+    xs.filter(
+      (x) =>
+        (!opts.only || opts.only.includes(x.id)) && (!opts.split || x.split === undefined || x.split === opts.split),
+    );
   const items = pick(goldens.flatMap((g) => g.items));
 
   // Preflight: few-shot leakage, fingerprint, layer version.
