@@ -49,3 +49,10 @@ items:
         metrics: [incident_count]
         filters: [{ dimension: mission_type, op: eq, values: [survey] }]
         timeRange: { type: relative, token: last_quarter }
+  - question: "Distance flown in Satara during July"
+    output:
+      kind: query
+      query:
+        metrics: [distance_km]
+        filters: [{ dimension: district, op: eq, values: [Satara] }]
+        timeRange: { type: absolute, from: "2026-07-01", to: "2026-07-31" }
