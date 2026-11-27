@@ -103,6 +103,94 @@ A read-only audit (subagent) checked the code against CLAUDE.md, 01 §25 and 00 
 - **V6:** loopback is `127.0.0.1` or `::1` only (01 §17; `localhost` is refused), and a conversation is only reachable by the user who created it.
 - **V7:** `@types/node` pinned exactly (22.20.7, MIT, dev only); the optional Compose Ollama image pinned to `ollama/ollama:0.40.18`.
 
+## Final report — Milestone 1 (2026-11-27)
+
+### What was built
+
+A walking skeleton that turns a plain-language question into a correct, auditable answer with a table, a chart and the exact SQL, through the real pack contract, on a multi-tenant demo database, with an evaluation harness. D1–D16 are all present:
+
+| # | Deliverable | Where |
+|---|---|---|
+| D1 | Monorepo (pnpm + Turborepo, TS strict, ESM, Biome), `CLAUDE.md` | root |
+| D2 | Result blocks, RFC 9457 problems, UUIDv7, clock, redacting logger | `packages/shared` |
+| D3 | Manifest schema, validator (13 codes), tool invoker, conformance harness, `wingman pack validate` | `packages/pack-kit`, `apps/cli` |
+| D4 | Compose (PostgreSQL 18, loopback only), roles and databases | `infrastructure/dev` |
+| D5 | Demo DDL, RLS, grants, deterministic seed, fingerprint | `infrastructure/dev/demo-ops`, `packages/demo` |
+| D6 | Semantic loader/validator, request validation, date resolver, SQL compiler, sensitive-value redaction | `packages/semantic` |
+| D7 | Read-only runner, reader-role check, catalog, allowed-values cache | `packages/broker` |
+| D8 | `ollama`, `openai_compat`, `scripted` providers (anthropic skipped: no v2.1 gateway) | `packages/llm` |
+| D9 | `query_metric`, `list_metrics`, planner contribution, selfTest | `packs/sql` |
+| D10 | `recommend_chart` + `assertSafeSpec` | `packs/charts` |
+| D11 | Fastify server, agent loop, context, SSE, dev identity, playground | `apps/core` |
+| D12 | Hash-chained audit log, `wingman audit verify` | `packages/audit` |
+| D13 | `wingman eval`, `db check-role`, `pack validate`, `audit verify`, `demo seed` | `apps/cli` |
+| D14 | 68 golden, 15 refuse, 10 follow-up items, few-shots | `evals/` |
+| D15 | 274 tests (unit, Testcontainers integration, isolation, SQL safety, leak, API, conformance, scripted eval) | `*/test` |
+| D16 | ADR-101…113, this file, `docs/evals/models.md`, README | `docs/`, root |
+
+### Exit checklist (00 §6)
+
+- [x] **Clean start.** Verified on a fresh clone: `pnpm i --frozen-lockfile`, build, typecheck, lint pass; Compose, `pnpm demo:seed`, `pnpm dev` were run on this machine (port 55432, see README). The playground answered *"How many flights did we complete last month?"* for krishi with a sentence, a KPI, the SQL with parameters, an "as of" time and no chart (screenshot taken during STOP 1). A single value shows a KPI block instead of a table, as 01 §12.4 specifies.
+- [x] *"Flight hours by district last month"* renders a sorted horizontal bar chart; *"only Nashik and Jalgaon"* returns the filtered answer (real model, STOP 1 transcript). **Pune:** with the scripted planner the validator returns a clarification listing only krishi's districts (core test, eval r12). With real models the planner sometimes refuses itself instead — see `docs/evals/models.md`.
+- [x] **Scripted eval:** 100% accuracy (68/68), 100% coverage, 100% refusal precision (15/15), 100% follow-up accuracy, 0 cross-tenant options — also inside `pnpm test`.
+- [x] **Real-model eval** for 2 local models (qwen2.5-coder:7b, llama3.2:3b, non-Chinese), committed in `docs/evals/models.md`.
+- [x] **Tenant isolation** (02 §7.3 items 1–9) and **SQL safety** (02 §7.4 items 1–7) pass.
+- [x] **Reader-role check** blocks boot on superuser, BYPASSRLS, an owned table without FORCE, write grants or CREATE, and dangerous memberships (tested for `pg_read_server_files`; the other two are in the same query list).
+- [x] `wingman audit verify` passes on a real run and exits 1 after one row is edited by hand (shown on the dev database).
+- [x] `wingman pack validate packs/sql packs/charts` passes; conformance passes for both packs.
+- [x] **Leak tests** pass: no sentinel in logs (trace), prompts, audit payloads or stored planner output; sensitive values are kept out of prompts (also through clarification answers and follow-ups).
+- [x] typecheck, lint and test green. Line coverage: semantic 96.3%, broker 94.7%, pack-kit 95.2%, audit 100%.
+- [x] ADR-101…113 exist (ADR-105 stays *Proposed* pending product-owner sign-off, as the SDLC plan says).
+- [x] README quick start; this final report.
+
+### Deviations from the briefs (and why)
+
+1. Node 22.14 (installed) instead of the current Active LTS 24; Testcontainers pinned to 11.14 because 12.x needs Node ≥ 22.19.
+2. Date labels use a fixed English month map (ICU en-IN prints "Sept" and spaced range dashes, contradicting the §8.3 table).
+3. `demo_owner` is NOLOGIN (01 §21 vs 02 §1.3 disagree).
+4. Maintenance volume ~430 events, not 800–1,100: the 02 §2.3 rules produce ~430.
+5. Integration tests seed at scale 0.2, not 0.1 (floor at 0.1 gives two tenants zero flights).
+6. `@wingman/demo` package added (seed + Testcontainers helper), not in the 01 §1 layout.
+7. Role init is `00-roles.sh` so passwords come from the environment.
+8. sql pack config gains `fewShotPath`; `PlannerContribution` gains `validate()` and `promptSafe()`; `PlanCheck` clarifications may carry precomputed `answers`.
+9. The SQL block shows `LIMIT maxRows + 1` so truncation can be detected.
+10. Charts are emitted after provenance (01 §13 "after the table" vs 02 §7.6 "last").
+11. The playground is HTML plus external scripts (the CSP forbids inline scripts); vega-interpreter is served as a shim so no `unsafe-eval` is needed.
+12. No `@fastify/static`; a fixed allow-list of files.
+13. Compose host port is configurable (`WINGMAN_PG_PORT`) because 5432 was taken on the dev laptop.
+14. Golden sets: refuse set has 15 items (r15 = 02 §7.4 item 7).
+15. Prompt changes after the baseline are logged in `docs/evals/models.md` with dev-split before/after numbers.
+
+### Known gaps
+
+- Golden SQL is still `reviewed: false` — waiting for the human review (STOP 2).
+- Real-model baselines: qwen2.5-coder:7b 68.3%, llama3.2:3b 53.8% (3 repeats, all splits). After two few-shots and one prompt rule, qwen reached 87.8% accuracy / 100% coverage on the dev split (1 repeat). **Not yet done:** the final 3-repeat runs of both models with the kept prompt (stopped at the user's request; rerun with `pnpm wingman eval --provider ollama --model <m> --repeat 3`).
+- Laptop latency is about 7–10 s p50 (one model call); the 3 s goal needs a data-centre GPU or a smaller prompt.
+- The model that the existing PDRL text-to-SQL prototype uses has not been run as a baseline (02 §8) — which model it is was not available.
+- One run per conversation and the dataset LRU are in-memory (single process).
+- RLS on the core database itself is a Milestone 2 item (every core query filters by tenant).
+- Anthropic provider not implemented (optional; no v2.1 gateway existed).
+
+### Proposed Milestone 2 task list
+
+1. Human review of the golden SQL; freeze the question sets.
+2. Connect the AeroGCS Enterprise and IDMS schemas (read replicas); draft their semantic layers; collect 100–200 real questions each; run evals.
+3. Planner quality: more few-shots per failure category, metric/dimension descriptions tuned per schema, evaluate a larger model on a data-centre GPU; set `--min-accuracy/--min-coverage` gates.
+4. Executor process (no network, no secrets, Unix socket) with DuckDB; the calc pack; Vega SVG/PNG export.
+5. Production identity (JWT ≤ 300 s, single use); RLS on the core DB; per-user conversation isolation tests at scale.
+6. Plan cache (exact canonical intent per tenant) with an admin review queue.
+7. `wingman setup` / `doctor`; signed images; embeddable widget (iframe from the core origin).
+8. Period-over-period comparisons (`compareTo`); Hindi/Marathi evaluation sets.
+9. Move to Node 24 LTS and Testcontainers 12.
+
+### Top 5 risks for Milestone 2
+
+1. **Answer accuracy with local models.** Baseline accuracy is 54–68% on a 6 GB GPU; real schemas will be messier. Mitigation: per-schema descriptions and few-shots, a stronger model on a data-centre GPU, and clarification over guessing.
+2. **Semantic-layer authoring effort.** Each real schema needs hand-curated metrics and joins; the single-path join rule may not fit AeroGCS/IDMS without role-playing aliases. Mitigation: start drafting from the live catalog early; review with domain owners.
+3. **Latency.** 7–10 s p50 today; buyers expect a few seconds. Mitigation: shorter catalog text per question (tool selection), plan cache, GPU sizing.
+4. **Sensitive data in prompts.** Redaction depends on correct `sensitive` flags in each layer; a missed flag leaks names. Mitigation: default unknown text dimensions to sensitive; leak tests per customer layer.
+5. **Single-process state.** The run lock and dataset cache are in memory, so horizontal scaling or restarts lose them. Mitigation: move both to the core DB (or Redis) before any multi-instance deployment.
+
 ## Ideas for later
 
 (none yet)

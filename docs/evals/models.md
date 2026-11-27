@@ -27,3 +27,5 @@ Holdout numbers are never used to decide a change. Baseline for comparison is re
 | B | prompt rule 3: "a restriction is not a grouping"; rule 5: no timeGrain unless asked | 67.5% (27/40) | 97.6% | 14/15 | 2/5 | kept (neutral; the 7B model mostly ignores prose rules) |
 | C | + few-shot "Incident count for survey missions last quarter" (filter only, `last_quarter`) | **77.5% (31/40)** | 97.6% | 13/15 | **5/6** | kept: fixes every quarter-token error; r05's drop is one clarify whose options were not exact metric labels |
 | D | + few-shot "Distance flown in Satara during July" (district filter, no grouping) | **87.8% (36/41)** | **100%** | 13/15 | 4/6 | kept: removes most grouping errors; follow-ups ±1 is within one-repeat noise |
+
+Next: rerun both models with `--repeat 3` on all splits using the kept prompt and few-shots (B, C, D), and add those rows above. A final run was started on 2026-11-27 and stopped at the user's request before it finished (no report).
