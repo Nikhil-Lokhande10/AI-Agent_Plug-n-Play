@@ -235,7 +235,7 @@ export function compile(v: ValidatedRequest, loaded: LoadedLayer, opts: { maxRow
 /** Distinct values of one dimension for the current tenant (01 §10.4). */
 export function compileAllowedValues(loaded: LoadedLayer, dimension: string): { sql: string; params: unknown[] } {
   const { layer } = loaded;
-  const dim = layer.dimensions[dimension];
+  const dim = Object.hasOwn(layer.dimensions, dimension) ? layer.dimensions[dimension] : undefined;
   if (!dim) throw new Error(`unknown dimension ${dimension}`);
   const e = layer.entities[dim.entity] as Entity;
   const c = col(e, dim.column);

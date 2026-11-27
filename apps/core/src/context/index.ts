@@ -9,6 +9,8 @@ export interface PendingClarification {
   question: string;
   options: string[];
   previous: unknown | null;
+  /** Option → planner output, for value clarifications answered without the model. */
+  answers?: Record<string, unknown>;
 }
 export interface ContextRecord {
   lastRequest: unknown | null;
@@ -58,7 +60,7 @@ export function interpret(
   text: string,
   ctx: ContextRecord | null,
   clock: Clock,
-): { question: string; previous: unknown | null; answeredClarification: boolean } {
+): { question: string; previous: unknown | null; answeredClarification: boolean; answer?: unknown } {
   const fresh =
     ctx !== null &&
     clock.now().epochMilliseconds - Temporal.Instant.from(timestamptzToIso(ctx.updatedAt)).epochMilliseconds <=
@@ -70,6 +72,8 @@ export function interpret(
     const byIndex = /^(\d+)\b/.exec(t);
     const chosen =
       p.options.find((o) => o.toLowerCase() === t) ?? (byIndex ? p.options[Number(byIndex[1]) - 1] : undefined);
+    if (chosen !== undefined && p.answers && Object.hasOwn(p.answers, chosen))
+      return { question: p.question, previous: p.previous, answeredClarification: true, answer: p.answers[chosen] };
     if (chosen !== undefined)
       return {
         question: `${p.question}\nThe user chose: ${chosen}`,

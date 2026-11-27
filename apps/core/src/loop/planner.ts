@@ -14,7 +14,7 @@ const MAX_CALLS = 3;
 
 export type PlanOutcome =
   | { kind: 'query'; request: unknown; notes: string[] }
-  | { kind: 'clarify'; clarification: { question: string; options: string[] } }
+  | { kind: 'clarify'; clarification: { question: string; options: string[] }; answers?: Record<string, unknown> }
   | { kind: 'cannot_answer'; reason: string }
   | { kind: 'help' }
   | { kind: 'refused'; reason: string };
@@ -33,6 +33,34 @@ export const systemPrompt = (catalogText: string) => PROMPT.replace('{{CATALOG}}
 
 /** Canonical JSON (RFC 8785) of the previous request: stable however the database stored it. */
 export const previousJson = (previous: unknown): string => canonicalize(previous) as string;
+
+/** Turn a schema-valid planner output into an outcome, or the problems to send back for repair. */
+export async function decide(
+  contribution: PlannerContribution,
+  output: unknown,
+): Promise<PlanOutcome | { repair: string[] }> {
+  const out = output as {
+    kind: PlanOutcome['kind'];
+    clarification: { question: string; options: string[] } | null;
+    reason: string | null;
+  };
+  const v = await contribution.validate(output);
+  if ('repair' in v) return v;
+  if ('refuse' in v) return { kind: 'refused', reason: v.refuse.reason };
+  if ('clarify' in v)
+    return { kind: 'clarify', clarification: v.clarify, ...(v.answers ? { answers: v.answers } : {}) };
+  if (out.kind === 'query') return { kind: 'query', request: v.request, notes: v.notes };
+  if (out.kind === 'clarify' && out.clarification) return { kind: 'clarify', clarification: out.clarification };
+  if (out.kind === 'cannot_answer' && out.reason) return { kind: 'cannot_answer', reason: out.reason };
+  return { kind: 'help' };
+}
+
+/** A clarification answered from precomputed answers: deterministic, no model call. */
+export async function planFromAnswer(contribution: PlannerContribution, output: unknown): Promise<PlanResult> {
+  const d = await decide(contribution, output);
+  const outcome: PlanOutcome = 'repair' in d ? { kind: 'refused', reason: CANNOT_MAP } : d;
+  return { outcome, output, calls: 0, repairs: 0, inputTokens: 0, outputTokens: 0, planMs: 0 };
+}
 
 export function userTurn(question: string, previous: unknown | null): string {
   return previous === null
@@ -57,7 +85,12 @@ export async function plan(opts: {
   const messages: { role: 'user' | 'assistant'; content: string }[] = [];
   for (const f of contribution.fewShots)
     messages.push({ role: 'user', content: f.user }, { role: 'assistant', content: f.assistant });
-  messages.push({ role: 'user', content: userTurn(opts.question, opts.previous) });
+  // Sensitive values in the previous request never reach the model (01 §25).
+  const safe =
+    opts.previous !== null && contribution.promptSafe
+      ? contribution.promptSafe(opts.previous)
+      : { request: opts.previous, restore: (o: unknown) => o };
+  messages.push({ role: 'user', content: userTurn(opts.question, safe.request) });
   const started = monotonicMs();
   const r: PlanResult = {
     outcome: { kind: 'refused', reason: CANNOT_MAP },
@@ -94,20 +127,10 @@ export async function plan(opts: {
     if (res.json === null) problems = ['The output was not valid JSON.'];
     else if (!check(res.json)) problems = ajvMessages(check.errors).slice(0, 10);
     else {
-      const out = res.json as {
-        kind: PlanOutcome['kind'];
-        clarification: { question: string; options: string[] } | null;
-        reason: string | null;
-      };
-      const v = await contribution.validate(res.json);
-      if ('repair' in v) problems = v.repair;
-      else if ('refuse' in v) return done({ kind: 'refused', reason: v.refuse.reason });
-      else if ('clarify' in v) return done({ kind: 'clarify', clarification: v.clarify });
-      else if (out.kind === 'query') return done({ kind: 'query', request: v.request, notes: v.notes });
-      else if (out.kind === 'clarify' && out.clarification)
-        return done({ kind: 'clarify', clarification: out.clarification });
-      else if (out.kind === 'cannot_answer' && out.reason) return done({ kind: 'cannot_answer', reason: out.reason });
-      else return done({ kind: 'help' });
+      r.output = safe.restore(res.json);
+      const d = await decide(contribution, r.output);
+      if ('repair' in d) problems = d.repair;
+      else return done(d);
     }
     logger.info({ attempt: r.calls, problemCount: problems.length }, 'planner.repair');
     if (r.calls < MAX_CALLS) {

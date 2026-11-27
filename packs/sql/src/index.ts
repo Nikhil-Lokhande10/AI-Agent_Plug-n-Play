@@ -1,5 +1,11 @@
 import type { PackManifest, PackModule, PlanCheck, ToolHandler } from '@wingman/pack-kit';
-import { consistencyProblems, metricEntity, type PlannerOutput, validateRequest } from '@wingman/semantic';
+import {
+  consistencyProblems,
+  metricEntity,
+  type PlannerOutput,
+  redactSensitive,
+  validateRequest,
+} from '@wingman/semantic';
 import { sha256 } from '@wingman/shared';
 import manifestJson from '../in.pdrl.agent/manifest.json' with { type: 'json' };
 import plannerSchema from '../schemas/planner-output.json' with { type: 'json' };
@@ -73,8 +79,21 @@ export const plannerContribution: NonNullable<PackModule['plannerContribution']>
       if (o.kind !== 'query' || !o.query) return { ok: true, request: null, notes: [] };
       const v = await validateRequest(o.query, loaded, allowedValuesFor(loaded, broker), ctx.clock);
       if ('ok' in v) return { ok: true, request: v.ok.canonical, notes: v.ok.notes };
+      if ('clarify' in v && v.at) {
+        // Precompute each option's request, so the user's choice never goes through the model.
+        const { filter, value } = v.at;
+        const answers = Object.fromEntries(
+          v.clarify.options.map((opt) => {
+            const query = structuredClone(o.query) as NonNullable<PlannerOutput['query']>;
+            query.filters[filter]!.values[value] = opt;
+            return [opt, { ...o, query }];
+          }),
+        );
+        return { clarify: v.clarify, answers };
+      }
       return v;
     },
+    promptSafe: (previous) => redactSensitive(previous, loaded),
   };
 };
 

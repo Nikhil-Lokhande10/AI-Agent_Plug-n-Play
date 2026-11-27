@@ -21,7 +21,7 @@ import { type DatasetCache, interpret, loadContext, saveContext } from '../conte
 import { type CoreDb, schema } from '../db/index.js';
 import type { Identity } from '../identity/index.js';
 import { type RegisteredPack, type Registry, selectTools } from '../registry/index.js';
-import { plan } from './planner.js';
+import { plan, planFromAnswer } from './planner.js';
 
 export type SseEvent =
   | { event: 'run.started'; data: { runId: string; conversationId: string } }
@@ -95,7 +95,7 @@ export async function* handleMessage(
 
     const ctxRec = await loadContext(deps.db, input.conversationId, identity.tenant.id);
     const turn = interpret(text, ctxRec, deps.clock);
-    selectTools(text, deps.registry);
+    log.debug({ tools: selectTools(text, deps.registry).length }, 'tools.selected');
     const toolCtx = (pack: RegisteredPack): ToolContext => ({
       runId,
       tenant: { id: identity.tenant.id, dataKey: identity.tenant.dataKey },
@@ -108,18 +108,21 @@ export async function* handleMessage(
     });
 
     const contribution = await dsPack.module.plannerContribution!(toolCtx(dsPack));
-    const p = await plan({
-      model,
-      contribution,
-      question: turn.question,
-      previous: turn.previous,
-      signal: abort.signal,
-      deadline: started + (deps.runTimeoutMs ?? 60_000),
-      logger: log,
-    }).catch((e) => {
-      if (abort.signal.aborted) throw new WingmanError('PLANNER_TIMEOUT', 'the run took too long');
-      throw e;
-    });
+    const p =
+      turn.answer !== undefined
+        ? await planFromAnswer(contribution, turn.answer)
+        : await plan({
+            model,
+            contribution,
+            question: turn.question,
+            previous: turn.previous,
+            signal: abort.signal,
+            deadline: started + (deps.runTimeoutMs ?? 60_000),
+            logger: log,
+          }).catch((e) => {
+            if (abort.signal.aborted) throw new WingmanError('PLANNER_TIMEOUT', 'the run took too long');
+            throw e;
+          });
     Object.assign(llm, { calls: p.calls, inputTokens: p.inputTokens, outputTokens: p.outputTokens });
     Object.assign(audit, { plannerKind: p.outcome.kind, llmCalls: p.calls });
     timings.planMs = p.planMs;
@@ -131,9 +134,14 @@ export async function* handleMessage(
       lastDatasetId: ctxRec?.lastDatasetId ?? null,
       pending: null,
     };
-    const pending = (c: { question: string; options: string[] }) => ({
+    const pending = (c: { question: string; options: string[] }, answers?: Record<string, unknown>) => ({
       ...keep,
-      pending: { question: turn.question, options: c.options, previous: turn.previous },
+      pending: {
+        question: turn.question,
+        options: c.options,
+        previous: turn.previous,
+        ...(answers ? { answers } : {}),
+      },
     });
 
     if (p.outcome.kind === 'clarify') {
@@ -142,14 +150,14 @@ export async function* handleMessage(
         deps.db,
         input.conversationId,
         identity.tenant.id,
-        pending(p.outcome.clarification),
+        pending(p.outcome.clarification, p.outcome.answers),
         deps.clock,
       );
       outcome = 'clarified';
     } else if (p.outcome.kind === 'cannot_answer' || p.outcome.kind === 'refused') {
       yield block({
         type: 'refusal',
-        reason: p.outcome.kind === 'cannot_answer' ? p.outcome.reason : p.outcome.reason,
+        reason: p.outcome.reason,
       });
       await saveContext(deps.db, input.conversationId, identity.tenant.id, keep, deps.clock);
       outcome = 'refused';

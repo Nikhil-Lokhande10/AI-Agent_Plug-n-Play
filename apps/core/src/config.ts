@@ -74,7 +74,7 @@ export function findHome(start = import.meta.dirname): string {
   }
 }
 
-const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost']);
+const LOOPBACK = new Set(['127.0.0.1', '::1']);
 const fail = (detail: string): never => {
   throw new WingmanError('CONFIG_INVALID', detail);
 };

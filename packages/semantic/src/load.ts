@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { ajvMessages, type Catalog, createAjv } from '@wingman/shared';
-import Type from 'typebox';
 import { parse } from 'yaml';
 import { joinPaths, reachableDimensions } from './graph.js';
+import { LayerSchema } from './layer-schema.js';
 import type { Entity, Expr, LoadedLayer, Metric, SemanticLayer } from './types.js';
 
 export interface LayerIssue {
@@ -17,111 +17,6 @@ export class SemanticLoadError extends Error {
   }
 }
 
-const S = Type.String({ minLength: 1 });
-const strict = { additionalProperties: false } as const;
-const StrList = Type.Array(Type.String());
-const common = {
-  label: S,
-  description: S,
-  synonyms: StrList,
-  unit: Type.Union([Type.String(), Type.Null()]),
-  decimals: Type.Integer({ minimum: 0, maximum: 6 }),
-  timeBased: Type.Boolean(),
-};
-const LayerSchema = Type.Object(
-  {
-    version: S,
-    dialect: Type.Literal('postgresql'),
-    timezone: S,
-    weekStart: Type.Literal('monday'),
-    tenant: Type.Object(
-      {
-        setting: Type.Literal('app.tenant'),
-        type: Type.Union([Type.Literal('uuid'), Type.Literal('text'), Type.Literal('bigint')]),
-      },
-      strict,
-    ),
-    entities: Type.Record(
-      Type.String(),
-      Type.Object(
-        {
-          schema: S,
-          table: S,
-          alias: S,
-          primaryKey: S,
-          tenantColumn: Type.Union([S, Type.Null()]),
-          time: Type.Union([
-            Type.Object({ column: S, type: Type.Union([Type.Literal('timestamptz'), Type.Literal('date')]) }, strict),
-            Type.Object({ via: S }, strict),
-            Type.Null(),
-          ]),
-        },
-        strict,
-      ),
-    ),
-    joins: Type.Array(
-      Type.Object(
-        { from: S, to: S, fromColumn: S, toColumn: S, kind: Type.Literal('many_to_one'), nullable: Type.Boolean() },
-        strict,
-      ),
-    ),
-    metrics: Type.Record(
-      Type.String(),
-      Type.Union([
-        Type.Object(
-          {
-            type: Type.Literal('aggregate'),
-            entity: S,
-            agg: Type.Union(['count', 'count_distinct', 'sum', 'avg', 'min', 'max'].map((a) => Type.Literal(a))),
-            expr: Type.Unknown(),
-            filters: Type.Optional(
-              Type.Array(
-                Type.Object(
-                  {
-                    column: S,
-                    op: Type.Union([Type.Literal('eq'), Type.Literal('in'), Type.Literal('not_in')]),
-                    values: Type.Array(Type.Union([Type.String(), Type.Number(), Type.Boolean()]), { minItems: 1 }),
-                  },
-                  strict,
-                ),
-              ),
-            ),
-            scale: Type.Optional(
-              Type.Union([
-                Type.Object({ divideBy: Type.Number() }, strict),
-                Type.Object({ multiplyBy: Type.Number() }, strict),
-              ]),
-            ),
-            ...common,
-          },
-          strict,
-        ),
-        Type.Object(
-          { type: Type.Literal('ratio'), numerator: S, denominator: S, multiplyBy: Type.Number(), ...common },
-          strict,
-        ),
-      ]),
-    ),
-    dimensions: Type.Record(
-      Type.String(),
-      Type.Object(
-        {
-          entity: S,
-          column: S,
-          dataType: Type.Literal('string'),
-          label: S,
-          description: S,
-          synonyms: StrList,
-          sensitive: Type.Boolean(),
-          maxValuesInPrompt: Type.Integer({ minimum: 0, maximum: 200 }),
-          phrase: Type.String({ pattern: '\\{value\\}' }),
-        },
-        strict,
-      ),
-    ),
-  },
-  strict,
-);
 const checkShape = createAjv().compile(LayerSchema);
 
 const NAME = /^[a-z][a-z0-9_]{1,47}$/;

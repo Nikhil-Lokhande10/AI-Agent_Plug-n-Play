@@ -9,116 +9,21 @@ import {
   previousJson,
   schema,
 } from '@wingman/core';
-import { fingerprint } from '@wingman/demo';
 import { type ChatModel, createChatModel, ScriptedModel, scriptKey } from '@wingman/llm';
 import { compileAllowedValues, loadSemanticLayer, padOutput } from '@wingman/semantic';
-import { type DestinationStream, newId } from '@wingman/shared';
+import { newId } from '@wingman/shared';
 import { eq } from 'drizzle-orm';
-import pg from 'pg';
-import { compareRows, type Verdict } from './grade.js';
-import {
-  type FollowupItem,
-  type GoldenItem,
-  loadFewShotSet,
-  loadFollowups,
-  loadGolden,
-  loadRefuse,
-  type RefuseItem,
-  similarity,
-} from './sets.js';
+import { compareRows } from './grade.js';
+import { PreflightError, preflight } from './preflight.js';
+import type { FollowupItem, GoldenItem, RefuseItem } from './sets.js';
+import type { EvalOptions, EvalRun, ItemResult, TurnRun } from './types.js';
 
-export interface EvalOptions {
-  sets: string[];
-  refuse: string | null;
-  followups: string | null;
-  fewshot: string;
-  provider: 'scripted' | 'ollama' | 'openai_compat' | 'anthropic';
-  model?: string;
-  baseUrl?: string;
-  only: string[] | null;
-  /** Only golden and follow-up items of this split (refuse items have no split and always run). */
-  split?: 'dev' | 'holdout' | null;
-  repeat: number;
-  concurrency: number;
-  env: Record<string, string | undefined>;
-  logDestination?: DestinationStream;
-}
-
-type Outcome = 'answered' | 'clarified' | 'refused' | 'failed';
-export interface TurnRun {
-  outcome: Outcome;
-  problemCode: string | null;
-  rows: unknown[][] | null;
-  options: string[];
-  sql: string | null;
-  plannerOutput: unknown;
-  totalMs: number;
-  planMs: number;
-  llmCalls: number;
-}
-export interface ItemResult {
-  set: 'demo-ops' | 'refuse' | 'followups';
-  id: string;
-  repeat: number;
-  tenant: string;
-  split: string;
-  category: string;
-  question: string;
-  status: Verdict | 'not_answered' | 'chain_broken' | 'passed' | 'failed';
-  run: TurnRun;
-  expectedRequest: unknown;
-  requestMatch: boolean | null;
-  expectedRows: unknown[][] | null;
-  leaks: string[];
-}
-export interface EvalRun {
-  results: ItemResult[];
-  meta: {
-    provider: string;
-    model: string;
-    baseUrlHost: string;
-    fingerprint: string;
-    semanticLayerVersion: string;
-    repeat: number;
-    clock: string;
-  };
-  calls: ScriptedModel['calls'];
-}
-
-export class PreflightError extends Error {}
+export { PreflightError } from './preflight.js';
+export type { EvalOptions, EvalRun, ItemResult, TurnRun } from './types.js';
 
 /** 02 §5: preflight, then every item × repeat through the core loop in-process, then grading. */
 export async function runEval(opts: EvalOptions): Promise<EvalRun> {
-  const goldens = opts.sets.map(loadGolden);
-  const golden = goldens[0];
-  if (!golden) throw new PreflightError('at least one --set is required');
-  const refuse = opts.refuse ? loadRefuse(opts.refuse).items : [];
-  const followups = opts.followups ? loadFollowups(opts.followups).items : [];
-  const fewshot = loadFewShotSet(opts.fewshot).items;
-  const pick = <T extends { id: string; split?: string }>(xs: T[]) =>
-    xs.filter(
-      (x) =>
-        (!opts.only || opts.only.includes(x.id)) && (!opts.split || x.split === undefined || x.split === opts.split),
-    );
-  const items = pick(goldens.flatMap((g) => g.items));
-
-  // Preflight: few-shot leakage, fingerprint, layer version.
-  const graded = [
-    ...goldens.flatMap((g) => g.items.map((i) => i.question)),
-    ...refuse.map((r) => r.question),
-    ...followups.flatMap((f) => f.turns.map((t) => t.question)),
-  ];
-  for (const f of fewshot)
-    for (const g of graded)
-      if (similarity(f.question, g) >= 0.8)
-        throw new PreflightError(`few-shot "${f.question}" is too close to graded question "${g}"`);
-  const admin = new pg.Client(need(opts.env, 'WINGMAN_DEMO_ADMIN_URL'));
-  await admin.connect();
-  const live = await fingerprint(admin).finally(() => admin.end());
-  if (golden.seedFingerprint === null || JSON.stringify(live) !== JSON.stringify(golden.seedFingerprint))
-    throw new PreflightError(
-      'the demo database does not match seedFingerprint: run `pnpm demo:seed` (default seed, scale 1) and retry',
-    );
+  const { golden, items, refuse, followups, fewshot, live, pick } = await preflight(opts);
 
   const env: Record<string, string | undefined> = {
     ...opts.env,
@@ -371,10 +276,4 @@ export async function runEval(opts: EvalOptions): Promise<EvalRun> {
     await core.app.close();
     await core.close();
   }
-}
-
-function need(env: Record<string, string | undefined>, k: string): string {
-  const v = env[k];
-  if (!v) throw new PreflightError(`${k} is not set (copy .env.example to .env)`);
-  return v;
 }

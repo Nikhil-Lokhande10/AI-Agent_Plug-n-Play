@@ -60,10 +60,7 @@ export async function runReadOnly(pool: pg.Pool, q: ReadOnlyQuery, logger?: Logg
     });
     if (e instanceof WingmanError) throw e;
     const code = (e as { code?: string }).code ?? 'unknown';
-    let pgMessage = String((e as Error).message);
-    for (const p of [q.tenantKey, ...q.params.flat()])
-      if (typeof p === 'string' && p) pgMessage = pgMessage.split(p).join('[param]');
-    logger?.debug({ pgCode: code, pgMessage }, 'query failed');
+    logger?.debug({ pgCode: code }, 'query failed'); // never the message: it can quote values
     if (code === '57014') throw new WingmanError('QUERY_TIMEOUT', 'the query took too long');
     throw new WingmanError('QUERY_FAILED', `the query failed (PostgreSQL ${code})`);
   } finally {

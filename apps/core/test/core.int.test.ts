@@ -236,6 +236,7 @@ describe('HTTP API (02 §7.6)', () => {
       [await post(url, { ...sse, 'x-dev-tenant': 'nobody' }, { text: 'x' }), 401, 'TENANT_UNKNOWN'],
       [await post(url, { ...sse, 'x-dev-tenant': 'sahyadri' }, { text: 'x' }), 404, 'INPUT_INVALID'],
       [await post(url, sse, { text: '   ' }), 400, 'INPUT_INVALID'],
+      [await post(url, { ...sse, 'x-dev-user': 'someone-else' }, { text: 'x' }), 404, 'INPUT_INVALID'],
       [await post(url, { ...sse, 'x-dev-user': '' }, { text: 'x' }), 401, 'UNAUTHENTICATED'],
     ] as const;
     for (const [r, status, code] of cases) {
@@ -279,6 +280,8 @@ describe('HTTP API (02 §7.6)', () => {
     expect(page.statusCode).toBe(200);
     expect(page.headers['content-security-policy']).toMatch(/script-src 'self'/);
     expect(page.headers['content-security-policy']).not.toMatch(/unsafe-eval/);
+    for (const f of ['/dev/playground.js', '/dev/playground-render.js'])
+      expect((await h.core.app.inject({ method: 'GET', url: f })).statusCode).toBe(200);
     const shim = await h.core.app.inject({ method: 'GET', url: '/dev/vendor/vega-interpreter.js' });
     expect(shim.body).toContain('window.vegaInterpreter');
     expect(shim.body).not.toMatch(/^import /m);

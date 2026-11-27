@@ -34,6 +34,7 @@ export async function createCore(
     sourceName: new URL(config.dataDbUrl).pathname.slice(1) || 'data',
     timeoutMs: config.statementTimeoutMs,
     maxCost: config.maxExplainCost,
+    rowCap: config.rowCap,
     clock: config.clock,
     logger,
   });

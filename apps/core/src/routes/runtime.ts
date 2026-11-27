@@ -36,7 +36,13 @@ export function runtimeRoutes(app: FastifyInstance, deps: LoopDeps & { identity:
       const [conv] = await deps.db
         .select({ id: schema.conversations.id })
         .from(schema.conversations)
-        .where(and(eq(schema.conversations.id, cid), eq(schema.conversations.tenantId, identity.tenant.id)))
+        .where(
+          and(
+            eq(schema.conversations.id, cid),
+            eq(schema.conversations.tenantId, identity.tenant.id),
+            eq(schema.conversations.userRef, identity.user.ref),
+          ),
+        )
         .limit(1);
       if (!conv) throw new WingmanError('INPUT_INVALID', 'unknown conversation', { status: 404 });
       if (active.has(cid)) throw new WingmanError('LIMIT_EXCEEDED', 'a run is already active for this conversation');

@@ -12,6 +12,8 @@ export interface BrokerOptions {
   sourceName: string;
   timeoutMs: number;
   maxCost?: number | null;
+  /** Hard ceiling on rows returned to any caller (WINGMAN_ROW_CAP). */
+  rowCap?: number;
   clock: Clock;
   logger?: Logger;
 }
@@ -28,7 +30,13 @@ export class Broker {
   run(tenantKey: string | null, q: { sql: string; params: unknown[]; rowCap: number }): Promise<QueryRows> {
     return runReadOnly(
       this.pool,
-      { tenantKey, ...q, timeoutMs: this.opts.timeoutMs, maxCost: this.opts.maxCost ?? null },
+      {
+        tenantKey,
+        ...q,
+        rowCap: Math.min(q.rowCap, this.opts.rowCap ?? q.rowCap),
+        timeoutMs: this.opts.timeoutMs,
+        maxCost: this.opts.maxCost ?? null,
+      },
       this.opts.logger,
     );
   }

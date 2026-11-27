@@ -37,6 +37,7 @@ describe('loadConfig (02 §7.1 Config)', () => {
     expect(code({ ...base, WINGMAN_DEV_MODE: 'false' })).toBe('CONFIG_INVALID');
     expect(code({ ...base, NODE_ENV: 'production' })).toBe('CONFIG_INVALID');
     expect(code({ ...base, WINGMAN_HTTP_HOST: '::1' })).toBe('ok');
+    expect(code({ ...base, WINGMAN_HTTP_HOST: 'localhost' })).toBe('CONFIG_INVALID'); // 01 §17: 127.0.0.1 or ::1 only
   });
 
   it('WINGMAN_FIXED_NOW outside dev mode → CONFIG_INVALID; a bad value too', () => {

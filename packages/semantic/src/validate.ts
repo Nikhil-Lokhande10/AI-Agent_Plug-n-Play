@@ -8,7 +8,7 @@ export type AllowedValuesResult = { open: true } | { open: false; values: string
 export type AllowedValuesFn = (dimension: string) => Promise<AllowedValuesResult>;
 export type Validation =
   | { ok: ValidatedRequest }
-  | { clarify: { question: string; options: string[] } }
+  | { clarify: { question: string; options: string[] }; at?: { filter: number; value: number } }
   | { refuse: { reason: string; code: ProblemCode } }
   | { repair: string[] };
 
@@ -27,7 +27,7 @@ export async function validateRequest(
   const dimNames = Object.keys(layer.dimensions);
 
   // 1. Metrics
-  const unknownMetrics = q.metrics.filter((m) => !layer.metrics[m]);
+  const unknownMetrics = q.metrics.filter((m) => !Object.hasOwn(layer.metrics, m));
   if (unknownMetrics.length > 0)
     return { repair: unknownMetrics.map((m) => `Unknown metric "${m}". Valid metrics: ${metricNames.join(', ')}.`) };
   if (dupes(q.metrics).length > 0) return { repair: [`Metric "${dupes(q.metrics)[0]}" is listed twice.`] };
@@ -42,7 +42,7 @@ export async function validateRequest(
 
   // 2–3. Dimensions and filter dimensions
   const used = [...q.dimensions, ...q.filters.map((f) => f.dimension)];
-  const unknownDims = [...new Set(used.filter((d) => !layer.dimensions[d]))];
+  const unknownDims = [...new Set(used.filter((d) => !Object.hasOwn(layer.dimensions, d)))];
   if (unknownDims.length > 0)
     return { repair: unknownDims.map((d) => `Unknown dimension "${d}". Valid dimensions: ${dimNames.join(', ')}.`) };
   if (dupes(q.dimensions).length > 0) return { repair: [`Dimension "${dupes(q.dimensions)[0]}" is listed twice.`] };
@@ -63,7 +63,7 @@ export async function validateRequest(
   // 3. Filter values against this tenant's allowed values
   const notes: string[] = [];
   const filters: RequestFilter[] = [];
-  for (const f of q.filters) {
+  for (const [fi, f] of q.filters.entries()) {
     const allowed = await allowedValues(f.dimension);
     if (allowed.open) {
       notes.push('No match will return no rows.');
@@ -71,11 +71,12 @@ export async function validateRequest(
       continue;
     }
     const values: string[] = [];
-    for (const v of f.values) {
+    for (const [vi, v] of f.values.entries()) {
       const m = matchValue(v, allowed.values);
       if ('options' in m) {
         const dim = layer.dimensions[f.dimension]!;
         return {
+          at: { filter: fi, value: vi },
           clarify: {
             question: `I couldn't find "${v}" in ${dim.label.toLowerCase()}. Did you mean one of these?`,
             options: m.options,

@@ -1,3 +1,4 @@
+import { Writable } from 'node:stream';
 import {
   compile,
   compileAllowedValues,
@@ -5,9 +6,9 @@ import {
   SemanticLoadError,
   validateRequest,
 } from '@wingman/semantic';
-import { fixedClock } from '@wingman/shared';
+import { createLogger, fixedClock } from '@wingman/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { runReadOnly, timestamptzToIso } from '../src/index.js';
+import { Broker, runReadOnly, timestamptzToIso } from '../src/index.js';
 import { type Env, KRISHI, LAYER_PATH, layerTables, SAHYADRI, startEnv, stopEnv, VIDARBHA } from './setup.js';
 
 let env: Env;
@@ -72,6 +73,46 @@ describe('runReadOnly (01 §10.2)', () => {
       .catch((x) => x);
     expect(e.code).toBe('QUERY_FAILED');
     expect(e.problem.detail).not.toMatch(/uuid|syntax/i);
+  });
+
+  it('logs only the PostgreSQL error code at debug, never its message (audit V3)', async () => {
+    let out = '';
+    const sink = new Writable({
+      write(chunk, _e, cb) {
+        out += chunk.toString();
+        cb();
+      },
+    });
+    const b = new Broker({
+      url: env.db.url('wingman_reader', 'demo_ops'),
+      sourceName: 'x',
+      timeoutMs: 5000,
+      clock: env.time.clock,
+      logger: createLogger({ level: 'debug', destination: sink }),
+    });
+    try {
+      await b.run(KRISHI, { sql: "SELECT 'Nashik-secret'::int", params: [], rowCap: 1 }).catch(() => undefined);
+      expect(out).toContain('22P02');
+      expect(out).not.toMatch(/Nashik-secret|invalid input/);
+    } finally {
+      await b.close();
+    }
+  });
+
+  it('WINGMAN_ROW_CAP is a hard ceiling over any caller row cap (audit V4)', async () => {
+    const b = new Broker({
+      url: env.db.url('wingman_reader', 'demo_ops'),
+      sourceName: 'x',
+      timeoutMs: 5000,
+      clock: env.time.clock,
+      rowCap: 3,
+    });
+    try {
+      const r = await b.run(KRISHI, { sql: 'SELECT id FROM ops.flights', params: [], rowCap: 1000 });
+      expect([r.rows.length, r.truncated]).toEqual([3, true]);
+    } finally {
+      await b.close();
+    }
   });
 
   it('a data-modifying CTE fails and changes nothing', async () => {

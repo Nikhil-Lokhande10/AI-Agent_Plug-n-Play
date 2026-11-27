@@ -57,7 +57,11 @@ export type { Dataset, ToolResult };
 export type PlanCheck =
   | { ok: true; request: unknown; notes: string[] }
   | { repair: string[] }
-  | { clarify: { question: string; options: string[] } }
+  | {
+      clarify: { question: string; options: string[] };
+      /** Option → the full planner output to run if the user picks it (no model call for the answer). */
+      answers?: Record<string, unknown>;
+    }
   | { refuse: { reason: string } };
 
 export interface PlannerContribution {
@@ -67,6 +71,8 @@ export interface PlannerContribution {
   fewShots: { user: string; assistant: string }[];
   /** Semantic validation of a schema-valid planner output (01 §7.2), run by the core's repair loop. */
   validate(output: unknown): Promise<PlanCheck>;
+  /** A previous request safe to show the model (sensitive values replaced), and how to undo it in the output. */
+  promptSafe?(previous: unknown): { request: unknown; restore(output: unknown): unknown };
 }
 export type PlannerCtx = Omit<ToolContext, 'runId'>;
 export type SelfTestCtx = Omit<ToolContext, 'runId'>;

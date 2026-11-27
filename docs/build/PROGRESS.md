@@ -91,6 +91,18 @@ The user chose: <option>"` with the original previous request.
 - Eval logs default to `warn`; set `WINGMAN_EVAL_LOG_LEVEL` (the leak test uses `trace`).
 - `wingman eval` exit codes: 2 on preflight failure (fingerprint, layer version, few-shot similarity ≥ 0.8); scripted runs exit 1 unless every metric is 100% and there are no cross-tenant options; real-model runs exit 0.
 
+## Audit fixes (2026-11-27)
+
+A read-only audit (subagent) checked the code against CLAUDE.md, 01 §25 and 00 §6. Fixed, each with a test first:
+
+- **V1, sensitive values could reach the model.** (a) A value clarification on `pilot_name` listed real pilot names as options, and the user's choice was sent to the planner as "The user chose: <name>". Value clarifications now come with precomputed answers (`PlanCheck.answers`): picking an option runs that request directly, with **no model call**. (b) A fuzzy-matched pilot name was stored in the canonical request and sent back as PREVIOUS REQUEST. The pack now offers `promptSafe()`: sensitive filter values become placeholders (`[pilot_name #1]`) in the prompt and are restored in the planner's output (`semantic.redactSensitive`). Tests: `apps/core/test/sensitive.int.test.ts`, `packages/semantic/test/sensitive.test.ts`.
+- **V2, default deny for inherited names:** `constructor`, `__proto__`, `toString` and `hasOwnProperty` passed the metric/dimension existence check (plain-object lookup) and crashed the compiler (500). Lookups now use `Object.hasOwn` (repair instead).
+- **V3:** the broker logged PostgreSQL's error message at debug level; it now logs only the error code.
+- **V4:** `WINGMAN_ROW_CAP` was parsed but unused; it is now the broker's hard ceiling over any caller's row cap. The duplicated ternary is gone and `selectTools()`'s result is logged.
+- **V5:** the dev 404 goes through `problem()`.
+- **V6:** loopback is `127.0.0.1` or `::1` only (01 §17; `localhost` is refused), and a conversation is only reachable by the user who created it.
+- **V7:** `@types/node` pinned exactly (22.20.7, MIT, dev only); the optional Compose Ollama image pinned to `ollama/ollama:0.40.18`.
+
 ## Ideas for later
 
 (none yet)

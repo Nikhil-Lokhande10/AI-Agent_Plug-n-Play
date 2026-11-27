@@ -21,6 +21,24 @@ describe('validateRequest (01 §7.2)', () => {
     expect(await v({ metrics: ['flight_count', 'flight_count'] })).toHaveProperty('repair');
   });
 
+  it('names inherited from Object.prototype are unknown, not valid (default deny)', async () => {
+    for (const name of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+      expect(await v({ metrics: [name] })).toHaveProperty('repair');
+      expect(await v({ metrics: ['flight_count'], dimensions: [name] })).toHaveProperty('repair');
+      expect(
+        await v({ metrics: ['flight_count'], filters: [{ dimension: name, op: 'eq', values: ['x'] }] }),
+      ).toHaveProperty('repair');
+    }
+  });
+
+  it('a value clarification says which filter value it is about', async () => {
+    const r = await v({
+      metrics: ['flight_count'],
+      filters: [{ dimension: 'district', op: 'in', values: ['Nashik', 'Pune'] }],
+    });
+    expect(r).toMatchObject({ clarify: { options: expect.any(Array) }, at: { filter: 0, value: 1 } });
+  });
+
   it('unreachable dimension → refuse with a plain sentence', async () => {
     expect(
       await v({ metrics: ['maintenance_cost_inr'], dimensions: ['district'], timeRange: rel('this_year') }),

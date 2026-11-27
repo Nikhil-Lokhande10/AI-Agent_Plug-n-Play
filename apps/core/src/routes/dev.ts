@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { problem } from '@wingman/shared';
 import type { FastifyInstance } from 'fastify';
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
@@ -39,6 +40,11 @@ export function devRoutes(app: FastifyInstance) {
   app.get('/dev/playground', async (_req, reply) =>
     reply.type('text/html; charset=utf-8').send(serve('html', () => readFileSync(`${PUBLIC}playground.html`, 'utf8'))),
   );
+  app.get('/dev/playground-render.js', async (_req, reply) =>
+    reply
+      .type('text/javascript; charset=utf-8')
+      .send(serve('render', () => readFileSync(`${PUBLIC}playground-render.js`, 'utf8'))),
+  );
   app.get('/dev/playground.js', async (_req, reply) =>
     reply
       .type('text/javascript; charset=utf-8')
@@ -50,7 +56,7 @@ export function devRoutes(app: FastifyInstance) {
       return reply
         .code(404)
         .type('application/problem+json')
-        .send({ type: 'about:blank', title: 'Not found', status: 404, code: 'INPUT_INVALID' });
+        .send(problem('INPUT_INVALID', 'not found', 404));
     return reply.type('text/javascript; charset=utf-8').send(serve(req.params.file, load));
   });
 }
