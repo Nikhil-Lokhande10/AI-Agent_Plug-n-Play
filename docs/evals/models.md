@@ -29,6 +29,7 @@ Holdout numbers are never used to decide a change. Baseline for comparison is re
 | B | prompt rule 3: "a restriction is not a grouping"; rule 5: no timeGrain unless asked | 67.5% (27/40) | 97.6% | 14/15 | 2/5 | kept (neutral; the 7B model mostly ignores prose rules) |
 | C | + few-shot "Incident count for survey missions last quarter" (filter only, `last_quarter`) | **77.5% (31/40)** | 97.6% | 13/15 | **5/6** | kept: fixes every quarter-token error; r05's drop is one clarify whose options were not exact metric labels |
 | D | + few-shot "Distance flown in Satara during July" (district filter, no grouping) | **87.8% (36/41)** | **100%** | 13/15 | 4/6 | kept: removes most grouping errors; follow-ups ±1 is within one-repeat noise |
+| D′ | few-shot D with "Kolhapur" instead of "Satara" (no tenant's district; found by the leak test) | 85.0% (34/40) | 97.6% | 13/15 | 4/6 | kept: within one-repeat noise of D (two items); required so no tenant sees another tenant's value |
 
 ## Conclusions for the Stage 1 gate
 
