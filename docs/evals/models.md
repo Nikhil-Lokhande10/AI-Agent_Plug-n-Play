@@ -5,7 +5,9 @@ Prompt: `apps/core/src/loop/prompts/planner.system.md` as in 01 §12.2 (unchange
 
 | date | model | quant | provider | accuracy (dev / holdout) | coverage | refusal precision | follow-up accuracy | p50 / p95 plan | repairs / item | stability (×3) | notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-30 | llama3.2:3b (Meta) | Q4_K_M | ollama | **62.5% overall (60.0% / 66.7%)** | 82.4% | 86.7% | 33.3% | 5.1 s / 13.1 s | 0.06 | 100% | **Final, with kept changes B, C, D** (commit 1c9361e). +8.7 points over its baseline; still over-refuses and mis-groups. Non-Chinese option, but too weak for the Stage 1 target. Report: `reports/final/eval-20261130T071956Z-ollama-llama3.2_3b.md`. |
 | 2026-11-27 | qwen2.5-coder:7b (Alibaba) | Q4_K_M | ollama | 68.3% overall (67.8% / 69.2%) | 97.5% | 93.3% | 33.3% | 10.6 s / 28.2 s | 0.03 | 97.8% | Run started at commit 8fe2db7 (before the audit fixes; prompt unchanged). Failure analysis pending. Report: `reports/eval-20261127T070437Z-ollama-qwen2.5-coder_7b.md` (git-ignored). |
+| 2026-11-30 | qwen2.5-coder:7b (Alibaba) | Q4_K_M | ollama | **89.5% overall (87.7% / 92.3%)** | 98.0% | 86.7% | 70.0% | 8.8 s / 27.0 s | 0.01 | 98.9% | **Final, with kept changes B, C, D** (commit 1c9361e). Still failing in all 3 repeats: q018, q036, q037, q041, q048, q049, q054 (mostly vague or multi-filter questions), r05/r09 (clarify options not exact metric labels), f03/f04/f07. Report: `reports/final/eval-20261130T064049Z-ollama-qwen2.5-coder_7b.md`. |
 | 2026-11-27 | llama3.2:3b (Meta) | Q4_K_M | ollama | 53.8% overall (54.5% / 52.6%) | 76.5% | 80.0% | 37.5% | 8.7 s / 15.6 s | 0.23 | 100% | Non-Chinese baseline. Commit a579f78 (after the audit fixes). Report: `reports/eval-20261127T074659Z-ollama-llama3.2_3b.md` (git-ignored). |
 
 ## Failure patterns (baselines)
@@ -28,4 +30,9 @@ Holdout numbers are never used to decide a change. Baseline for comparison is re
 | C | + few-shot "Incident count for survey missions last quarter" (filter only, `last_quarter`) | **77.5% (31/40)** | 97.6% | 13/15 | **5/6** | kept: fixes every quarter-token error; r05's drop is one clarify whose options were not exact metric labels |
 | D | + few-shot "Distance flown in Satara during July" (district filter, no grouping) | **87.8% (36/41)** | **100%** | 13/15 | 4/6 | kept: removes most grouping errors; follow-ups ±1 is within one-repeat noise |
 
-Next: rerun both models with `--repeat 3` on all splits using the kept prompt and few-shots (B, C, D), and add those rows above. A final run was started on 2026-11-27 and stopped at the user's request before it finished (no report).
+## Conclusions for the Stage 1 gate
+
+- With the kept prompt and few-shots, **qwen2.5-coder:7b reaches 89.5% accuracy and 98% coverage (holdout 92.3%)**, above the plan's ≥ 85% / ≥ 70% targets on the demo data. llama3.2:3b reaches 62.5% / 82.4%.
+- A non-Chinese model of comparable quality is still needed for defence buyers: next candidates are an 8B Llama 3.1 or a 7B Mistral on the same laptop, or a larger model on a data-centre GPU.
+- **Latency:** p50 plan time is 8.8 s (qwen) and 5.1 s (llama 3B) on the 6 GB laptop GPU, with one model call per question. The 3 s p50 goal is not reachable on this GPU; on a data-centre GPU (roughly 5–10× faster prompt processing) it looks reachable, but that has not been measured.
+- The existing PDRL text-to-SQL prototype's model was not run as a baseline (which model it uses was not available).

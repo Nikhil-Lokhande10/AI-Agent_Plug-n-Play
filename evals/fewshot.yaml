@@ -1,4 +1,5 @@
 # Few-shot examples for the planner (02 §4.7). Never graded; never copied from a graded set.
+# Few-shots are shown to every tenant: never use a value that belongs to one tenant (e.g. a real district).
 # Omitted fields default to null / []. Dates are relative to the injected "today" (2026-11-15).
 version: 1
 items:
@@ -49,10 +50,10 @@ items:
         metrics: [incident_count]
         filters: [{ dimension: mission_type, op: eq, values: [survey] }]
         timeRange: { type: relative, token: last_quarter }
-  - question: "Distance flown in Satara during July"
+  - question: "Distance flown in Kolhapur during July"
     output:
       kind: query
       query:
         metrics: [distance_km]
-        filters: [{ dimension: district, op: eq, values: [Satara] }]
+        filters: [{ dimension: district, op: eq, values: [Kolhapur] }]
         timeRange: { type: absolute, from: "2026-07-01", to: "2026-07-31" }

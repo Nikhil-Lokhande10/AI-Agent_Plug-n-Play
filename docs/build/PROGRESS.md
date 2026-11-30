@@ -133,7 +133,7 @@ A walking skeleton that turns a plain-language question into a correct, auditabl
 - [x] **Clean start.** Verified on a fresh clone: `pnpm i --frozen-lockfile`, build, typecheck, lint pass; Compose, `pnpm demo:seed`, `pnpm dev` were run on this machine (port 55432, see README). The playground answered *"How many flights did we complete last month?"* for krishi with a sentence, a KPI, the SQL with parameters, an "as of" time and no chart (screenshot taken during STOP 1). A single value shows a KPI block instead of a table, as 01 §12.4 specifies.
 - [x] *"Flight hours by district last month"* renders a sorted horizontal bar chart; *"only Nashik and Jalgaon"* returns the filtered answer (real model, STOP 1 transcript). **Pune:** with the scripted planner the validator returns a clarification listing only krishi's districts (core test, eval r12). With real models the planner sometimes refuses itself instead — see `docs/evals/models.md`.
 - [x] **Scripted eval:** 100% accuracy (68/68), 100% coverage, 100% refusal precision (15/15), 100% follow-up accuracy, 0 cross-tenant options — also inside `pnpm test`.
-- [x] **Real-model eval** for 2 local models (qwen2.5-coder:7b, llama3.2:3b, non-Chinese), committed in `docs/evals/models.md`.
+- [x] **Real-model eval** for 2 local models (qwen2.5-coder:7b; llama3.2:3b, non-Chinese), baseline and final, committed in `docs/evals/models.md`.
 - [x] **Tenant isolation** (02 §7.3 items 1–9) and **SQL safety** (02 §7.4 items 1–7) pass.
 - [x] **Reader-role check** blocks boot on superuser, BYPASSRLS, an owned table without FORCE, write grants or CREATE, and dangerous memberships (tested for `pg_read_server_files`; the other two are in the same query list).
 - [x] `wingman audit verify` passes on a real run and exits 1 after one row is edited by hand (shown on the dev database).
@@ -161,10 +161,14 @@ A walking skeleton that turns a plain-language question into a correct, auditabl
 14. Golden sets: refuse set has 15 items (r15 = 02 §7.4 item 7).
 15. Prompt changes after the baseline are logged in `docs/evals/models.md` with dev-split before/after numbers.
 
+### Late finding
+
+- The leak test caught that few-shot D used "Satara" (a sahyadri district), so every tenant's prompt contained another tenant's value. Few-shots are shown to all tenants, so it now uses "Kolhapur" (no tenant's district), and `evals/fewshot.yaml` says so in its header. The final 3-repeat numbers were measured before this change; the dev split was re-measured after it (see `docs/evals/models.md`).
+
 ### Known gaps
 
 - Golden SQL is still `reviewed: false` — waiting for the human review (STOP 2).
-- Real-model baselines: qwen2.5-coder:7b 68.3%, llama3.2:3b 53.8% (3 repeats, all splits). After two few-shots and one prompt rule, qwen reached 87.8% accuracy / 100% coverage on the dev split (1 repeat). **Not yet done:** the final 3-repeat runs of both models with the kept prompt (stopped at the user's request; rerun with `pnpm wingman eval --provider ollama --model <m> --repeat 3`).
+- Real-model results (3 repeats, all splits): baselines qwen2.5-coder:7b 68.3% and llama3.2:3b 53.8%; **final, after one prompt rule and two few-shots measured on the dev split: qwen2.5-coder:7b 89.5% accuracy / 98.0% coverage (holdout 92.3%), llama3.2:3b 62.5% / 82.4%** — see `docs/evals/models.md`. A comparable non-Chinese model is still to be found.
 - Laptop latency is about 7–10 s p50 (one model call); the 3 s goal needs a data-centre GPU or a smaller prompt.
 - The model that the existing PDRL text-to-SQL prototype uses has not been run as a baseline (02 §8) — which model it is was not available.
 - One run per conversation and the dataset LRU are in-memory (single process).
@@ -185,9 +189,9 @@ A walking skeleton that turns a plain-language question into a correct, auditabl
 
 ### Top 5 risks for Milestone 2
 
-1. **Answer accuracy with local models.** Baseline accuracy is 54–68% on a 6 GB GPU; real schemas will be messier. Mitigation: per-schema descriptions and few-shots, a stronger model on a data-centre GPU, and clarification over guessing.
+1. **Answer accuracy with local models.** qwen 7B reaches 89.5% on the demo data after prompt work, but the best non-Chinese model so far (llama 3B) only 62.5%, and real schemas will be messier. Mitigation: per-schema descriptions and few-shots, a stronger model on a data-centre GPU, and clarification over guessing.
 2. **Semantic-layer authoring effort.** Each real schema needs hand-curated metrics and joins; the single-path join rule may not fit AeroGCS/IDMS without role-playing aliases. Mitigation: start drafting from the live catalog early; review with domain owners.
-3. **Latency.** 7–10 s p50 today; buyers expect a few seconds. Mitigation: shorter catalog text per question (tool selection), plan cache, GPU sizing.
+3. **Latency.** 5–9 s p50 plan time on the laptop GPU; buyers expect a few seconds. Mitigation: shorter catalog text per question (tool selection), plan cache, GPU sizing.
 4. **Sensitive data in prompts.** Redaction depends on correct `sensitive` flags in each layer; a missed flag leaks names. Mitigation: default unknown text dimensions to sensitive; leak tests per customer layer.
 5. **Single-process state.** The run lock and dataset cache are in memory, so horizontal scaling or restarts lose them. Mitigation: move both to the core DB (or Redis) before any multi-instance deployment.
 
