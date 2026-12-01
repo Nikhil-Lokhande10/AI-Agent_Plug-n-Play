@@ -198,3 +198,20 @@ A walking skeleton that turns a plain-language question into a correct, auditabl
 ## Ideas for later
 
 (none yet)
+
+---
+
+# Milestone 2 — any database, real data
+
+Briefs: `docs/build/10-M2-START-HERE.md`, `11-M2-CONTRACTS-V2.md`, `12-M2-ONBOARDING-AND-TRIALS.md` (copied from the repo root; the root copies are untouched). Where they conflict with 00–02, 10–12 win. The Milestone 1 deviations listed above stay accepted.
+
+## Step 0 — orientation (2026-12-01)
+
+- Branch `wingman/m2-any-database` from the Milestone 1 tip (`9c650a0`).
+- CLAUDE.md rules 11–16 appended verbatim; `.gitignore` gains the confidential paths of 12 §4.1 (`deploy/*/local/`, `evals/local/`, `reports/local/`, `.wingman/`, `docs/trials/*/local/`) before any such file exists.
+- **Milestone 1 open items.** All 68 golden and 10 follow-up items are still `reviewed: false`: checklist at `docs/review/m1-golden-review.md` (question, expected request, expected SQL per item). Not blocking, but no set counts as frozen until reviewed.
+- **Milestone 1 known gaps this milestone closes:** Node 24 LTS + Testcontainers 12 (Step 0); a non-Chinese model of comparable quality (12 §6 model comparison); the "existing prototype model" baseline stays open unless named. Not closed here (Milestone 3 per 10 §8): core-database RLS, in-memory run lock / dataset cache, production identity, anthropic provider.
+- **Toolchain:** installed Node is v22.14.0; nvm-windows has only 22.11/22.12/22.14. Current Node 24 LTS is **v24.23.0 "Krypton"** (nodejs.org, 2026-11-30). **Waiting on the human to install it** (10 §5 Step 0.3); the upgrade lands as its own commit afterwards.
+- **Vocabulary baseline** (`scripts/vocab-check.ts --report`, 11 §9 scope and deny-list): **39 hits in 9 files** — playground.html 12, planner.system.md 8, core db/index.ts 7 (demo tenant upsert), sql answer.ts 5 (en-IN / ₹), cli eval/runner.ts 3 (tenant slugs), cli main.ts 1, semantic sensitive.ts 1 (comment), charts index.ts 1, playground-render.js 1. Step 1 removes all of them.
+- **Dump intake:** `WINGMAN_TRIAL_DUMP` is not set — no dump yet. Per 10 §5, Steps 1–5 continue without it; Step 6 starts when it arrives.
+

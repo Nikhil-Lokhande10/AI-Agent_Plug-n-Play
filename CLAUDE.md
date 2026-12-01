@@ -14,6 +14,12 @@ A self-hosted AI assistant: a fixed core plus plug-in packs. The LLM writes spec
 8. Tests come with the change. Bugs get a failing test first.
 9. Errors are RFC 9457 problem objects with stable `code` strings (see packages/shared/src/errors.ts).
 10. Time is injected (Clock); never call Date.now() or new Date() outside packages/shared/src/clock.ts.
+11. No domain vocabulary in apps/, packages/ (except packages/demo) or packs/. Domain knowledge lives only in semantic layers, few-shot files, eval sets and demo data. `pnpm test` runs the vocabulary check (docs/build/11 §9).
+12. Real customer data is confidential. Never commit it, a dump, a profile, a confidential layer, a confidential eval set or a confidential report. Never print or log row values from a confidential source except aggregates (counts, sums, min/max of non-sensitive numeric columns). Never SELECT raw values of a column marked sensitive or matching a personal-data pattern. Inspect real data with aggregate queries only; to see distinct values of a non-sensitive, low-cardinality column, use `SELECT col, count(*) ... GROUP BY col LIMIT 50`.
+13. Never run DDL or DML on a customer data source. Generate scripts (`wingman source rls-script`) for the customer's DBA. The only exception is a source with `trial: true` in its config, after the human approved it at a STOP point (record the approval in PROGRESS.md).
+14. Never send customer data to a model that runs outside the machine (`allowRemoteModels: false`, the default). Layer drafting sends metadata only (identifiers, types, comments, foreign keys), never values or profile statistics, to any model.
+15. Every semantic-layer change goes through `wingman layer lint` and `wingman layer diff`. Eval sets pin the layer version; a version change needs a re-run and a PROGRESS note.
+16. A wrong answer is worse than a clarification or a refusal. When a change trades coverage for accuracy, prefer accuracy, and report both.
 
 ## Commands
 - pnpm i · pnpm -w build · pnpm -w typecheck · pnpm -w lint · pnpm -w test

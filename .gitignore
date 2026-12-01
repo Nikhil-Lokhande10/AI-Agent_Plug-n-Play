@@ -6,3 +6,8 @@ coverage/
 reports/*
 !reports/.gitkeep
 *.log
+deploy/*/local/
+evals/local/
+reports/local/
+.wingman/
+docs/trials/*/local/
