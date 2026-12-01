@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Dev-only: the synthetic demo_ops database (02 §1-2) and a Testcontainers helper for integration tests.",
+  "description": "Dev-only: the synthetic demo_ops database (02 \u00c2\u00a71-2) and a Testcontainers helper for integration tests.",
   "exports": {
     ".": {
       "source": "./src/index.ts",
@@ -22,10 +22,10 @@
     "test": "vitest run --config ../../vitest.config.ts"
   },
   "dependencies": {
-    "@testcontainers/postgresql": "11.14.0",
+    "@testcontainers/postgresql": "12.2.2",
     "@wingman/shared": "workspace:*",
     "pg": "8.23.1",
-    "testcontainers": "11.14.0"
+    "testcontainers": "12.2.2"
   },
   "devDependencies": {
     "@types/pg": "8.23.1"
