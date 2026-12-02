@@ -34,6 +34,7 @@ export async function startEnv(): Promise<Env> {
   await admin.connect();
   const time = movableClock();
   const broker = new Broker({
+    tenancy: { mode: 'shared_rls', setting: 'app.tenant', keyType: 'uuid' },
     url: db.url('wingman_reader', 'demo_ops'),
     sourceName: 'demo_ops',
     timeoutMs: 5000,

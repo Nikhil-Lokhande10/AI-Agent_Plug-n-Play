@@ -1,0 +1,26 @@
+# Tenant → data source bindings (docs/build/11 §4.3). Confidential bindings go in deploy/dev/local/tenants.yaml (git-ignored).
+tenants:
+  - {
+      slug: krishi,
+      id: 0b7f1a2e-0001-4000-8000-000000000001,
+      name: "Krishi Drone Services",
+      source: demo-ops,
+      dataTenantKey: "0b7f1a2e-0001-4000-8000-000000000001",
+      locale: en-IN,
+    }
+  - {
+      slug: sahyadri,
+      id: 0b7f1a2e-0002-4000-8000-000000000002,
+      name: "Sahyadri Aerial",
+      source: demo-ops,
+      dataTenantKey: "0b7f1a2e-0002-4000-8000-000000000002",
+      locale: en-IN,
+    }
+  - {
+      slug: vidarbha,
+      id: 0b7f1a2e-0003-4000-8000-000000000003,
+      name: "Vidarbha AgriTech",
+      source: demo-ops,
+      dataTenantKey: "0b7f1a2e-0003-4000-8000-000000000003",
+      locale: en-IN,
+    }

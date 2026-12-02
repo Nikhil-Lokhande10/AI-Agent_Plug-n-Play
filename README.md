@@ -63,10 +63,16 @@ apps/core      Fastify server, agent loop, context, SSE, dev identity, playgroun
 apps/cli       the `wingman` binary (demo, db, pack, audit, eval)
 packages/      shared · pack-kit · semantic · broker · llm · audit · demo (dev data + Testcontainers helper)
 packs/         sql (Database Q&A) · charts
+deploy/dev/sources/*.yaml           data sources: layer, few-shot file, limits, the env var holding the URL
+deploy/dev/tenants.yaml             tenant → source bindings (data tenant key, locale)
 deploy/dev/semantic/demo-ops.yaml   the demo semantic layer (deployment config, not pack code)
 infrastructure/dev/                 Compose, role/database init, demo DDL, RLS, grants
 evals/         golden sets: demo-ops, refuse, followups, fewshot
 ```
+
+## Data sources and tenants
+
+The core reads its data sources from `$WINGMAN_DEPLOY_DIR/sources/*.yaml` (default `deploy/dev`) and its tenants from `tenants.yaml` beside them; files under `deploy/*/local/` are merged in and never committed. A source names the environment variable that holds its connection URL (`connection.urlEnv`, `WINGMAN_DATA_DB_URL` for the demo), never the URL itself, and carries its own statement timeout, row cap and plan-cost limit. A bad binding (unknown source, wrong key type, two tenants on a single-tenant source) refuses to start with `TENANCY_BINDING_INVALID`. `/health` reports every source with its status and layer version.
 
 ## Data protection
 

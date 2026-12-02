@@ -132,6 +132,9 @@ importers:
       vega-lite:
         specifier: 6.5.0
         version: 6.5.0(vega@6.4.0)
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
     devDependencies:
       '@types/pg':
         specifier: 8.23.1

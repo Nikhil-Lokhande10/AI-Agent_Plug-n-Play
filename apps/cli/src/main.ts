@@ -30,7 +30,8 @@ program
   .command('check-role')
   .description('refuse unsafe reader roles (01 §10.3)')
   .option('--json', 'machine-readable output')
-  .action(run((opts: { json?: boolean }) => checkRole(opts)));
+  .option('--source <id>', 'only this source')
+  .action(run((opts: { json?: boolean; source?: string }) => checkRole(opts)));
 
 program
   .command('pack')

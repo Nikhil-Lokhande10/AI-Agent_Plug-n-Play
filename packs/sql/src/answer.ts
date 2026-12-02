@@ -3,15 +3,17 @@ import type { CellValue } from '@wingman/shared';
 
 const list = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 
-/** en-IN number with the metric's decimals and unit: "1,284", "812.4 h", "92.3%", "₹1,23,456". */
-export function formatValue(value: number | null, decimals: number, unit: string | null): string {
+const CURRENCY = /^\p{Sc}$/u;
+
+/** A number in the tenant's locale with the metric's decimals and unit (11 §3.6): "1,284", "812.4 h", "92.3%", "$12.50". */
+export function formatValue(value: number | null, decimals: number, unit: string | null, locale: string): string {
   if (value === null) return '—';
-  const n = new Intl.NumberFormat('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(
+  const n = new Intl.NumberFormat(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(
     value,
   );
   if (unit === null) return n;
   if (unit === '%') return `${n}%`;
-  if (unit === '₹') return `₹${n}`;
+  if (CURRENCY.test(unit)) return `${unit}${n}`; // any single currency symbol is a prefix
   return `${n} ${unit}`;
 }
 
@@ -28,7 +30,7 @@ export function filterPhrase(filters: RequestFilter[], loaded: LoadedLayer): str
 const num = (v: CellValue): number | null => (typeof v === 'number' ? v : v === null ? null : Number(v));
 
 /** The deterministic answer sentence (01 §12.5). Never written by the LLM. */
-export function answerSentence(v: ValidatedRequest, loaded: LoadedLayer, rows: CellValue[][]): string {
+export function answerSentence(v: ValidatedRequest, loaded: LoadedLayer, rows: CellValue[][], locale: string): string {
   const { layer } = loaded;
   const labels = list(v.metrics.map((m) => layer.metrics[m]!.label));
   const fp = filterPhrase(v.filters, loaded);
@@ -44,7 +46,7 @@ export function answerSentence(v: ValidatedRequest, loaded: LoadedLayer, rows: C
   if (groups === 0) {
     const parts = v.metrics.map((m, i) => {
       const metric = layer.metrics[m]!;
-      return `${v.metrics.length > 1 ? `${metric.label} ` : ''}${formatValue(num(rows[0]![i] ?? null), metric.decimals, metric.unit)}`;
+      return `${v.metrics.length > 1 ? `${metric.label} ` : ''}${formatValue(num(rows[0]![i] ?? null), metric.decimals, metric.unit, locale)}`;
     });
     return `${labels}${fp}, ${time}: ${parts.join('; ')}.`;
   }
@@ -65,7 +67,7 @@ export function answerSentence(v: ValidatedRequest, loaded: LoadedLayer, rows: C
     const metric = layer.metrics[m]!;
     const top = rows[0]!;
     const word = v.orderBy?.direction === 'asc' ? 'Lowest' : 'Highest';
-    s += ` ${word}: ${top.slice(0, v.dimensions.length).join(', ')} (${formatValue(num(top[idx] ?? null), metric.decimals, metric.unit)}).`;
+    s += ` ${word}: ${top.slice(0, v.dimensions.length).join(', ')} (${formatValue(num(top[idx] ?? null), metric.decimals, metric.unit, locale)}).`;
   }
   return s;
 }

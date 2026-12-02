@@ -4,7 +4,8 @@ import type { CoreDb } from '../db/index.js';
 import { schema } from '../db/index.js';
 
 export interface Identity {
-  tenant: { id: string; slug: string; dataKey: string };
+  /** dataKey is null on a single-tenant source; every tenant reaches exactly one source (11 §4.3). */
+  tenant: { id: string; slug: string; dataKey: string | null; sourceId: string; locale: string };
   user: { ref: string };
 }
 
@@ -35,6 +36,9 @@ export class DevIdentityResolver implements IdentityResolver {
     if (!SLUG.test(slug)) throw new WingmanError('TENANT_UNKNOWN', 'unknown tenant');
     const [t] = await this.db.select().from(schema.tenants).where(eq(schema.tenants.slug, slug)).limit(1);
     if (!t) throw new WingmanError('TENANT_UNKNOWN', 'unknown tenant');
-    return { tenant: { id: t.id, slug: t.slug, dataKey: t.dataTenantKey }, user: { ref: user } };
+    return {
+      tenant: { id: t.id, slug: t.slug, dataKey: t.dataTenantKey, sourceId: t.sourceId, locale: t.locale },
+      user: { ref: user },
+    };
   }
 }

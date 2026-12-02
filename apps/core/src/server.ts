@@ -9,7 +9,6 @@ import { runtimeRoutes } from './routes/runtime.js';
 export interface AppDeps extends LoopDeps {
   identity: IdentityResolver;
   devMode: boolean;
-  readerRoleOk: boolean;
   llmProbe: () => Promise<'reachable' | 'unreachable' | 'not_checked'>;
 }
 
@@ -48,18 +47,15 @@ export function buildApp(deps: AppDeps): FastifyInstance {
         () => false,
       );
     const coreDb = await ok(() => deps.corePool.query('SELECT 1'));
-    const dataDb = await ok(() => deps.broker.pool.query('SELECT 1'));
+    const sources: Record<string, { status: string; layerVersion: string | null }> = {};
+    for (const [id, s] of deps.sources) {
+      const up = s.status !== 'down' && (await ok(() => s.broker.pool.query('SELECT 1')));
+      sources[id] = { status: up ? s.status : 'down', layerVersion: s.loaded?.layer.version ?? null };
+    }
     const llm = await deps.llmProbe();
-    const status = !coreDb || !dataDb || !deps.readerRoleOk ? 'down' : llm === 'unreachable' ? 'degraded' : 'ok';
-    return {
-      status,
-      checks: {
-        coreDb: coreDb ? 'ok' : 'down',
-        dataDb: dataDb ? 'ok' : 'down',
-        readerRole: deps.readerRoleOk ? 'ok' : 'unsafe',
-        llm,
-      },
-    };
+    const anySourceDown = Object.values(sources).some((x) => x.status !== 'ok');
+    const status = !coreDb ? 'down' : anySourceDown || llm === 'unreachable' ? 'degraded' : 'ok';
+    return { status, checks: { coreDb: coreDb ? 'ok' : 'down', sources, llm } };
   });
 
   runtimeRoutes(app, deps);

@@ -10,7 +10,7 @@ import {
   schema,
 } from '@wingman/core';
 import { type ChatModel, createChatModel, ScriptedModel, scriptKey } from '@wingman/llm';
-import { compileAllowedValues, loadSemanticLayer, padOutput } from '@wingman/semantic';
+import { compileAllowedValues, padOutput } from '@wingman/semantic';
 import { newId } from '@wingman/shared';
 import { eq } from 'drizzle-orm';
 import { compareRows } from './grade.js';
@@ -46,11 +46,6 @@ export async function runEval(opts: EvalOptions): Promise<EvalRun> {
   const { deps } = core;
 
   try {
-    const loaded = loadSemanticLayer(config.semanticLayerPath, await deps.broker.catalog(['ops']));
-    if (golden.semanticLayerVersion && golden.semanticLayerVersion !== loaded.layer.version)
-      throw new PreflightError(
-        `semantic layer is ${loaded.layer.version}, the golden set expects ${golden.semanticLayerVersion}`,
-      );
     const resolver = new DevIdentityResolver(deps.db);
     const identities = new Map<string, Identity>();
     const identity = async (slug: string) => {
@@ -58,13 +53,24 @@ export async function runEval(opts: EvalOptions): Promise<EvalRun> {
         identities.set(slug, await resolver.resolve({ 'x-dev-tenant': slug, 'x-dev-user': 'eval' }));
       return identities.get(slug)!;
     };
+    const sourceOf = async (slug: string) => {
+      const s = deps.sources.get((await identity(slug)).tenant.sourceId);
+      if (!s?.loaded) throw new PreflightError(`tenant "${slug}" has no available data source`);
+      return { broker: s.broker, loaded: s.loaded };
+    };
+    const { loaded } = await sourceOf('krishi');
+    if (golden.semanticLayerVersion && golden.semanticLayerVersion !== loaded.layer.version)
+      throw new PreflightError(
+        `semantic layer is ${loaded.layer.version}, the golden set expects ${golden.semanticLayerVersion}`,
+      );
     const labels = new Set(Object.values(loaded.layer.metrics).map((m) => m.label));
     const tenantValues = new Map<string, Set<string>>();
     for (const slug of ['krishi', 'sahyadri', 'vidarbha']) {
       const id = await identity(slug);
+      const src = await sourceOf(slug);
       const all = new Set<string>();
-      for (const d of Object.keys(loaded.layer.dimensions)) {
-        const v = await deps.broker.allowedValues(id.tenant.dataKey, `eval:${d}`, compileAllowedValues(loaded, d));
+      for (const d of Object.keys(src.loaded.layer.dimensions)) {
+        const v = await src.broker.allowedValues(id.tenant.dataKey, `eval:${d}`, compileAllowedValues(src.loaded, d));
         if (!v.open) for (const x of v.values) all.add(x);
       }
       tenantValues.set(slug, all);
@@ -83,7 +89,7 @@ export async function runEval(opts: EvalOptions): Promise<EvalRun> {
     const expectedCache = new Map<string, unknown[][]>();
     const expectedRows = async (key: string, slug: string, sql: string) => {
       if (!expectedCache.has(key)) {
-        const r = await deps.broker.run((await identity(slug)).tenant.dataKey, {
+        const r = await (await sourceOf(slug)).broker.run((await identity(slug)).tenant.dataKey, {
           sql: sql.trim(),
           params: [],
           rowCap: 10_000,

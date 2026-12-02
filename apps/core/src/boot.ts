@@ -1,14 +1,15 @@
 import { Broker } from '@wingman/broker';
 import { type ChatModel, createChatModel } from '@wingman/llm';
-import { layerSchemas, layerTables, loadSemanticLayer } from '@wingman/semantic';
+import { type LoadedLayer, layerSchemas, layerTables, loadSemanticLayer } from '@wingman/semantic';
 import type { DestinationStream } from '@wingman/shared';
-import { createLogger, type Dataset, type Logger, WingmanError } from '@wingman/shared';
+import { createLogger, type Dataset, type Logger, toProblem, WingmanError } from '@wingman/shared';
 import type { CoreConfig } from './config.js';
 import { DatasetCache } from './context/index.js';
-import { createCoreDb, migrateCore, seedDemoTenants } from './db/index.js';
+import { createCoreDb, migrateCore, upsertTenants } from './db/index.js';
 import { DevIdentityResolver } from './identity/index.js';
-import { loadRegistry } from './registry/index.js';
+import { loadRegistry, validatePackConfig } from './registry/index.js';
 import { type AppDeps, buildApp, llmProbe } from './server.js';
+import { loadDeployment, type SourceConfig } from './sources.js';
 
 export interface Core {
   app: ReturnType<typeof buildApp>;
@@ -16,9 +17,19 @@ export interface Core {
   close(): Promise<void>;
 }
 
+/** A data source at runtime: its broker, its approved layer and its pack config (11 §4.2). */
+export interface DataSource {
+  config: SourceConfig;
+  broker: Broker;
+  loaded: LoadedLayer | null;
+  packConfig: unknown;
+  status: 'ok' | 'degraded' | 'down';
+}
+
 /**
- * Boot the core: migrate, check the reader role (refuse to start on any failure), load packs,
- * build the app. `model` and `logDestination` are injectable for tests and evals.
+ * Boot the core: migrate, load the deployment (sources + tenant bindings), and for every source
+ * load its layer against the live catalog and check its reader role. A role or layer failure
+ * refuses to start; an unreachable source is marked down. `model` and `logDestination` are injectable.
  */
 export async function createCore(
   config: CoreConfig,
@@ -29,37 +40,58 @@ export async function createCore(
     ...(opts.logDestination ? { destination: opts.logDestination } : {}),
   });
   const { pool: corePool, db } = createCoreDb(config.coreDbUrl);
-  const broker = new Broker({
-    url: config.dataDbUrl,
-    sourceName: new URL(config.dataDbUrl).pathname.slice(1) || 'data',
-    timeoutMs: config.statementTimeoutMs,
-    maxCost: config.maxExplainCost,
-    rowCap: config.rowCap,
-    clock: config.clock,
-    logger,
-  });
+  const sources = new Map<string, DataSource>();
   const close = async () => {
-    await broker.close();
+    for (const s of sources.values()) await s.broker.close();
     await corePool.end();
   };
   try {
     await migrateCore(db);
-    if (config.devMode) await seedDemoTenants(db);
+    const deployment = loadDeployment(config.deployDir, config.home);
+    if (config.devMode) await upsertTenants(db, deployment.tenants);
+    const registry = await loadRegistry(config.packs, config.home, { charts: {} });
 
-    const layer = loadSemanticLayer(
-      config.semanticLayerPath,
-      await broker.catalog(layerSchemas(config.semanticLayerPath)),
-    );
-    const tables = layerTables(layer.layer);
-    const role = await broker.checkRole(tables);
-    for (const w of role.warnings) logger.warn({ warning: w }, 'reader.role');
-    if (!role.ok)
-      throw new WingmanError('ROLE_UNSAFE', `reader role check failed: ${role.failures.map((f) => f.code).join(', ')}`);
+    for (const sc of deployment.sources.values()) {
+      const url = config.env[sc.connection.urlEnv];
+      if (!url) throw new WingmanError('CONFIG_INVALID', `source "${sc.id}" needs ${sc.connection.urlEnv}`);
+      const broker = new Broker({
+        url,
+        sourceName: sc.id,
+        tenancy: sc.layer.tenancy,
+        timeoutMs: sc.limits.statementTimeoutMs,
+        maxCost: sc.limits.maxCost,
+        rowCap: config.rowCap, // global hard ceiling; the per-answer cap is the source's limits.rowCap
+        clock: config.clock,
+        logger,
+      });
+      const source: DataSource = { config: sc, broker, loaded: null, packConfig: null, status: 'down' };
+      sources.set(sc.id, source);
+      let catalog: Awaited<ReturnType<Broker['catalog']>>;
+      try {
+        catalog = await broker.catalog(layerSchemas(sc.layerPath));
+      } catch (e) {
+        logger.error({ source: sc.id, code: toProblem(e).code }, 'source.unavailable');
+        continue;
+      }
+      source.loaded = loadSemanticLayer(sc.layerPath, catalog, { devMode: config.devMode });
+      if (source.loaded.skipped.length > 0)
+        logger.warn({ source: sc.id, skipped: source.loaded.skipped }, 'layer.draft_items_skipped');
+      const role = await broker.checkRole(layerTables(source.loaded.layer));
+      for (const w of role.warnings) logger.warn({ source: sc.id, warning: w }, 'reader.role');
+      if (!role.ok)
+        throw new WingmanError(
+          'ROLE_UNSAFE',
+          `source "${sc.id}": reader role check failed: ${role.failures.map((f) => f.code).join(', ')}`,
+        );
+      source.packConfig = validatePackConfig(registry.dataSource, {
+        semanticLayerPath: sc.layerPath,
+        mode: 'strict',
+        maxRows: Math.min(sc.limits.rowCap, config.rowCap),
+        ...(sc.fewshotPath ? { fewShotPath: sc.fewshotPath } : {}),
+      });
+      source.status = 'ok';
+    }
 
-    const registry = await loadRegistry(config.packs, config.home, {
-      sql: { semanticLayerPath: config.semanticLayerPath, mode: 'strict', fewShotPath: config.fewShotPath },
-      charts: {},
-    });
     const model =
       opts.model ??
       createChatModel({
@@ -72,16 +104,15 @@ export async function createCore(
     const deps: AppDeps = {
       db,
       corePool,
-      broker,
+      sources,
       registry,
-      modelFor: () => model, // Milestone 1: every modelHint maps to the env defaults (01 §11.3)
+      modelFor: () => model, // every modelHint maps to the env defaults (01 §11.3)
       clock: config.clock,
       logger,
       datasets: new DatasetCache<Dataset>(),
       storeQuestionText: config.storeQuestionText,
       identity: new DevIdentityResolver(db),
       devMode: config.devMode,
-      readerRoleOk: role.ok,
       llmProbe: llmProbe(model, config.llm.baseUrl),
     };
     return { app: buildApp(deps), deps, close };

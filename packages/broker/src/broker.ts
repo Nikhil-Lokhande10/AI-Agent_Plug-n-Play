@@ -1,6 +1,6 @@
 import type { AllowedValues, BrokerHandle, QueryRows, TableRef } from '@wingman/pack-kit';
-import { postgresDialect } from '@wingman/semantic';
-import type { Catalog, Clock, Logger } from '@wingman/shared';
+import { postgresDialect, type Tenancy } from '@wingman/semantic';
+import { type Catalog, type Clock, type Logger, WingmanError } from '@wingman/shared';
 import type pg from 'pg';
 import { createDataPool } from './pool.js';
 import { checkReaderRole } from './role.js';
@@ -10,7 +10,10 @@ const TEN_MINUTES_MS = 10 * 60 * 1000;
 
 export interface BrokerOptions {
   url: string;
+  /** The source id (shown in provenance). */
   sourceName: string;
+  /** From the source's semantic layer (11 §4.1). */
+  tenancy: Tenancy;
   timeoutMs: number;
   maxCost?: number | null;
   /** Hard ceiling on rows returned to any caller (WINGMAN_ROW_CAP). */
@@ -28,11 +31,17 @@ export class Broker {
     this.pool = createDataPool(opts.url);
   }
 
-  run(tenantKey: string | null, q: { sql: string; params: unknown[]; rowCap: number }): Promise<QueryRows> {
+  /** shared_rls needs the tenant's key; a single-tenant source takes none (11 §4.1). */
+  async run(tenantKey: string | null, q: { sql: string; params: unknown[]; rowCap: number }): Promise<QueryRows> {
+    const t = this.opts.tenancy;
+    if (t.mode === 'shared_rls' && (typeof tenantKey !== 'string' || tenantKey === ''))
+      throw new WingmanError('INPUT_INVALID', 'a tenant is required');
+    if (t.mode === 'single' && tenantKey !== null)
+      throw new WingmanError('INPUT_INVALID', 'a single-tenant source takes no tenant key');
     return runReadOnly(
       this.pool,
       {
-        tenantKey,
+        tenant: t.mode === 'shared_rls' ? { setting: t.setting, key: tenantKey as string } : null,
         ...q,
         rowCap: Math.min(q.rowCap, this.opts.rowCap ?? q.rowCap),
         timeoutMs: this.opts.timeoutMs,
@@ -43,8 +52,12 @@ export class Broker {
   }
 
   /** 01 §10.4: distinct values per (tenant, key), cached 10 minutes, never shared across tenants. */
-  async allowedValues(tenantKey: string, key: string, q: { sql: string; params: unknown[] }): Promise<AllowedValues> {
-    const cacheKey = JSON.stringify([tenantKey, key]);
+  async allowedValues(
+    tenantKey: string | null,
+    key: string,
+    q: { sql: string; params: unknown[] },
+  ): Promise<AllowedValues> {
+    const cacheKey = JSON.stringify([tenantKey ?? '-', key]);
     const now = this.opts.clock.now().epochMilliseconds;
     const hit = this.#values.get(cacheKey);
     if (hit && now - hit.at < TEN_MINUTES_MS) return hit.value;
@@ -67,7 +80,7 @@ export class Broker {
   }
 
   /** A handle for one tenant: packs can never choose or change the tenant. */
-  handle(tenantKey: string): BrokerHandle {
+  handle(tenantKey: string | null): BrokerHandle {
     return {
       sourceName: this.opts.sourceName,
       runReadOnly: (q) => this.run(tenantKey, q),

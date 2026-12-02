@@ -12,10 +12,7 @@ const EnvSchema = Type.Object({
   WINGMAN_HTTP_HOST: Type.Optional(Type.String({ minLength: 1 })),
   WINGMAN_HTTP_PORT: Type.Optional(Int),
   WINGMAN_CORE_DB_URL: Type.String({ pattern: '^postgres(ql)?://' }),
-  WINGMAN_DATA_DB_URL: Type.String({ pattern: '^postgres(ql)?://' }),
   WINGMAN_PACKS: Type.Optional(Type.String()),
-  WINGMAN_SQL_SEMANTIC_LAYER: Type.Optional(Type.String({ minLength: 1 })),
-  WINGMAN_SQL_FEWSHOT: Type.Optional(Type.String({ minLength: 1 })),
   WINGMAN_LLM_PROVIDER: Type.Optional(
     Type.Union([
       Type.Literal('ollama'),
@@ -28,9 +25,8 @@ const EnvSchema = Type.Object({
   WINGMAN_LLM_MODEL: Type.Optional(Type.String()),
   WINGMAN_LLM_API_KEY: Type.Optional(Type.String()),
   WINGMAN_LLM_STRUCTURED: Type.Optional(Type.Union([Type.Literal('json_schema'), Type.Literal('json_object')])),
-  WINGMAN_STATEMENT_TIMEOUT_MS: Type.Optional(Int),
   WINGMAN_ROW_CAP: Type.Optional(Int),
-  WINGMAN_MAX_EXPLAIN_COST: Type.Optional(Type.String({ pattern: '^([0-9]+(\\.[0-9]+)?)?$' })),
+  WINGMAN_DEPLOY_DIR: Type.Optional(Type.String({ minLength: 1 })),
   WINGMAN_FIXED_NOW: Type.Optional(Type.String()),
   WINGMAN_STORE_QUESTION_TEXT: Type.Optional(Bool),
   WINGMAN_LOG_LEVEL: Type.Optional(
@@ -46,10 +42,9 @@ export interface CoreConfig {
   host: string;
   port: number;
   coreDbUrl: string;
-  dataDbUrl: string;
   packs: string[];
-  semanticLayerPath: string;
-  fewShotPath: string;
+  /** deploy/<env>: sources/, tenants.yaml, local/ (11 §4.2–4.3). */
+  deployDir: string;
   llm: {
     provider: 'ollama' | 'openai_compat' | 'anthropic' | 'scripted';
     baseUrl: string;
@@ -57,9 +52,10 @@ export interface CoreConfig {
     apiKey: string;
     structured: 'json_schema' | 'json_object';
   };
-  statementTimeoutMs: number;
+  /** Hard ceiling over every source's row cap. */
   rowCap: number;
-  maxExplainCost: number | null;
+  /** The environment, for each source's connection.urlEnv. */
+  env: Record<string, string | undefined>;
   clock: Clock;
   storeQuestionText: boolean;
   logLevel: string;
@@ -106,8 +102,6 @@ export function loadConfig(env: Record<string, string | undefined>): CoreConfig 
       fail('WINGMAN_FIXED_NOW must be an ISO instant with an offset');
     }
   }
-  const timeout = Number(e.WINGMAN_STATEMENT_TIMEOUT_MS ?? 5000);
-  if (timeout < 100 || timeout > 60_000) fail('WINGMAN_STATEMENT_TIMEOUT_MS must be 100..60000');
   const rowCap = Number(e.WINGMAN_ROW_CAP ?? 10_000);
   if (rowCap < 1 || rowCap > 100_000) fail('WINGMAN_ROW_CAP must be 1..100000');
 
@@ -116,13 +110,11 @@ export function loadConfig(env: Record<string, string | undefined>): CoreConfig 
     host,
     port: Number(e.WINGMAN_HTTP_PORT ?? 8443),
     coreDbUrl: e.WINGMAN_CORE_DB_URL,
-    dataDbUrl: e.WINGMAN_DATA_DB_URL,
     packs: (e.WINGMAN_PACKS ?? 'sql,charts')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean),
-    semanticLayerPath: path(e.WINGMAN_SQL_SEMANTIC_LAYER ?? 'deploy/dev/semantic/demo-ops.yaml'),
-    fewShotPath: path(e.WINGMAN_SQL_FEWSHOT ?? 'evals/fewshot.yaml'),
+    deployDir: path(e.WINGMAN_DEPLOY_DIR ?? 'deploy/dev'),
     llm: {
       provider,
       baseUrl: e.WINGMAN_LLM_BASE_URL ?? 'http://localhost:11434',
@@ -130,9 +122,8 @@ export function loadConfig(env: Record<string, string | undefined>): CoreConfig 
       apiKey: e.WINGMAN_LLM_API_KEY ?? '',
       structured: e.WINGMAN_LLM_STRUCTURED ?? 'json_schema',
     },
-    statementTimeoutMs: timeout,
     rowCap,
-    maxExplainCost: e.WINGMAN_MAX_EXPLAIN_COST ? Number(e.WINGMAN_MAX_EXPLAIN_COST) : null,
+    env: { ...env },
     clock,
     storeQuestionText: (e.WINGMAN_STORE_QUESTION_TEXT ?? (devMode ? 'true' : 'false')) === 'true',
     logLevel: e.WINGMAN_LOG_LEVEL ?? 'info',

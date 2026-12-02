@@ -99,7 +99,7 @@ describe('core loop with the scripted planner (02 §7.2)', () => {
     expect(f.map((x) => x.event)).toEqual(['run.started', 'block', 'block', 'block', 'block', 'run.completed']);
     expect(f.map((x) => x.id)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(blocks(f).map((b) => b.type)).toEqual(['text', 'kpi', 'sql', 'provenance']);
-    expect(blocks(f)[3]).toMatchObject({ asOf: '2026-11-15T10:00:00+05:30', source: 'demo_ops' });
+    expect(blocks(f)[3]).toMatchObject({ asOf: '2026-11-15T10:00:00+05:30', source: 'demo-ops' });
     expect(f.at(-1)?.data).toMatchObject({ outcome: 'answered', llm: { calls: 1, provider: 'scripted' } });
   });
 
@@ -222,7 +222,11 @@ describe('HTTP API (02 §7.6)', () => {
     const health = await h.core.app.inject({ method: 'GET', url: '/health' });
     expect(health.json()).toEqual({
       status: 'ok',
-      checks: { coreDb: 'ok', dataDb: 'ok', readerRole: 'ok', llm: 'not_checked' },
+      checks: {
+        coreDb: 'ok',
+        sources: { 'demo-ops': { status: 'ok', layerVersion: '2026-12-01.1' } },
+        llm: 'not_checked',
+      },
     });
   });
 

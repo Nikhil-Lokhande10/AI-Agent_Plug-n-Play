@@ -85,6 +85,8 @@ export const ProvenanceBlock = Type.Object(
     type: Type.Literal('provenance'),
     asOf: Type.String(),
     source: Type.String(),
+    sourceId: Type.String(),
+    layerId: Type.String(),
     semanticLayerVersion: Type.String(),
     metrics: Type.Array(Type.String()),
     notes: Type.Array(Type.String()),

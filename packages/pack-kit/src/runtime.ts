@@ -43,8 +43,10 @@ export interface BrokerHandle {
 
 export interface ToolContext {
   runId: string;
-  tenant: { id: string; dataKey: string };
+  tenant: { id: string; dataKey: string | null };
   user: { ref: string };
+  /** The tenant's BCP-47 locale, for numbers and date order (11 §3.6). */
+  locale: string;
   clock: Clock;
   logger: Logger;
   config: unknown;

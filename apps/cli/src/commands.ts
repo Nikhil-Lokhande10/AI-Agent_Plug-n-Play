@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { verifyAudit } from '@wingman/audit';
 import { Broker } from '@wingman/broker';
-import { createCoreDb, findHome, migrateCore, seedDemoTenants } from '@wingman/core';
+import { createCoreDb, findHome, loadDeployment, migrateCore, upsertTenants } from '@wingman/core';
 import { seedDemoDatabase } from '@wingman/demo';
 import { validateManifest, validatePackSet } from '@wingman/pack-kit';
 import { layerSchemas, layerTables, loadSemanticLayer } from '@wingman/semantic';
@@ -14,6 +14,7 @@ const need = (name: string): string => {
   return v;
 };
 const home = () => process.env.WINGMAN_HOME ?? findHome();
+const deployDir = () => resolve(home(), process.env.WINGMAN_DEPLOY_DIR ?? 'deploy/dev');
 
 /** wingman demo seed: dev only. Recreates demo_ops, prints counts and the fingerprint (01 §22). */
 export async function demoSeed(opts: { seed: string; scale: string }): Promise<number> {
@@ -25,7 +26,7 @@ export async function demoSeed(opts: { seed: string; scale: string }): Promise<n
   const { pool, db } = createCoreDb(need('WINGMAN_CORE_DB_URL'));
   try {
     await migrateCore(db);
-    await seedDemoTenants(db);
+    await upsertTenants(db, loadDeployment(deployDir(), home()).tenants);
   } finally {
     await pool.end();
   }
@@ -33,29 +34,34 @@ export async function demoSeed(opts: { seed: string; scale: string }): Promise<n
   return 0;
 }
 
-/** wingman db check-role: 01 §10.3 against WINGMAN_DATA_DB_URL for the semantic layer's tables. */
-export async function checkRole(opts: { json?: boolean }): Promise<number> {
-  const layerPath = resolve(home(), process.env.WINGMAN_SQL_SEMANTIC_LAYER ?? 'deploy/dev/semantic/demo-ops.yaml');
-  const broker = new Broker({
-    url: need('WINGMAN_DATA_DB_URL'),
-    sourceName: 'data',
-    timeoutMs: 5000,
-    clock: systemClock,
-  });
-  try {
-    const layer = loadSemanticLayer(layerPath, await broker.catalog(layerSchemas(layerPath)));
-    const tables = layerTables(layer.layer);
-    const r = await broker.checkRole(tables);
-    if (opts.json) console.log(JSON.stringify(r, null, 2));
-    else {
-      console.log(r.ok ? 'Reader role is safe.' : 'Reader role is UNSAFE:');
-      for (const f of r.failures) console.log(`  ✗ [${f.code}] ${f.detail}`);
-      for (const w of r.warnings) console.log(`  ! ${w}`);
+/** wingman db check-role [--source id]: 01 §10.3 / 11 §4.4 for every configured source (or one), using its own tenancy. */
+export async function checkRole(opts: { json?: boolean; source?: string }): Promise<number> {
+  const { sources } = loadDeployment(deployDir(), home());
+  let failed = false;
+  for (const sc of sources.values()) {
+    if (opts.source && sc.id !== opts.source) continue;
+    const broker = new Broker({
+      url: need(sc.connection.urlEnv),
+      sourceName: sc.id,
+      tenancy: sc.layer.tenancy,
+      timeoutMs: sc.limits.statementTimeoutMs,
+      clock: systemClock,
+    });
+    try {
+      const layer = loadSemanticLayer(sc.layerPath, await broker.catalog(layerSchemas(sc.layerPath)));
+      const r = await broker.checkRole(layerTables(layer.layer));
+      failed ||= !r.ok;
+      if (opts.json) console.log(JSON.stringify({ source: sc.id, ...r }, null, 2));
+      else {
+        console.log(`${sc.id}: ${r.ok ? 'reader role is safe.' : 'reader role is UNSAFE:'}`);
+        for (const f of r.failures) console.log(`  ✗ [${f.code}] ${f.detail}`);
+        for (const w of r.warnings) console.log(`  ! ${w}`);
+      }
+    } finally {
+      await broker.close();
     }
-    return r.ok ? 0 : 1;
-  } finally {
-    await broker.close();
   }
+  return failed ? 1 : 0;
 }
 
 /** wingman pack validate <dir…>: 01 §4.5 per pack, plus the set checks. */
@@ -116,7 +122,7 @@ export async function evalCommand(opts: {
       sets: opts.set.map((s) => resolve(h, s)),
       refuse: opts.refuse ? resolve(h, opts.refuse) : null,
       followups: opts.followups ? resolve(h, opts.followups) : null,
-      fewshot: resolve(h, process.env.WINGMAN_SQL_FEWSHOT ?? 'evals/fewshot.yaml'),
+      fewshot: resolve(h, 'evals/fewshot.yaml'),
       provider: opts.provider,
       ...(opts.model ? { model: opts.model } : {}),
       ...(opts.baseUrl ? { baseUrl: opts.baseUrl } : {}),

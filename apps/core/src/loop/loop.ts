@@ -1,5 +1,4 @@
 import { appendAudit } from '@wingman/audit';
-import type { Broker } from '@wingman/broker';
 import type { ChatModel } from '@wingman/llm';
 import { invokeTool, type ToolContext } from '@wingman/pack-kit';
 import {
@@ -17,6 +16,7 @@ import {
 } from '@wingman/shared';
 import { eq } from 'drizzle-orm';
 import type pg from 'pg';
+import type { DataSource } from '../boot.js';
 import { type DatasetCache, interpret, loadContext, saveContext } from '../context/index.js';
 import { type CoreDb, schema } from '../db/index.js';
 import type { Identity } from '../identity/index.js';
@@ -45,7 +45,7 @@ interface LlmUsage {
 export interface LoopDeps {
   db: CoreDb;
   corePool: pg.Pool;
-  broker: Broker;
+  sources: Map<string, DataSource>;
   registry: Registry;
   modelFor: (hint: string | undefined) => ChatModel;
   clock: Clock;
@@ -93,6 +93,14 @@ export async function* handleMessage(
     log.info({ questionDigest: audit.questionDigest }, 'run.started');
     yield { event: 'run.started', data: { runId, conversationId: input.conversationId } };
 
+    const source = deps.sources.get(identity.tenant.sourceId);
+    if (!source?.loaded || source.status === 'down')
+      throw new WingmanError('SOURCE_UNAVAILABLE', 'the data source for this organisation is unavailable');
+    Object.assign(audit, {
+      sourceId: source.config.id,
+      layerId: source.loaded.layer.id,
+      layerVersion: source.loaded.layer.version,
+    });
     const ctxRec = await loadContext(deps.db, input.conversationId, identity.tenant.id);
     const turn = interpret(text, ctxRec, deps.clock);
     log.debug({ tools: selectTools(text, deps.registry).length }, 'tools.selected');
@@ -100,10 +108,11 @@ export async function* handleMessage(
       runId,
       tenant: { id: identity.tenant.id, dataKey: identity.tenant.dataKey },
       user: identity.user,
+      locale: identity.tenant.locale,
       clock: deps.clock,
       logger: log,
-      config: pack.config,
-      broker: deps.broker.handle(identity.tenant.dataKey),
+      config: pack === dsPack ? source.packConfig : pack.config,
+      broker: source.broker.handle(identity.tenant.dataKey),
       signal: abort.signal,
     });
 
@@ -251,6 +260,9 @@ export async function* handleMessage(
           paramsDigest: audit.paramsDigest ?? null,
           rowCount: audit.rowCount ?? null,
           truncated: audit.truncated ?? null,
+          sourceId: audit.sourceId ?? null,
+          layerId: audit.layerId ?? null,
+          layerVersion: audit.layerVersion ?? null,
           model: llm.model,
           provider: llm.provider,
           llmCalls: llm.calls,

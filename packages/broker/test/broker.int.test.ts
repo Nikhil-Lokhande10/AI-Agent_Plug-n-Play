@@ -45,7 +45,7 @@ describe('runReadOnly (01 §10.2)', () => {
   it('a statement timeout gives QUERY_TIMEOUT', async () => {
     await expect(
       runReadOnly(env.broker.pool, {
-        tenantKey: KRISHI,
+        tenant: { setting: 'app.tenant', key: KRISHI },
         sql: 'SELECT pg_sleep(2)',
         params: [],
         rowCap: 1,
@@ -67,6 +67,24 @@ describe('runReadOnly (01 §10.2)', () => {
     });
   });
 
+  it('a single-tenant source refuses a tenant key, and a shared source refuses none (11 §4.1)', async () => {
+    const solo = new Broker({
+      tenancy: { mode: 'single' },
+      url: env.db.url('wingman_reader', 'demo_ops'),
+      sourceName: 'solo',
+      timeoutMs: 5000,
+      clock: env.time.clock,
+    });
+    try {
+      await expect(solo.run(KRISHI, { sql: 'SELECT 1', params: [], rowCap: 1 })).rejects.toMatchObject({
+        code: 'INPUT_INVALID',
+      });
+      expect((await solo.run(null, { sql: 'SELECT 1 AS one', params: [], rowCap: 1 })).rows).toEqual([[1]]);
+    } finally {
+      await solo.close();
+    }
+  });
+
   it('a non-UUID tenant fails with QUERY_FAILED and no database text', async () => {
     const e = await env.broker
       .run('not-a-uuid', { sql: 'SELECT count(*) FROM ops.flights', params: [], rowCap: 1 })
@@ -84,6 +102,7 @@ describe('runReadOnly (01 §10.2)', () => {
       },
     });
     const b = new Broker({
+      tenancy: { mode: 'shared_rls', setting: 'app.tenant', keyType: 'uuid' },
       url: env.db.url('wingman_reader', 'demo_ops'),
       sourceName: 'x',
       timeoutMs: 5000,
@@ -101,6 +120,7 @@ describe('runReadOnly (01 §10.2)', () => {
 
   it('WINGMAN_ROW_CAP is a hard ceiling over any caller row cap (audit V4)', async () => {
     const b = new Broker({
+      tenancy: { mode: 'shared_rls', setting: 'app.tenant', keyType: 'uuid' },
       url: env.db.url('wingman_reader', 'demo_ops'),
       sourceName: 'x',
       timeoutMs: 5000,
@@ -147,7 +167,7 @@ describe('runReadOnly (01 §10.2)', () => {
   it('rejects an expensive plan when maxCost is set', async () => {
     await expect(
       runReadOnly(env.broker.pool, {
-        tenantKey: KRISHI,
+        tenant: { setting: 'app.tenant', key: KRISHI },
         sql: 'SELECT * FROM ops.flights',
         params: [],
         rowCap: 1,
@@ -159,7 +179,13 @@ describe('runReadOnly (01 §10.2)', () => {
 
   it('validates timeout and row cap', async () => {
     await expect(
-      runReadOnly(env.broker.pool, { tenantKey: KRISHI, sql: 'SELECT 1', params: [], rowCap: 1, timeoutMs: 1 }),
+      runReadOnly(env.broker.pool, {
+        tenant: { setting: 'app.tenant', key: KRISHI },
+        sql: 'SELECT 1',
+        params: [],
+        rowCap: 1,
+        timeoutMs: 1,
+      }),
     ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
     await expect(env.broker.run(KRISHI, { sql: 'SELECT 1', params: [], rowCap: 0 })).rejects.toMatchObject({
       code: 'CONFIG_INVALID',

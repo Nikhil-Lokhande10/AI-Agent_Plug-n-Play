@@ -21,6 +21,7 @@ const fakeBroker = { sourceName: 'x' } as unknown as BrokerHandle;
 const ctx: Omit<ToolContext, 'runId'> = {
   tenant: { id: 't', dataKey: 'k' },
   user: { ref: 'u' },
+  locale: 'en-IN',
   clock: fixedClock('2026-11-15T10:00:00+05:30'),
   logger: createLogger({ level: 'silent' }),
   config: {},

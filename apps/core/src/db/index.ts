@@ -20,17 +20,16 @@ export async function migrateCore(db: CoreDb): Promise<void> {
   await migrate(db, { migrationsFolder: MIGRATIONS });
 }
 
-/** Dev only: the three demo tenants (02 §2.2), keyed by their operator UUIDs. */
-export const DEMO_TENANTS = [
-  { slug: 'krishi', displayName: 'Krishi Drone Services', key: '0b7f1a2e-0001-4000-8000-000000000001' },
-  { slug: 'sahyadri', displayName: 'Sahyadri Aerial', key: '0b7f1a2e-0002-4000-8000-000000000002' },
-  { slug: 'vidarbha', displayName: 'Vidarbha AgriTech', key: '0b7f1a2e-0003-4000-8000-000000000003' },
-];
-
-export async function seedDemoTenants(db: CoreDb): Promise<void> {
-  for (const t of DEMO_TENANTS)
+/** Dev mode: upsert the tenants bound in tenants.yaml (11 §4.3), replacing any hard-coded list. */
+export async function upsertTenants(
+  db: CoreDb,
+  tenants: { slug: string; id: string; name: string; source: string; dataTenantKey: string | null; locale: string }[],
+): Promise<void> {
+  for (const t of tenants) {
+    const values = { displayName: t.name, dataTenantKey: t.dataTenantKey, sourceId: t.source, locale: t.locale };
     await db
       .insert(schema.tenants)
-      .values({ id: t.key, slug: t.slug, displayName: t.displayName, dataTenantKey: t.key })
-      .onConflictDoUpdate({ target: schema.tenants.slug, set: { displayName: t.displayName, dataTenantKey: t.key } });
+      .values({ id: t.id, slug: t.slug, ...values })
+      .onConflictDoUpdate({ target: schema.tenants.slug, set: values });
+  }
 }

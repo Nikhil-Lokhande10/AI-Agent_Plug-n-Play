@@ -259,7 +259,7 @@
           },
           {
             "type": "object",
-            "required": ["type", "asOf", "source", "semanticLayerVersion", "metrics", "notes"],
+            "required": ["type", "asOf", "source", "sourceId", "layerId", "semanticLayerVersion", "metrics", "notes"],
             "properties": {
               "type": {
                 "type": "string",
@@ -269,6 +269,12 @@
                 "type": "string"
               },
               "source": {
+                "type": "string"
+              },
+              "sourceId": {
+                "type": "string"
+              },
+              "layerId": {
                 "type": "string"
               },
               "semanticLayerVersion": {
@@ -359,6 +365,7 @@
                       "QUERY_TIMEOUT",
                       "QUERY_TOO_EXPENSIVE",
                       "QUERY_FAILED",
+                      "SOURCE_UNAVAILABLE",
                       "ROLE_UNSAFE",
                       "PACK_INVALID",
                       "PACK_LOAD_FAILED",

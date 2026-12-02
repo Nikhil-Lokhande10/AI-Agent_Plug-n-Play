@@ -236,3 +236,24 @@ Briefs: `docs/build/10-M2-START-HERE.md`, `11-M2-CONTRACTS-V2.md`, `12-M2-ONBOAR
 4. `dates.test.ts` became `calendar.test.ts` on the new API (all old rows kept).
 5. Pack JSON Schemas regenerated: the dataset grain enum gained `fiscal_quarter` and `fiscal_year`.
 
+
+## Step 1 — contracts v2, part 2: tenancy, sources, bindings (2026-12-02)
+
+- **Sources (11 §4.2):** `deploy/dev/sources/demo-ops.yaml` (connection by env-var name only, layer, few-shot file, `confidential`/`trial`/`allowRemoteModels`, limits, retrieval) loaded by `apps/core/src/sources.ts` (TypeBox + Ajv) together with `deploy/<env>/local/sources/`. The core now boots one broker per source: catalog for the layer's own schemas, layer load (dev mode skips drafts), reader-role check (a failure refuses to start), per-source pack config. An unreachable source is marked `down` and its tenants get `SOURCE_UNAVAILABLE` (503); the others keep working.
+- **Tenant bindings (11 §4.3):** `deploy/dev/tenants.yaml` replaces the hard-coded demo tenants in `apps/core/src/db/index.ts`; core migration `0001_tenant_sources.sql` adds `source_id`, `locale` and makes `data_tenant_key` nullable. Every binding rule refuses start with `CONFIG_INVALID` / `TENANCY_BINDING_INVALID` (duplicate slug or id, unknown source, key missing or of the wrong type, a key on a single-tenant source, two tenants on a single-tenant source, unsupported locale) — `apps/core/test/sources.test.ts`.
+- **Tenancy modes (11 §4.1):** the broker takes the layer's `tenancy`; `shared_rls` needs a key and sets the layer's own setting with `set_config($1, $2, true)` (setting name checked against a strict pattern); `single` takes no key and sets nothing. Tested both ways.
+- **Locale:** the tool context carries the tenant's locale; the SQL pack formats numbers with it (any single currency-symbol unit is a prefix) and parses dates in its order.
+- **Config:** `WINGMAN_SQL_SEMANTIC_LAYER`, `WINGMAN_SQL_FEWSHOT`, `WINGMAN_STATEMENT_TIMEOUT_MS` and `WINGMAN_MAX_EXPLAIN_COST` are gone (per-source now); `WINGMAN_DEPLOY_DIR` (default `deploy/dev`) is new; `WINGMAN_ROW_CAP` stays as the global hard ceiling over every broker. `.env.example` and README updated. `/health` reports `checks.sources.<id> = {status, layerVersion}`.
+- **Dependency (rule 5):** `apps/core` adds `yaml` 2.9.1 (ISC) to read `sources/*.yaml` and `tenants.yaml`; the same pinned version the semantic package already uses, so the lockfile only gains the link.
+- **Provenance** carries `sourceId` and `layerId`; audit payloads carry `sourceId`, `layerId`, `layerVersion`.
+- **Bug found and fixed:** `Broker.run` threw synchronously on a missing/extra tenant key instead of rejecting; it is `async` now (the existing refusal test caught it).
+- **Gate:** typecheck, lint and all workspace tests green; the **Milestone 1 scripted eval is still 100%** with 0 cross-tenant options on the sources-based core.
+- **Still open in 11 §4 (next):** reader-role check v2 codes (RLS_MISSING, VIEW_BYPASSES_RLS, MATVIEW_TENANT_DATA, PARTITION_EXPOSED, UNSUPPORTED_RELATION, GLOBAL_TABLE_UNDECLARED; warnings GUARD_POLICY_MISSING, EXTRA_GRANTS) and the multi-source isolation tests (11 §11.2–11.4).
+
+### Tests changed because a contract changed (part 2)
+
+6. Broker tests: `Broker` takes `tenancy`; `runReadOnly` takes `tenant: {setting, key} | null`.
+7. SQL pack, pack-kit and charts conformance tests: the tool context has `locale`; `formatValue`/`answerSentence` take a locale.
+8. `config.test.ts`: asserts `deployDir` instead of `semanticLayerPath`; the statement-timeout case moved to the source schema.
+9. `core.int.test.ts`: `/health` shape (`checks.sources`), provenance `source` is the source id `demo-ops`.
+10. Pack JSON Schemas regenerated: provenance gained `sourceId` and `layerId` (the stale files made every eval item fail with `TOOL_OUTPUT_INVALID` until regenerated).

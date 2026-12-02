@@ -5,7 +5,6 @@ const base = {
   WINGMAN_DEV_MODE: 'true',
   WINGMAN_HTTP_HOST: '127.0.0.1',
   WINGMAN_CORE_DB_URL: 'postgres://u:p@localhost:5432/wingman_core',
-  WINGMAN_DATA_DB_URL: 'postgres://u:p@localhost:5432/demo_ops',
   WINGMAN_LLM_PROVIDER: 'ollama',
   WINGMAN_LLM_MODEL: 'm',
 };
@@ -23,7 +22,7 @@ describe('loadConfig (02 §7.1 Config)', () => {
     const c = loadConfig(base);
     expect(c.port).toBe(8443);
     expect(c.packs).toEqual(['sql', 'charts']);
-    expect(c.semanticLayerPath.replace(/\\/g, '/')).toMatch(/deploy\/dev\/semantic\/demo-ops\.yaml$/);
+    expect(c.deployDir.replace(/\\/g, '/')).toMatch(/deploy\/dev$/);
     expect(c.storeQuestionText).toBe(true);
   });
 
@@ -54,7 +53,6 @@ describe('loadConfig (02 §7.1 Config)', () => {
 
   it('rejects malformed values', () => {
     expect(code({ ...base, WINGMAN_CORE_DB_URL: 'mysql://x' })).toBe('CONFIG_INVALID');
-    expect(code({ ...base, WINGMAN_STATEMENT_TIMEOUT_MS: '50' })).toBe('CONFIG_INVALID');
     expect(code({ ...base, WINGMAN_HTTP_PORT: 'abc' })).toBe('CONFIG_INVALID');
     expect(code({ ...base, WINGMAN_LLM_PROVIDER: 'gpt' })).toBe('CONFIG_INVALID');
   });

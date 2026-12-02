@@ -1,5 +1,5 @@
 import type { ToolHandler, ToolResult } from '@wingman/pack-kit';
-import { compile, type PlannerOutput, validateRequest } from '@wingman/semantic';
+import { compile, dateOrder, type PlannerOutput, validateRequest } from '@wingman/semantic';
 import { type Dataset, newId, type ResultBlock, sha256 } from '@wingman/shared';
 import { answerSentence, formatValue } from './answer.js';
 import { allowedValuesFor, getLayer, requireBroker, type SqlConfig } from './layer.js';
@@ -14,7 +14,13 @@ export const queryMetric: ToolHandler = async (input, ctx) => {
   const out = input as PlannerOutput;
   if (out.kind !== 'query' || !out.query) return refused(CANNOT_MAP);
 
-  const v = await validateRequest(out.query, loaded, allowedValuesFor(loaded, broker), ctx.clock);
+  const v = await validateRequest(
+    out.query,
+    loaded,
+    allowedValuesFor(loaded, broker),
+    ctx.clock,
+    dateOrder(ctx.locale),
+  );
   if ('repair' in v) return refused(CANNOT_MAP);
   if ('refuse' in v) return refused(v.refuse.reason);
   if ('clarify' in v)
@@ -37,7 +43,7 @@ export const queryMetric: ToolHandler = async (input, ctx) => {
     meta: { grain: req.timeGrain, orderBy: req.orderBy },
   };
 
-  const blocks: ResultBlock[] = [{ type: 'text', text: answerSentence(req, loaded, r.rows) }];
+  const blocks: ResultBlock[] = [{ type: 'text', text: answerSentence(req, loaded, r.rows, ctx.locale) }];
   const single = r.rowCount === 1 && req.dimensions.length === 0 && !req.timeGrain && req.metrics.length === 1;
   if (single) {
     const m = loaded.layer.metrics[req.metrics[0]!]!;
@@ -48,7 +54,7 @@ export const queryMetric: ToolHandler = async (input, ctx) => {
       label: m.label,
       value,
       unit: m.unit,
-      formatted: formatValue(value, m.decimals, m.unit),
+      formatted: formatValue(value, m.decimals, m.unit, ctx.locale),
     });
   } else {
     blocks.push({
@@ -68,6 +74,8 @@ export const queryMetric: ToolHandler = async (input, ctx) => {
       .toZonedDateTimeISO(loaded.layer.calendar.timezone)
       .toString({ timeZoneName: 'never', smallestUnit: 'second' }),
     source: broker.sourceName,
+    sourceId: broker.sourceName,
+    layerId: loaded.layer.id,
     semanticLayerVersion: loaded.layer.version,
     metrics: req.metrics,
     notes: [...req.notes, ...(r.truncated ? [`Truncated to ${r.rowCount} rows.`] : [])],

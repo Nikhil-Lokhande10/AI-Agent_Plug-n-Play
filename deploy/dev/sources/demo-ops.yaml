@@ -1,0 +1,12 @@
+# Data source (docs/build/11 §4.2). The connection URL comes from the environment variable named here, never from a file.
+id: demo-ops
+name: "Demo operations (synthetic)"
+dialect: postgresql
+connection: { urlEnv: WINGMAN_DATA_DB_URL }
+semanticLayer: deploy/dev/semantic/demo-ops.yaml
+fewshot: evals/fewshot.yaml
+confidential: false
+trial: false
+allowRemoteModels: false
+limits: { statementTimeoutMs: 5000, rowCap: 1000, maxCost: null }
+retrieval: { maxMetrics: 15, maxDimensions: 15, fullCatalogBelow: 40 }

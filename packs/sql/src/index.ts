@@ -1,6 +1,7 @@
 import type { PackManifest, PackModule, PlanCheck, ToolHandler } from '@wingman/pack-kit';
 import {
   consistencyProblems,
+  dateOrder,
   layerTables,
   metricEntity,
   type PlannerOutput,
@@ -78,7 +79,13 @@ export const plannerContribution: NonNullable<PackModule['plannerContribution']>
       const problems = consistencyProblems(o);
       if (problems.length > 0) return { repair: problems };
       if (o.kind !== 'query' || !o.query) return { ok: true, request: null, notes: [] };
-      const v = await validateRequest(o.query, loaded, allowedValuesFor(loaded, broker), ctx.clock);
+      const v = await validateRequest(
+        o.query,
+        loaded,
+        allowedValuesFor(loaded, broker),
+        ctx.clock,
+        dateOrder(ctx.locale),
+      );
       if ('ok' in v) return { ok: true, request: v.ok.canonical, notes: v.ok.notes };
       if ('clarify' in v && v.at) {
         // Precompute each option's request, so the user's choice never goes through the model.

@@ -8,7 +8,10 @@ export const tenants = wingman.table('tenants', {
   id: uuid('id').primaryKey(),
   slug: text('slug').notNull().unique(),
   displayName: text('display_name').notNull(),
-  dataTenantKey: text('data_tenant_key').notNull(),
+  /** null for a tenant on a single-tenant source (11 §4.1). */
+  dataTenantKey: text('data_tenant_key'),
+  sourceId: text('source_id').notNull().default(''),
+  locale: text('locale').notNull().default(''),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 

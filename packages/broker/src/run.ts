@@ -3,7 +3,8 @@ import { type CellValue, type Logger, monotonicMs, WingmanError } from '@wingman
 import type pg from 'pg';
 
 export interface ReadOnlyQuery {
-  tenantKey: string | null;
+  /** shared_rls: the setting to set and the key; single: null (no setting). */
+  tenant: { setting: string; key: string } | null;
   sql: string;
   params: unknown[];
   rowCap: number;
@@ -11,6 +12,7 @@ export interface ReadOnlyQuery {
   maxCost?: number | null;
 }
 
+const SETTING = /^[a-z_]+\.[a-z_]+$/;
 const int = (n: number, lo: number, hi: number, what: string) => {
   if (!Number.isInteger(n) || n < lo || n > hi)
     throw new WingmanError('CONFIG_INVALID', `${what} must be an integer in ${lo}..${hi}`);
@@ -22,7 +24,7 @@ const int = (n: number, lo: number, hi: number, what: string) => {
  * transaction-locally. Never retries. Never returns PostgreSQL's error text.
  */
 export async function runReadOnly(pool: pg.Pool, q: ReadOnlyQuery, logger?: Logger): Promise<QueryRows> {
-  if (typeof q.tenantKey !== 'string' || q.tenantKey === '')
+  if (q.tenant !== null && (typeof q.tenant.key !== 'string' || q.tenant.key === '' || !SETTING.test(q.tenant.setting)))
     throw new WingmanError('INPUT_INVALID', 'a tenant is required');
   if (/;|--|\/\*/.test(q.sql)) throw new WingmanError('INPUT_INVALID', 'statement contains a forbidden token');
   const timeout = int(q.timeoutMs, 100, 60_000, 'statement timeout');
@@ -36,7 +38,7 @@ export async function runReadOnly(pool: pg.Pool, q: ReadOnlyQuery, logger?: Logg
     await client.query(`SET LOCAL statement_timeout = '${timeout}ms'`);
     await client.query(`SET LOCAL lock_timeout = '1000ms'`);
     await client.query(`SET LOCAL idle_in_transaction_session_timeout = '${timeout * 2}ms'`);
-    await client.query("SELECT set_config('app.tenant', $1, true)", [q.tenantKey]);
+    if (q.tenant) await client.query('SELECT set_config($1, $2, true)', [q.tenant.setting, q.tenant.key]);
     if (q.maxCost != null) {
       const plan = await client.query<{ 'QUERY PLAN': [{ Plan: { 'Total Cost': number } }] }>(
         `EXPLAIN (FORMAT JSON) ${q.sql}`,

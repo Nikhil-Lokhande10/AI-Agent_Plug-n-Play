@@ -23,7 +23,6 @@ export interface Registry {
  * whole, the module's tool keys and the pack config. Any problem refuses to start.
  */
 export async function loadRegistry(names: string[], home: string, configs: Record<string, unknown>): Promise<Registry> {
-  const ajv = createAjv();
   const packs: RegisteredPack[] = [];
   for (const name of names) {
     const known = KNOWN[name];
@@ -46,22 +45,32 @@ export async function loadRegistry(names: string[], home: string, configs: Recor
         .join(',')
     )
       throw new WingmanError('PACK_INVALID', `${name}: module tools do not match the manifest`);
-    const check = ajv.compile(v.manifest.configSchema);
-    const withDefaults = applyDefaults(v.manifest.configSchema, (configs[name] ?? {}) as Record<string, unknown>);
-    if (!check(withDefaults))
-      throw new WingmanError('PACK_INVALID', `${name} config: ${ajvMessages(check.errors).join('; ')}`);
-    packs.push({ name, manifest: v.manifest, schemas: v.schemas, module, config: withDefaults });
+    const pack: RegisteredPack = { name, manifest: v.manifest, schemas: v.schemas, module, config: null };
+    // Data-source packs are configured per source (11 §4.2): see validatePackConfig.
+    if (!v.manifest.roles.includes('data-source')) pack.config = validatePackConfig(pack, configs[name] ?? {});
+    packs.push(pack);
   }
   const overlap = validatePackSet(packs.map((p) => p.manifest));
   if (overlap.length > 0) throw new WingmanError('PACK_INVALID', overlap.map((e) => `${e.code} ${e.path}`).join('; '));
   const dataSources = packs.filter((p) => p.manifest.roles.includes('data-source'));
-  if (dataSources.length !== 1)
-    throw new WingmanError('PACK_INVALID', 'exactly one data-source pack must be enabled in Milestone 1');
+  if (dataSources.length !== 1) throw new WingmanError('PACK_INVALID', 'exactly one data-source pack must be enabled');
   return {
     packs,
     dataSource: dataSources[0]!,
     visualizer: packs.find((p) => p.manifest.roles.includes('visualizer')) ?? null,
   };
+}
+
+/** Validate one pack config against the manifest's configSchema, with top-level defaults applied. */
+export function validatePackConfig(
+  pack: Pick<RegisteredPack, 'name' | 'manifest'>,
+  config: unknown,
+): Record<string, unknown> {
+  const check = createAjv().compile(pack.manifest.configSchema);
+  const withDefaults = applyDefaults(pack.manifest.configSchema, (config ?? {}) as Record<string, unknown>);
+  if (!check(withDefaults))
+    throw new WingmanError('PACK_INVALID', `${pack.name} config: ${ajvMessages(check.errors).join('; ')}`);
+  return withDefaults;
 }
 
 /** Top-level `default`s from the config schema (the only defaults pack configs use). */
