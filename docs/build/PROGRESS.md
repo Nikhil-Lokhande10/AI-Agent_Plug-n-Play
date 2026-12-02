@@ -262,3 +262,7 @@ Briefs: `docs/build/10-M2-START-HERE.md`, `11-M2-CONTRACTS-V2.md`, `12-M2-ONBOAR
 9. `core.int.test.ts`: `/health` shape (`checks.sources`), provenance `source` is the source id `demo-ops`.
 10. Pack JSON Schemas regenerated: provenance gained `sourceId` and `layerId` (the stale files made every eval item fail with `TOOL_OUTPUT_INVALID` until regenerated).
 11. `role.int.test.ts`: disabling RLS on a tenant table now also reports `GLOBAL_TABLE_UNDECLARED` (11 §4.4).
+
+## Handoff (2026-12-02)
+
+Work stops here for this agent after 11 §4. State, environment, gotchas and the ordered remaining work for the next agent are in `docs/build/HANDOFF-M2.md`.
