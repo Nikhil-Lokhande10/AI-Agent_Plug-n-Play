@@ -30,6 +30,7 @@ interface MetricCommon {
   decimals: number;
   timeBased: boolean;
   status: Status;
+  overrideReason?: string;
 }
 export interface AggregateMetric extends MetricCommon {
   type: 'aggregate';
@@ -97,6 +98,7 @@ export interface Dimension {
   valueLabels?: Record<string, string>;
   nullLabel?: string;
   status: Status;
+  overrideReason?: string;
 }
 export const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
 export type Weekday = (typeof WEEKDAYS)[number];

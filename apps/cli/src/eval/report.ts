@@ -138,6 +138,7 @@ export function writeReports(run: EvalRun, outDir: string): { json: string; md: 
     `- Date: ${now} · commit ${commit} · base URL host ${run.meta.baseUrlHost} · repeat ${run.meta.repeat} · clock ${run.meta.clock}`,
     `- Seed fingerprint: ${run.meta.fingerprint}`,
     `- Semantic layer: ${run.meta.semanticLayerVersion}`,
+    ...(run.meta.notYetSpecified > 0 ? [`- Not yet specified (TODO): ${run.meta.notYetSpecified}`] : []),
     '',
     '## Summary',
     '',

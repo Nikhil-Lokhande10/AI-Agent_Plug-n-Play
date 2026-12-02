@@ -47,6 +47,9 @@ importers:
       '@wingman/llm':
         specifier: workspace:*
         version: link:../../packages/llm
+      '@wingman/onboarding':
+        specifier: workspace:*
+        version: link:../../packages/onboarding
       '@wingman/pack-kit':
         specifier: workspace:*
         version: link:../../packages/pack-kit
@@ -217,6 +220,43 @@ importers:
       typebox:
         specifier: 1.4.7
         version: 1.4.7
+
+  packages/onboarding:
+    dependencies:
+      '@wingman/broker':
+        specifier: workspace:*
+        version: link:../broker
+      '@wingman/llm':
+        specifier: workspace:*
+        version: link:../llm
+      '@wingman/pack-kit':
+        specifier: workspace:*
+        version: link:../pack-kit
+      '@wingman/semantic':
+        specifier: workspace:*
+        version: link:../semantic
+      '@wingman/shared':
+        specifier: workspace:*
+        version: link:../shared
+      canonicalize:
+        specifier: 5.1.0
+        version: 5.1.0
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+      typebox:
+        specifier: 1.4.7
+        version: 1.4.7
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
+    devDependencies:
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      '@wingman/demo':
+        specifier: workspace:*
+        version: link:../demo
 
   packages/pack-kit:
     dependencies:

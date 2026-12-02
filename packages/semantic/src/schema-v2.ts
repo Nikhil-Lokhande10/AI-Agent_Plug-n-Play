@@ -23,6 +23,7 @@ const common = {
   decimals: Type.Integer({ minimum: 0, maximum: 6 }),
   timeBased: Type.Boolean(),
   status: Status,
+  overrideReason: Type.Optional(Type.String({ minLength: 1 })),
 };
 
 export const LayerSchemaV2 = Type.Object(
@@ -140,6 +141,7 @@ export const LayerSchemaV2 = Type.Object(
           valueLabels: Type.Optional(Type.Record(Type.String(), Type.String({ minLength: 1 }))),
           nullLabel: Type.Optional(Type.String()),
           status: Status,
+          overrideReason: Type.Optional(Type.String({ minLength: 1 })),
         },
         strict,
       ),

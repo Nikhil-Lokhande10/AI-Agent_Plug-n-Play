@@ -23,7 +23,7 @@ export type { EvalOptions, EvalRun, ItemResult, TurnRun } from './types.js';
 
 /** 02 §5: preflight, then every item × repeat through the core loop in-process, then grading. */
 export async function runEval(opts: EvalOptions): Promise<EvalRun> {
-  const { golden, items, refuse, followups, fewshot, live, pick } = await preflight(opts);
+  const { golden, items, notYetSpecified, refuse, followups, fewshot, live, pick } = await preflight(opts);
 
   const env: Record<string, string | undefined> = {
     ...opts.env,
@@ -302,6 +302,7 @@ export async function runEval(opts: EvalOptions): Promise<EvalRun> {
         semanticLayerVersion: loaded.layer.version,
         repeat: opts.repeat,
         clock: golden.clock,
+        notYetSpecified,
       },
     };
   } finally {

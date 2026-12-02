@@ -20,12 +20,18 @@ const GoldenSet = Type.Object({
   items: Type.Array(
     Type.Object({
       id: S,
+      origin: Type.Optional(Type.Union([Type.Literal('real'), Type.Literal('synthetic')])),
       split: Split,
       tenant: S,
       category: S,
       question: S,
       reviewed: Type.Boolean(),
-      expected: Type.Object({ outcome: Type.Literal('answered'), ordered: Type.Boolean(), request: Obj, sql: S }),
+      expected: Type.Object({
+        outcome: Type.Literal('answered'),
+        ordered: Type.Boolean(),
+        request: Type.Union([Obj, Type.Literal('TODO')]),
+        sql: S,
+      }),
     }),
     { minItems: 1 },
   ),

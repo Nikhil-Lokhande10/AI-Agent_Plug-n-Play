@@ -1,0 +1,33 @@
+{
+  "name": "@wingman/onboarding",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --config ../../vitest.config.ts --coverage.enabled --coverage.thresholds.lines=85"
+  },
+  "dependencies": {
+    "@wingman/broker": "workspace:*",
+    "@wingman/llm": "workspace:*",
+    "@wingman/pack-kit": "workspace:*",
+    "@wingman/semantic": "workspace:*",
+    "@wingman/shared": "workspace:*",
+    "canonicalize": "5.1.0",
+    "pg": "8.23.1",
+    "typebox": "1.4.7",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1",
+    "@wingman/demo": "workspace:*"
+  }
+}

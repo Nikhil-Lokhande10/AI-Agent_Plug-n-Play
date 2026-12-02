@@ -59,6 +59,7 @@ export interface EvalRun {
     semanticLayerVersion: string;
     repeat: number;
     clock: string;
+    notYetSpecified: number;
   };
   calls: ScriptedModel['calls'];
 }

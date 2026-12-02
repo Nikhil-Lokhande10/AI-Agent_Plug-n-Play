@@ -18,7 +18,9 @@ export async function preflight(opts: EvalOptions) {
       (x) =>
         (!opts.only || opts.only.includes(x.id)) && (!opts.split || x.split === undefined || x.split === opts.split),
     );
-  const items = pick(goldens.flatMap((g) => g.items));
+  const selected = pick(goldens.flatMap((g) => g.items));
+  const items = selected.filter((i) => i.expected.request !== 'TODO' && i.expected.sql.trim() !== 'TODO');
+  const notYetSpecified = selected.length - items.length;
 
   const graded = [
     ...goldens.flatMap((g) => g.items.map((i) => i.question)),
@@ -37,7 +39,7 @@ export async function preflight(opts: EvalOptions) {
       'the demo database does not match seedFingerprint: run `pnpm demo:seed` (default seed, scale 1) and retry',
     );
 
-  return { golden, items, refuse, followups, fewshot, live, pick };
+  return { golden, items, notYetSpecified, refuse, followups, fewshot, live, pick };
 }
 
 function need(env: Record<string, string | undefined>, k: string): string {
