@@ -144,6 +144,8 @@ describe('core loop with the scripted planner (02 §7.2)', () => {
     });
     const help = blocks(await ask(h, await newConversation(h), 'What can I ask?'));
     expect(help.map((b) => b.type)).toEqual(['text', 'table']);
+    expect((help[0] as { text: string }).text).toContain('Drone operations (demo)');
+    expect((help[0] as { text: string }).text).toContain('Flight hours by district last month');
     const before = h.model.calls.length;
     const bad = await ask(h, await newConversation(h), 'bad json please');
     expect(blocks(bad)[0]).toEqual({ type: 'refusal', reason: "I couldn't map that question to an approved metric." });
@@ -291,6 +293,17 @@ describe('HTTP API (02 §7.6)', () => {
     expect(shim.body).not.toMatch(/^import /m);
     expect((await h.core.app.inject({ method: 'GET', url: '/dev/vendor/..%2F..%2Fpackage.json' })).statusCode).toBe(
       404,
+    );
+    const meta = await h.core.app.inject({ method: 'GET', url: '/dev/meta' });
+    expect(meta.statusCode).toBe(200);
+    expect(meta.json().tenants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          slug: 'krishi',
+          locale: 'en-IN',
+          examples: expect.arrayContaining(['Flight hours by district last month']),
+        }),
+      ]),
     );
   });
 });

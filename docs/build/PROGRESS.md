@@ -266,3 +266,14 @@ Briefs: `docs/build/10-M2-START-HERE.md`, `11-M2-CONTRACTS-V2.md`, `12-M2-ONBOAR
 ## Handoff (2026-12-02)
 
 Work stops here for this agent after 11 §4. State, environment, gotchas and the ordered remaining work for the next agent are in `docs/build/HANDOFF-M2.md`.
+
+## Step 1 — contracts v2, part 3: domain-free core (2026-12-02)
+
+- **Vocabulary check (`scripts/vocab-check.ts`, 11 §9):** removed all 28 domain hits across 7 files (`playground.html`, `playground-render.js`, `planner.system.md`, `eval/runner.ts`, `cli/main.ts`, `semantic/sensitive.ts`, `packs/charts/src/index.ts`). `scripts/vocab-check.ts` now exits 0 with 0 hits.
+- **Layer-driven playground & help:**
+  - `GET /dev/meta` (`apps/core/src/routes/dev.ts`, `server.ts`, `boot.ts`) exposes tenant slugs, names, locales, and `layer.examples` from each tenant's source.
+  - `playground.html` / `playground.js` / `playground-render.js` populate `#tenant` and example chips from `/dev/meta` and format numbers using the selected tenant's locale (`Intl.NumberFormat`). Fixed script load order in `playground.html` (`playground.js` before `playground-render.js`).
+  - `list_metrics` (`packs/sql/src/index.ts`) builds the help text block from `layer.label`, `layer.description`, and `layer.examples`.
+  - `apps/cli/src/eval/runner.ts` discovers tenants from `schema.tenants` and the eval sets instead of hard-coding demo slugs.
+- **Tests:** added `packages/shared/test/vocab-check.test.ts` (temp fixture verifying every deny-list class + zero-hit check on the real repo) and assertions in `apps/core/test/core.int.test.ts` for `/dev/meta` and layer-driven `help`.
+- **Gate:** `pnpm -w build`, `pnpm -w typecheck`, `pnpm -w lint` (0 errors), and `pnpm -w test` (**319 tests green** across all 11 packages, including `apps/cli/test/eval.int.test.ts` at 100% accuracy and 0 cross-tenant options). Step 1 is complete.

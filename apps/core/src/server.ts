@@ -5,10 +5,12 @@ import type { IdentityResolver } from './identity/index.js';
 import type { LoopDeps } from './loop/loop.js';
 import { devRoutes } from './routes/dev.js';
 import { runtimeRoutes } from './routes/runtime.js';
+import type { TenantBinding } from './sources.js';
 
 export interface AppDeps extends LoopDeps {
   identity: IdentityResolver;
   devMode: boolean;
+  tenants?: TenantBinding[];
   llmProbe: () => Promise<'reachable' | 'unreachable' | 'not_checked'>;
 }
 
@@ -59,7 +61,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
 
   runtimeRoutes(app, deps);
-  if (deps.devMode) devRoutes(app);
+  if (deps.devMode) devRoutes(app, deps);
   return app;
 }
 

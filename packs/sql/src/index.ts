@@ -40,12 +40,15 @@ const listMetrics: ToolHandler = async (_input, ctx) => {
     unit: null,
     decimals: null,
   });
+  const header = [layer.label, layer.description].filter(Boolean).join(' — ');
+  const examples = layer.examples.length > 0 ? ` Examples: ${layer.examples.map((e) => `"${e}"`).join('; ')}.` : '';
+  const text = `${header ? `${header} ` : ''}You can ask about ${rows.length} metrics, optionally split, filtered and limited to a time range.${examples}`;
   return {
     status: 'ok',
     blocks: [
       {
         type: 'text',
-        text: `You can ask about ${rows.length} metrics, optionally split, filtered and limited to a time range.`,
+        text,
       },
       {
         type: 'table',

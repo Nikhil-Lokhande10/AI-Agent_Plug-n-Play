@@ -1,13 +1,14 @@
-// Block renderers for the dev playground (loaded before playground.js; shares its globals `el` and `datasets`).
+// Block renderers for the dev playground (loaded after playground.js; shares its globals `el`, `ui`, `state`, and `datasets`).
 // Server data only ever goes through textContent / createElement, never innerHTML.
 
 const formatters = new Map();
 function formatNumber(value, decimals) {
-  const key = decimals ?? 'auto';
+  const locale = state.locale || undefined;
+  const key = `${locale ?? 'default'}:${decimals ?? 'auto'}`;
   if (!formatters.has(key)) {
     formatters.set(
       key,
-      new Intl.NumberFormat('en-IN', { maximumFractionDigits: decimals ?? 2, minimumFractionDigits: decimals ?? 0 }),
+      new Intl.NumberFormat(locale, { maximumFractionDigits: decimals ?? 2, minimumFractionDigits: decimals ?? 0 }),
     );
   }
   return formatters.get(key).format(value);
@@ -178,6 +179,7 @@ ui.chips.addEventListener('click', (e) => {
 });
 ui.newConv.addEventListener('click', startNewConversation);
 ui.tenant.addEventListener('change', () => {
+  selectTenant(ui.tenant.value);
   datasets.clear();
   startNewConversation();
 });

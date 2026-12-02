@@ -61,11 +61,7 @@
 <header>
   <h1>Wingman playground</h1>
   <label>Tenant
-    <select id="tenant">
-      <option value="krishi" selected>krishi</option>
-      <option value="sahyadri">sahyadri</option>
-      <option value="vidarbha">vidarbha</option>
-    </select>
+    <select id="tenant"></select>
   </label>
   <label>User <input type="text" id="user" value="dev1" size="10" autocomplete="off"></label>
   <button type="button" id="new-conv">New conversation</button>
@@ -74,15 +70,10 @@
 <div class="layout">
   <main>
     <form id="ask-form" autocomplete="off">
-      <input type="text" id="question" placeholder="Ask a question about your operations..." maxlength="2000">
+      <input type="text" id="question" placeholder="Ask a question about your data..." maxlength="2000">
       <button type="submit" id="ask" class="primary">Ask</button>
     </form>
-    <div id="chips">
-      <button type="button" data-run-lock>How many flights did we complete last month?</button>
-      <button type="button" data-run-lock>Flight hours by district last month</button>
-      <button type="button" data-run-lock>only Nashik and Jalgaon</button>
-      <button type="button" data-run-lock>Spray coverage percentage by crop this year</button>
-    </div>
+    <div id="chips"></div>
     <div id="transcript"></div>
   </main>
   <aside>
@@ -95,7 +86,7 @@
 <script src="/dev/vendor/vega-lite.min.js"></script>
 <script src="/dev/vendor/vega-embed.min.js"></script>
 <script src="/dev/vendor/vega-interpreter.js"></script>
-<script src="/dev/playground-render.js"></script>
 <script src="/dev/playground.js"></script>
+<script src="/dev/playground-render.js"></script>
 </body>
 </html>

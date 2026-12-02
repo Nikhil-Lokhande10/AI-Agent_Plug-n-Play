@@ -15,7 +15,7 @@ const ui = {
   runStatus: $('run-status'),
   runDetails: $('run-details'),
 };
-const state = { conversationId: null, running: false, creating: null };
+const state = { conversationId: null, running: false, creating: null, locale: null, tenants: new Map() };
 const datasets = new Map(); // datasetId -> { columns, rows }; tables arrive before charts
 
 function el(tag, className, text) {
@@ -265,5 +265,46 @@ function addBlock(turn, node) {
   turn.append(wrap);
   turn.scrollIntoView({ block: 'end', behavior: 'smooth' });
 }
+
+function renderExamples(examples) {
+  ui.chips.replaceChildren();
+  for (const example of examples) {
+    const b = el('button', null, example);
+    b.type = 'button';
+    b.dataset.runLock = '';
+    b.disabled = state.running;
+    ui.chips.append(b);
+  }
+}
+
+function selectTenant(slug) {
+  const info = state.tenants.get(slug);
+  state.locale = info?.locale ?? null;
+  renderExamples(info?.examples ?? []);
+}
+
+async function loadMeta() {
+  try {
+    const res = await fetch('/dev/meta');
+    if (!res.ok) return;
+    const { tenants = [] } = await res.json();
+    state.tenants.clear();
+    ui.tenant.replaceChildren();
+    for (const t of tenants) {
+      state.tenants.set(t.slug, t);
+      const opt = el('option', null, t.slug);
+      opt.value = t.slug;
+      ui.tenant.append(opt);
+    }
+    if (tenants.length > 0) {
+      ui.tenant.value = tenants[0].slug;
+      selectTenant(ui.tenant.value);
+    }
+  } catch {
+    // Ignore transient meta load errors during dev startup.
+  }
+}
+
+loadMeta();
 
 // ---------- block renderers ----------

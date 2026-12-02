@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { problem } from '@wingman/shared';
 import type { FastifyInstance } from 'fastify';
+import type { AppDeps } from '../server.js';
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const nm = (p: string) => here(`../../node_modules/${p}`);
@@ -30,13 +31,22 @@ const VENDOR: Record<string, () => string> = {
 const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'";
 
-/** Dev mode only (01 §16.4): the playground page, its script, and a fixed list of vendor files. */
-export function devRoutes(app: FastifyInstance) {
+/** Dev mode only (01 §16.4): the playground page, its script, metadata, and a fixed list of vendor files. */
+export function devRoutes(app: FastifyInstance, deps: Pick<AppDeps, 'sources' | 'tenants'>) {
   const cache = new Map<string, string>();
   const serve = (key: string, load: () => string) => cache.get(key) ?? cache.set(key, load()).get(key)!;
   app.addHook('onSend', async (req, reply) => {
     if (req.url.startsWith('/dev/')) reply.header('content-security-policy', CSP);
   });
+  app.get('/dev/meta', async () => ({
+    tenants: (deps.tenants ?? []).map((t) => ({
+      slug: t.slug,
+      name: t.name,
+      locale: t.locale,
+      source: t.source,
+      examples: deps.sources.get(t.source)?.loaded?.layer.examples ?? [],
+    })),
+  }));
   app.get('/dev/playground', async (_req, reply) =>
     reply.type('text/html; charset=utf-8').send(serve('html', () => readFileSync(`${PUBLIC}playground.html`, 'utf8'))),
   );

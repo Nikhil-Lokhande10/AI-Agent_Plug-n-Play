@@ -1,7 +1,7 @@
 import type { LoadedLayer, PlannerQuery } from './types.js';
 
 /**
- * Sensitive-dimension values (e.g. pilot names) must never reach the model (01 §6.1, §25).
+ * Sensitive-dimension values (e.g. personal names) must never reach the model (01 §6.1, §25).
  * Before a stored request is shown to the planner as PREVIOUS REQUEST, each sensitive filter
  * value becomes a placeholder; `restore` puts the real values back into the planner's output.
  */

@@ -26,8 +26,8 @@ export const tools: PackModule['tools'] = { recommend_chart: recommend };
 const SAMPLE: Dataset = {
   id: 'ds_selftest',
   columns: [
-    { key: 'district', label: 'District', kind: 'dimension', dataType: 'string', unit: null, decimals: null },
-    { key: 'flight_hours', label: 'Flight hours', kind: 'measure', dataType: 'number', unit: 'h', decimals: 1 },
+    { key: 'category', label: 'Category', kind: 'dimension', dataType: 'string', unit: null, decimals: null },
+    { key: 'total_hours', label: 'Total hours', kind: 'measure', dataType: 'number', unit: 'h', decimals: 1 },
   ],
   rows: [
     ['A', 2],

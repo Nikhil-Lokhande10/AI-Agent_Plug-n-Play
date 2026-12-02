@@ -58,14 +58,26 @@ export async function runEval(opts: EvalOptions): Promise<EvalRun> {
       if (!s?.loaded) throw new PreflightError(`tenant "${slug}" has no available data source`);
       return { broker: s.broker, loaded: s.loaded };
     };
-    const { loaded } = await sourceOf('krishi');
+    const dbTenants = await deps.db
+      .select({ slug: schema.tenants.slug, sourceId: schema.tenants.sourceId })
+      .from(schema.tenants);
+    const primarySlug = items[0]?.tenant ?? refuse[0]?.tenant ?? followups[0]?.tenant ?? dbTenants[0]?.slug;
+    if (!primarySlug) throw new PreflightError('no tenant found for evaluation');
+    const { loaded } = await sourceOf(primarySlug);
     if (golden.semanticLayerVersion && golden.semanticLayerVersion !== loaded.layer.version)
       throw new PreflightError(
         `semantic layer is ${loaded.layer.version}, the golden set expects ${golden.semanticLayerVersion}`,
       );
     const labels = new Set(Object.values(loaded.layer.metrics).map((m) => m.label));
+    const primarySourceId = (await identity(primarySlug)).tenant.sourceId;
+    const tenantSlugs = new Set<string>([
+      ...dbTenants.filter((t) => t.sourceId === primarySourceId).map((t) => t.slug),
+      ...items.map((i) => i.tenant),
+      ...refuse.map((r) => r.tenant),
+      ...followups.map((f) => f.tenant),
+    ]);
     const tenantValues = new Map<string, Set<string>>();
-    for (const slug of ['krishi', 'sahyadri', 'vidarbha']) {
+    for (const slug of tenantSlugs) {
       const id = await identity(slug);
       const src = await sourceOf(slug);
       const all = new Set<string>();

@@ -21,7 +21,7 @@ demo
   .command('seed')
   .description('recreate demo_ops with deterministic data and print its fingerprint')
   .option('--seed <n>', 'PRNG seed', '20261115')
-  .option('--scale <x>', 'daily flight rate multiplier (0.05..1)', '1')
+  .option('--scale <x>', 'daily rate multiplier (0.05..1)', '1')
   .action(run((opts: { seed: string; scale: string }) => demoSeed(opts)));
 
 program

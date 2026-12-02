@@ -114,6 +114,7 @@ export async function createCore(
       storeQuestionText: config.storeQuestionText,
       identity: new DevIdentityResolver(db),
       devMode: config.devMode,
+      tenants: deployment.tenants,
       llmProbe: llmProbe(model, config.llm.baseUrl),
     };
     return { app: buildApp(deps), deps, close };
