@@ -121,6 +121,7 @@ export async function createCore(
         semanticLayerPath: sc.layerPath,
         mode: 'strict',
         maxRows: Math.min(sc.limits.rowCap, config.rowCap),
+        retrieval: sc.retrieval,
         ...(sc.fewshotPath ? { fewShotPath: sc.fewshotPath } : {}),
       });
       source.status = source.disabledJoins.size > 0 ? 'degraded' : 'ok';

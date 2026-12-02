@@ -85,6 +85,16 @@
         "items": {
           "type": "string"
         }
+      },
+      "retrieval": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["maxMetrics", "maxDimensions", "fullCatalogBelow"],
+        "properties": {
+          "maxMetrics": { "type": "integer", "minimum": 1 },
+          "maxDimensions": { "type": "integer", "minimum": 1 },
+          "fullCatalogBelow": { "type": "integer", "minimum": 0 }
+        }
       }
     }
   },

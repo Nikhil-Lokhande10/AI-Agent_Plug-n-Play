@@ -38,6 +38,8 @@ interface LlmUsage {
   calls: number;
   inputTokens: number;
   outputTokens: number;
+  promptTokens: number;
+  retrievalRetry: boolean;
   provider: string;
   model: string;
 }
@@ -69,7 +71,15 @@ export async function* handleMessage(
   const dsPack = deps.registry.dataSource;
   const tool = dsPack.manifest.tools.find((t) => t.name === 'query_metric');
   const model = deps.modelFor(tool?.modelHint);
-  const llm: LlmUsage = { calls: 0, inputTokens: 0, outputTokens: 0, provider: model.provider, model: model.model };
+  const llm: LlmUsage = {
+    calls: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    promptTokens: 0,
+    retrievalRetry: false,
+    provider: model.provider,
+    model: model.model,
+  };
   const audit: Record<string, unknown> = { questionDigest: sha256(text), plannerKind: null, llmCalls: 0 };
   let runCreated = false;
   const abort = new AbortController();
@@ -121,7 +131,12 @@ export async function* handleMessage(
       signal: abort.signal,
     });
 
-    const contribution = await dsPack.module.plannerContribution!(toolCtx(dsPack));
+    const contribution = await dsPack.module.plannerContribution!({
+      ...toolCtx(dsPack),
+      question: turn.question,
+      previous: turn.previous,
+    });
+    if (contribution.retrieval) audit.retrieval = contribution.retrieval;
     const p =
       turn.answer !== undefined
         ? await planFromAnswer(contribution, turn.answer)
@@ -137,8 +152,14 @@ export async function* handleMessage(
             if (abort.signal.aborted) throw new WingmanError('PLANNER_TIMEOUT', 'the run took too long');
             throw e;
           });
-    Object.assign(llm, { calls: p.calls, inputTokens: p.inputTokens, outputTokens: p.outputTokens });
-    Object.assign(audit, { plannerKind: p.outcome.kind, llmCalls: p.calls });
+    Object.assign(llm, {
+      calls: p.calls,
+      inputTokens: p.inputTokens,
+      outputTokens: p.outputTokens,
+      promptTokens: p.inputTokens,
+      retrievalRetry: p.retrievalRetry,
+    });
+    Object.assign(audit, { plannerKind: p.outcome.kind, llmCalls: p.calls, retrievalRetry: p.retrievalRetry });
     timings.planMs = p.planMs;
 
     let outcome: Outcome;
@@ -177,7 +198,10 @@ export async function* handleMessage(
       outcome = 'refused';
     } else if (p.outcome.kind === 'help') {
       result = await invokeTool(dsPack, 'list_metrics', {}, toolCtx(dsPack));
-      for (const b of result.blocks) yield block(b);
+      for (const b of result.blocks)
+        yield block(
+          b.type === 'provenance' && contribution.retrieval ? { ...b, retrieval: contribution.retrieval } : b,
+        );
       outcome = 'answered';
     } else {
       const input2 = { kind: 'query', query: p.outcome.request, clarification: null, reason: null };
@@ -186,7 +210,10 @@ export async function* handleMessage(
       timings.queryMs = Number(details.queryMs ?? 0);
       Object.assign(audit, details);
       log.info({ sqlDigest: details.sqlDigest, rowCount: details.rowCount, ms: timings.queryMs }, 'query.executed');
-      for (const b of result.blocks) yield block(b);
+      for (const b of result.blocks)
+        yield block(
+          b.type === 'provenance' && contribution.retrieval ? { ...b, retrieval: contribution.retrieval } : b,
+        );
       if (result.status === 'ok' && result.dataset) {
         deps.datasets.set(identity.tenant.id, input.conversationId, result.dataset.id, result.dataset);
         const viz = deps.registry.visualizer;

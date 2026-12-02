@@ -124,7 +124,7 @@ describe('planner contribution', () => {
     expect(c.catalogText).toContain(
       '- district | District where the flight took place | area, location, region | Ahmednagar, Jalgaon, Nashik',
     );
-    expect(c.catalogText).toContain("(names not listed — copy the user's spelling)");
+    expect(c.catalogText).toContain("(sensitive: values are not shown; use the user's words)");
     for (const leak of [SENTINEL_PILOT, 'Sagar Kulkarni', 'ZZSENTINEL', 'Pune', 'Satara', 'Nagpur'])
       expect(c.catalogText).not.toContain(leak);
     expect(c.fewShots.length).toBeGreaterThanOrEqual(6);

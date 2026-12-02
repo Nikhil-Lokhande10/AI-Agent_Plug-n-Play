@@ -24,6 +24,7 @@ export interface PlanResult {
   output: unknown;
   calls: number;
   repairs: number;
+  retrievalRetry: boolean;
   inputTokens: number;
   outputTokens: number;
   planMs: number;
@@ -59,7 +60,7 @@ export async function decide(
 export async function planFromAnswer(contribution: PlannerContribution, output: unknown): Promise<PlanResult> {
   const d = await decide(contribution, output);
   const outcome: PlanOutcome = 'repair' in d ? { kind: 'refused', reason: CANNOT_MAP } : d;
-  return { outcome, output, calls: 0, repairs: 0, inputTokens: 0, outputTokens: 0, planMs: 0 };
+  return { outcome, output, calls: 0, repairs: 0, retrievalRetry: false, inputTokens: 0, outputTokens: 0, planMs: 0 };
 }
 
 export function userTurn(question: string, previous: unknown | null): string {
@@ -97,17 +98,20 @@ export async function plan(opts: {
     output: null,
     calls: 0,
     repairs: 0,
+    retrievalRetry: false,
     inputTokens: 0,
     outputTokens: 0,
     planMs: 0,
   };
+  let activeCatalog = contribution.catalogText;
+  let retriedFull = false;
 
   while (r.calls < MAX_CALLS) {
     const timeoutMs = Math.floor(opts.deadline - monotonicMs());
     if (timeoutMs <= 0) throw new WingmanError('PLANNER_TIMEOUT', 'the run took too long');
     r.calls++;
     const res = await model.complete({
-      system: systemPrompt(contribution.catalogText),
+      system: systemPrompt(activeCatalog),
       messages,
       jsonSchema: { name: 'planner_output', schema: contribution.outputSchema },
       temperature: 0,
@@ -130,7 +134,19 @@ export async function plan(opts: {
       r.output = safe.restore(res.json);
       const d = await decide(contribution, r.output);
       if ('repair' in d) problems = d.repair;
-      else return done(d);
+      else if (
+        d.kind === 'cannot_answer' &&
+        contribution.retrieval?.truncated &&
+        contribution.fullCatalogText &&
+        !retriedFull &&
+        r.calls < MAX_CALLS
+      ) {
+        retriedFull = true;
+        r.retrievalRetry = true;
+        activeCatalog = await contribution.fullCatalogText();
+        logger.info({ attempt: r.calls }, 'planner.retrieval_retry');
+        continue;
+      } else return done(d);
     }
     logger.info({ attempt: r.calls, problemCount: problems.length }, 'planner.repair');
     if (r.calls < MAX_CALLS) {

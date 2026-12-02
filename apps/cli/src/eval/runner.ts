@@ -127,19 +127,33 @@ export async function runEval(opts: EvalOptions): Promise<EvalRun> {
         totalMs: 0,
         planMs: 0,
         llmCalls: 0,
+        promptTokens: 0,
+        retrievalRetry: false,
+        retrieved: null,
       };
       let runId = '';
       for await (const ev of handleMessage({ conversationId: cid, text }, id, deps)) {
         if (ev.event === 'run.started') runId = ev.data.runId;
         if (ev.event === 'block' && ev.data.block.type === 'clarification') r.options = ev.data.block.options;
         if (ev.event === 'block' && ev.data.block.type === 'sql') r.sql = ev.data.block.sql;
-        if (ev.event === 'run.completed')
+        if (ev.event === 'block' && ev.data.block.type === 'provenance' && ev.data.block.retrieval)
+          r.retrieved = ev.data.block.retrieval;
+        if (ev.event === 'run.completed') {
+          const llmMeta = ev.data.llm as {
+            calls: number;
+            inputTokens?: number;
+            promptTokens?: number;
+            retrievalRetry?: boolean;
+          };
           Object.assign(r, {
             outcome: ev.data.outcome,
             totalMs: ev.data.timings.totalMs,
             planMs: ev.data.timings.planMs,
-            llmCalls: ev.data.llm.calls,
+            llmCalls: llmMeta.calls,
+            promptTokens: llmMeta.promptTokens ?? llmMeta.inputTokens ?? 0,
+            retrievalRetry: llmMeta.retrievalRetry ?? false,
           });
+        }
         if (ev.event === 'run.failed') r.problemCode = ev.data.problem.code;
       }
       const ctx = await loadContext(deps.db, cid, id.tenant.id);

@@ -353,6 +353,28 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "retrieval": {
+                "type": "object",
+                "required": ["metrics", "dimensions", "truncated"],
+                "properties": {
+                  "metrics": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "dimensions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "truncated": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "additionalProperties": false

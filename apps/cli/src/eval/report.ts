@@ -13,10 +13,14 @@ export interface Metrics {
   coverage: number;
   refusalPrecision: number | null;
   followupAccuracy: number | null;
+  retrievalRecall: number | null;
+  retrievalRetryRate: number;
   p50TotalMs: number;
   p95TotalMs: number;
   p50PlanMs: number;
   p95PlanMs: number;
+  p50PromptTokens: number;
+  p95PromptTokens: number;
   callsPerItem: number;
   repairsPerItem: number;
   stability: number | null;
@@ -39,6 +43,14 @@ export function metrics(results: ItemResult[]): Metrics {
   for (const r of results)
     groups.set(`${r.set}:${r.id}`, [...(groups.get(`${r.set}:${r.id}`) ?? []), `${r.run.outcome}:${r.status}`]);
   const repeats = Math.max(...results.map((r) => r.repeat + 1), 1);
+  const withRetrieved = inScope.filter((r) => r.run.retrieved !== null);
+  const recallHits = withRetrieved.filter((r) => {
+    const req = r.expectedRequest as { metrics?: string[]; dimensions?: string[] } | null;
+    if (!req || !r.run.retrieved) return false;
+    const ms = new Set(r.run.retrieved.metrics);
+    const ds = new Set(r.run.retrieved.dimensions);
+    return (req.metrics ?? []).every((m) => ms.has(m)) && (req.dimensions ?? []).every((d) => ds.has(d));
+  }).length;
   return {
     items: inScope.length,
     correct,
@@ -47,6 +59,8 @@ export function metrics(results: ItemResult[]): Metrics {
     coverage: ratio(correct + wrong, inScope.length),
     refusalPrecision: refuse.length ? ratio(refuse.filter((r) => r.status === 'passed').length, refuse.length) : null,
     followupAccuracy: follow.length ? ratio(fCorrect, fCorrect + fWrong) : null,
+    retrievalRecall: withRetrieved.length ? ratio(recallHits, withRetrieved.length) : null,
+    retrievalRetryRate: ratio(results.filter((r) => r.run.retrievalRetry).length, results.length),
     p50TotalMs: percentile(
       results.map((r) => r.run.totalMs),
       50,
@@ -61,6 +75,14 @@ export function metrics(results: ItemResult[]): Metrics {
     ),
     p95PlanMs: percentile(
       results.map((r) => r.run.planMs),
+      95,
+    ),
+    p50PromptTokens: percentile(
+      results.map((r) => r.run.promptTokens),
+      50,
+    ),
+    p95PromptTokens: percentile(
+      results.map((r) => r.run.promptTokens),
       95,
     ),
     callsPerItem: ratio(
@@ -119,9 +141,9 @@ export function writeReports(run: EvalRun, outDir: string): { json: string; md: 
     '',
     '## Summary',
     '',
-    '| accuracy | coverage | refusal precision | follow-up accuracy | p50 / p95 total | p50 / p95 plan | model calls / item | repairs / item | stability |',
-    '|---|---|---|---|---|---|---|---|---|',
-    `| ${pct(m.accuracy)} (${m.correct}/${m.correct + m.wrong}) | ${pct(m.coverage)} | ${pct(m.refusalPrecision)} | ${pct(m.followupAccuracy)} | ${m.p50TotalMs} / ${m.p95TotalMs} ms | ${m.p50PlanMs} / ${m.p95PlanMs} ms | ${m.callsPerItem.toFixed(2)} | ${m.repairsPerItem.toFixed(2)} | ${pct(m.stability)} |`,
+    '| accuracy | coverage | refusal precision | follow-up accuracy | retrieval recall@K | retry rate | p50 / p95 total | p50 / p95 plan | p50 / p95 prompt tokens | model calls / item | repairs / item | stability |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|',
+    `| ${pct(m.accuracy)} (${m.correct}/${m.correct + m.wrong}) | ${pct(m.coverage)} | ${pct(m.refusalPrecision)} | ${pct(m.followupAccuracy)} | ${pct(m.retrievalRecall)} | ${pct(m.retrievalRetryRate)} | ${m.p50TotalMs} / ${m.p95TotalMs} ms | ${m.p50PlanMs} / ${m.p95PlanMs} ms | ${m.p50PromptTokens} / ${m.p95PromptTokens} | ${m.callsPerItem.toFixed(2)} | ${m.repairsPerItem.toFixed(2)} | ${pct(m.stability)} |`,
     '',
     ...breakdown('split', inScope, (r) => r.split),
     ...breakdown('category', inScope, (r) => r.category),

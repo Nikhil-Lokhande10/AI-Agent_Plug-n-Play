@@ -103,6 +103,16 @@ export const ProvenanceBlock = Type.Object(
     semanticLayerVersion: Type.String(),
     metrics: Type.Array(Type.String()),
     notes: Type.Array(Type.String()),
+    retrieval: Type.Optional(
+      Type.Object(
+        {
+          metrics: Type.Array(Type.String()),
+          dimensions: Type.Array(Type.String()),
+          truncated: Type.Boolean(),
+        },
+        strict,
+      ),
+    ),
   },
   strict,
 );

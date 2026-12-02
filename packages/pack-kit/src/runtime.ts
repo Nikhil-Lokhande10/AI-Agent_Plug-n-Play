@@ -71,12 +71,17 @@ export interface PlannerContribution {
   outputSchema: object;
   catalogText: string;
   fewShots: { user: string; assistant: string }[];
+  retrieval?: { metrics: string[]; dimensions: string[]; truncated: boolean };
+  fullCatalogText?: () => Promise<string>;
   /** Semantic validation of a schema-valid planner output (01 §7.2), run by the core's repair loop. */
   validate(output: unknown): Promise<PlanCheck>;
   /** A previous request safe to show the model (sensitive values replaced), and how to undo it in the output. */
   promptSafe?(previous: unknown): { request: unknown; restore(output: unknown): unknown };
 }
-export type PlannerCtx = Omit<ToolContext, 'runId'>;
+export type PlannerCtx = Omit<ToolContext, 'runId'> & {
+  question?: string;
+  previous?: unknown;
+};
 export type SelfTestCtx = Omit<ToolContext, 'runId'>;
 export interface SelfTestResult {
   ok: boolean;

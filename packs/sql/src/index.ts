@@ -1,11 +1,15 @@
 import type { PackManifest, PackModule, PlanCheck, ToolHandler } from '@wingman/pack-kit';
 import {
+  compileAllowedValues,
   consistencyProblems,
   dateOrder,
   layerTables,
   metricEntity,
   type PlannerOutput,
+  type PlannerQuery,
   redactSensitive,
+  retrieveCatalog,
+  synthesizeFewShots,
   validateRequest,
 } from '@wingman/semantic';
 import { sha256 } from '@wingman/shared';
@@ -65,18 +69,45 @@ const listMetrics: ToolHandler = async (_input, ctx) => {
 
 export const tools: PackModule['tools'] = { query_metric: queryMetric, list_metrics: listMetrics };
 
+const fewShotCache = new Map<string, { user: string; assistant: string }[]>();
+
 export const plannerContribution: NonNullable<PackModule['plannerContribution']> = async (ctx) => {
   const config = ctx.config as SqlConfig;
   const broker = requireBroker(ctx.broker);
   const loaded = await effectiveLayer(config, broker);
+  const allowed: Record<string, string[]> = {};
+  for (const [name, d] of Object.entries(loaded.layer.dimensions)) {
+    if (d.valueLabels) {
+      allowed[name] = Object.values(d.valueLabels);
+    } else {
+      const v = await broker.allowedValues(name, compileAllowedValues(loaded, name));
+      if (!v.open) allowed[name] = v.values;
+    }
+  }
+  const retrieval = retrieveCatalog({
+    loaded,
+    question: ctx.question ?? '',
+    previous: (ctx.previous as PlannerQuery | null | undefined) ?? null,
+    config: config.retrieval ?? { maxMetrics: 15, maxDimensions: 15, fullCatalogBelow: 40 },
+    allowedValues: allowed,
+  });
+  const fsKey = `${loaded.layer.id}:${loaded.layer.version}:${ctx.tenant.id}:${config.fewShotPath ?? ''}`;
+  let fewShots = fewShotCache.get(fsKey);
+  if (!fewShots) {
+    const curated = loadFewShots(config.fewShotPath);
+    fewShots = synthesizeFewShots({ loaded, allowedValues: allowed, curated }).map((f) => ({
+      user: `QUESTION: ${f.question}`,
+      assistant: JSON.stringify(f.output),
+    }));
+    fewShotCache.set(fsKey, fewShots);
+  }
   return {
     toolName: 'query_metric',
     outputSchema: plannerSchema,
-    catalogText: await catalogText(loaded, broker, ctx.clock),
-    fewShots: loadFewShots(config.fewShotPath).map((f) => ({
-      user: `QUESTION: ${f.question}`,
-      assistant: JSON.stringify(f.output),
-    })),
+    catalogText: await catalogText(loaded, broker, ctx.clock, retrieval),
+    fewShots,
+    retrieval,
+    ...(retrieval.truncated ? { fullCatalogText: () => catalogText(loaded, broker, ctx.clock) } : {}),
     async validate(output): Promise<PlanCheck> {
       const o = output as PlannerOutput;
       const problems = consistencyProblems(o);

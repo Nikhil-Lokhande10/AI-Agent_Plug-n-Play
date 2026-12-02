@@ -30,6 +30,9 @@ export interface TurnRun {
   totalMs: number;
   planMs: number;
   llmCalls: number;
+  promptTokens: number;
+  retrievalRetry: boolean;
+  retrieved: { metrics: string[]; dimensions: string[]; truncated: boolean } | null;
 }
 export interface ItemResult {
   set: 'demo-ops' | 'refuse' | 'followups';

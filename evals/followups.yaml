@@ -278,3 +278,66 @@ items:
           sql: |
             SELECT sum(duration_min) / 60.0 FROM ops.flights
             WHERE status = 'completed' AND started_at >= '2026-11-01 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30'
+  - id: f11
+    split: dev
+    tenant: krishi
+    reviewed: false
+    turns:
+      - question: "Completed flights last month"
+        expected:
+          { outcome: answered, request: { metrics: [flight_count], timeRange: { type: relative, token: last_month } } }
+      - question: "compare with the month before"
+        expected:
+          outcome: answered
+          ordered: false
+          request:
+            {
+              metrics: [flight_count],
+              timeRange: { type: relative, token: last_month },
+              compare: { type: previous_period },
+            }
+          sql: |
+            SELECT cur_m, prev_m, (cur_m - prev_m) * 100.0 / NULLIF(prev_m, 0)
+            FROM (
+              SELECT count(*) FILTER (WHERE started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30') AS cur_m,
+                     count(*) FILTER (WHERE started_at >= '2026-09-01 00:00:00+05:30' AND started_at < '2026-10-01 00:00:00+05:30') AS prev_m
+              FROM ops.flights
+              WHERE status = 'completed'
+                AND ((started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30')
+                  OR (started_at >= '2026-09-01 00:00:00+05:30' AND started_at < '2026-10-01 00:00:00+05:30'))
+            ) q
+  - id: f12
+    split: holdout
+    tenant: sahyadri
+    reviewed: false
+    turns:
+      - question: "Flight hours by district this month"
+        expected:
+          {
+            outcome: answered,
+            request:
+              { metrics: [flight_hours], dimensions: [district], timeRange: { type: relative, token: this_month } },
+          }
+      - question: "and compared with the same period last year?"
+        expected:
+          outcome: answered
+          ordered: false
+          request:
+            {
+              metrics: [flight_hours],
+              dimensions: [district],
+              timeRange: { type: relative, token: this_month },
+              compare: { type: same_period_last_year },
+            }
+          sql: |
+            SELECT district, cur_m, prev_m, (cur_m - prev_m) * 100.0 / NULLIF(prev_m, 0)
+            FROM (
+              SELECT district,
+                     sum(duration_min) FILTER (WHERE started_at >= '2026-11-01 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30') / 60.0 AS cur_m,
+                     sum(duration_min) FILTER (WHERE started_at >= '2025-11-01 00:00:00+05:30' AND started_at < '2025-11-16 00:00:00+05:30') / 60.0 AS prev_m
+              FROM ops.flights
+              WHERE status = 'completed'
+                AND ((started_at >= '2026-11-01 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30')
+                  OR (started_at >= '2025-11-01 00:00:00+05:30' AND started_at < '2025-11-16 00:00:00+05:30'))
+              GROUP BY district
+            ) q

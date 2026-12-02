@@ -7,6 +7,7 @@ import {
   loadSemanticLayer,
   type PlannerOutput,
   padOutput,
+  type RetrievalConfig,
   withoutDisabledJoins,
 } from '@wingman/semantic';
 import { WingmanError } from '@wingman/shared';
@@ -18,6 +19,7 @@ export interface SqlConfig {
   maxRows: number;
   fewShotPath?: string;
   disabledJoins?: string[];
+  retrieval?: RetrievalConfig;
 }
 
 // The layer is deployment configuration: loaded once per path and checked against the live catalog.

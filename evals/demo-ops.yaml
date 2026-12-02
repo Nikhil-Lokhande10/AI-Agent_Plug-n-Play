@@ -1133,3 +1133,128 @@ items:
         SELECT s.crop, sum(s.litres_used) / NULLIF(sum(s.sprayed_area_ha), 0)
         FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
         WHERE f.started_at >= '2026-01-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30' GROUP BY s.crop
+  - id: q069
+    split: dev
+    tenant: krishi
+    category: fiscal
+    question: "Flight hours this financial year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["flight_hours"], "timeRange": { "type": "relative", "token": "this_fiscal_year" } }
+      sql: |
+        SELECT sum(duration_min) / 60.0 FROM ops.flights
+        WHERE status = 'completed' AND started_at >= '2026-04-01 00:00:00+05:30' AND started_at < '2026-11-16 00:00:00+05:30'
+  - id: q070
+    split: holdout
+    tenant: sahyadri
+    category: fiscal
+    question: "Incidents by fiscal quarter this financial year"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["incident_count"],
+          "timeGrain": "fiscal_quarter",
+          "timeRange": { "type": "relative", "token": "this_fiscal_year" },
+        }
+      sql: |
+        SELECT (date_trunc('quarter', (occurred_at AT TIME ZONE 'Asia/Kolkata') - interval '3 months') + interval '3 months')::date AS period, count(*)
+        FROM ops.incidents
+        WHERE occurred_at >= '2026-04-01 00:00:00+05:30' AND occurred_at < '2026-11-16 00:00:00+05:30'
+        GROUP BY 1
+  - id: q071
+    split: dev
+    tenant: vidarbha
+    category: fiscal
+    question: "Maintenance cost last FY"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request: { "metrics": ["maintenance_cost_inr"], "timeRange": { "type": "relative", "token": "last_fiscal_year" } }
+      sql: |
+        SELECT sum(cost_inr) FROM ops.maintenance_events
+        WHERE performed_on >= '2025-04-01' AND performed_on < '2026-04-01'
+  - id: q072
+    split: dev
+    tenant: krishi
+    category: compare
+    question: "Completed flights last month compared with the previous month"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["flight_count"],
+          "timeRange": { "type": "relative", "token": "last_month" },
+          "compare": { "type": "previous_period" },
+        }
+      sql: |
+        SELECT cur_m, prev_m, (cur_m - prev_m) * 100.0 / NULLIF(prev_m, 0)
+        FROM (
+          SELECT count(*) FILTER (WHERE started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30') AS cur_m,
+                 count(*) FILTER (WHERE started_at >= '2026-09-01 00:00:00+05:30' AND started_at < '2026-10-01 00:00:00+05:30') AS prev_m
+          FROM ops.flights
+          WHERE status = 'completed'
+            AND ((started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30')
+              OR (started_at >= '2026-09-01 00:00:00+05:30' AND started_at < '2026-10-01 00:00:00+05:30'))
+        ) q
+  - id: q073
+    split: holdout
+    tenant: sahyadri
+    category: compare
+    question: "Flight hours by district last month compared with the month before"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["flight_hours"],
+          "dimensions": ["district"],
+          "timeRange": { "type": "relative", "token": "last_month" },
+          "compare": { "type": "previous_period" },
+        }
+      sql: |
+        SELECT district, cur_m, prev_m, (cur_m - prev_m) * 100.0 / NULLIF(prev_m, 0)
+        FROM (
+          SELECT district,
+                 sum(duration_min) FILTER (WHERE started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30') / 60.0 AS cur_m,
+                 sum(duration_min) FILTER (WHERE started_at >= '2026-09-01 00:00:00+05:30' AND started_at < '2026-10-01 00:00:00+05:30') / 60.0 AS prev_m
+          FROM ops.flights
+          WHERE status = 'completed'
+            AND ((started_at >= '2026-10-01 00:00:00+05:30' AND started_at < '2026-11-01 00:00:00+05:30')
+              OR (started_at >= '2026-09-01 00:00:00+05:30' AND started_at < '2026-10-01 00:00:00+05:30'))
+          GROUP BY district
+        ) q
+  - id: q074
+    split: dev
+    tenant: krishi
+    category: compare
+    question: "Spray coverage percentage this month compared with last month"
+    reviewed: false
+    expected:
+      outcome: answered
+      ordered: false
+      request:
+        {
+          "metrics": ["spray_coverage_pct"],
+          "timeRange": { "type": "relative", "token": "this_month" },
+          "compare": { "type": "previous_period" },
+        }
+      sql: |
+        SELECT cur_m, prev_m, cur_m - prev_m
+        FROM (
+          SELECT (sum(s.sprayed_area_ha - s.overlap_area_ha) FILTER (WHERE f.started_at >= '2026-11-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30') * 100.0
+                  / NULLIF(sum(s.planned_area_ha) FILTER (WHERE f.started_at >= '2026-11-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30'), 0)) AS cur_m,
+                 (sum(s.sprayed_area_ha - s.overlap_area_ha) FILTER (WHERE f.started_at >= '2026-10-01 00:00:00+05:30' AND f.started_at < '2026-10-16 00:00:00+05:30') * 100.0
+                  / NULLIF(sum(s.planned_area_ha) FILTER (WHERE f.started_at >= '2026-10-01 00:00:00+05:30' AND f.started_at < '2026-10-16 00:00:00+05:30'), 0)) AS prev_m
+          FROM ops.spray_jobs s JOIN ops.flights f ON f.id = s.flight_id
+          WHERE (f.started_at >= '2026-11-01 00:00:00+05:30' AND f.started_at < '2026-11-16 00:00:00+05:30')
+             OR (f.started_at >= '2026-10-01 00:00:00+05:30' AND f.started_at < '2026-10-16 00:00:00+05:30')
+        ) q
