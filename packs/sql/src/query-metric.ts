@@ -2,7 +2,7 @@ import type { ToolHandler, ToolResult } from '@wingman/pack-kit';
 import { compile, dateOrder, type PlannerOutput, validateRequest } from '@wingman/semantic';
 import { type Dataset, newId, type ResultBlock, sha256 } from '@wingman/shared';
 import { answerSentence, formatValue } from './answer.js';
-import { allowedValuesFor, getLayer, requireBroker, type SqlConfig } from './layer.js';
+import { allowedValuesFor, effectiveLayer, requireBroker, type SqlConfig } from './layer.js';
 
 export const CANNOT_MAP = "I couldn't map that question to an approved metric.";
 
@@ -10,7 +10,7 @@ export const CANNOT_MAP = "I couldn't map that question to an approved metric.";
 export const queryMetric: ToolHandler = async (input, ctx) => {
   const config = ctx.config as SqlConfig;
   const broker = requireBroker(ctx.broker);
-  const loaded = await getLayer(config, broker);
+  const loaded = await effectiveLayer(config, broker);
   const out = input as PlannerOutput;
   if (out.kind !== 'query' || !out.query) return refused(CANNOT_MAP);
 
@@ -49,12 +49,26 @@ export const queryMetric: ToolHandler = async (input, ctx) => {
     const m = loaded.layer.metrics[req.metrics[0]!]!;
     const raw = r.rows[0]![0] ?? null;
     const value = typeof raw === 'number' ? raw : raw === null ? null : Number(raw);
+    let delta:
+      | { previous: number | null; change: number | null; changeKind: 'percent' | 'points'; previousLabel: string }
+      | undefined;
+    if (req.compare && req.compareTime) {
+      const prevRaw = r.rows[0]![1] ?? null;
+      const chgRaw = r.rows[0]![2] ?? null;
+      delta = {
+        previous: typeof prevRaw === 'number' ? prevRaw : prevRaw === null ? null : Number(prevRaw),
+        change: typeof chgRaw === 'number' ? chgRaw : chgRaw === null ? null : Number(chgRaw),
+        changeKind: m.type === 'ratio' ? 'points' : 'percent',
+        previousLabel: req.compareTime.label,
+      };
+    }
     blocks.push({
       type: 'kpi',
       label: m.label,
       value,
       unit: m.unit,
       formatted: formatValue(value, m.decimals, m.unit, ctx.locale),
+      ...(delta ? { delta } : {}),
     });
   } else {
     blocks.push({

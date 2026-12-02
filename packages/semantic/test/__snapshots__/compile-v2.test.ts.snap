@@ -1,0 +1,406 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`compiler v2 snapshots (11 §6.6) > 01-06 timeType date with month grain in America/New_York 1`] = `
+{
+  "params": [
+    "2026-01-01",
+    "2026-11-16",
+    1000,
+  ],
+  "sql": "SELECT (date_trunc('month', o."occurred"::timestamp))::date AS "period",
+       COUNT(*) AS "order_count"
+FROM "shop"."orders" AS o
+WHERE o."occurred" >= $1::date
+  AND o."occurred" < $2::date
+GROUP BY 1
+ORDER BY 1 ASC
+LIMIT $3::int",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 01-06 timeType epoch_ms with month grain in America/New_York 1`] = `
+{
+  "params": [
+    "America/New_York",
+    "1767243600000",
+    "1794805200000",
+    1000,
+  ],
+  "sql": "SELECT (date_trunc('month', (to_timestamp(o."occurred" / 1000.0) AT TIME ZONE $1::text)))::date AS "period",
+       COUNT(*) AS "order_count"
+FROM "shop"."orders" AS o
+WHERE o."occurred" >= $2::bigint
+  AND o."occurred" < $3::bigint
+GROUP BY 1
+ORDER BY 1 ASC
+LIMIT $4::int",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 01-06 timeType epoch_s with month grain in America/New_York 1`] = `
+{
+  "params": [
+    "America/New_York",
+    "1767243600",
+    "1794805200",
+    1000,
+  ],
+  "sql": "SELECT (date_trunc('month', (to_timestamp(o."occurred") AT TIME ZONE $1::text)))::date AS "period",
+       COUNT(*) AS "order_count"
+FROM "shop"."orders" AS o
+WHERE o."occurred" >= $2::bigint
+  AND o."occurred" < $3::bigint
+GROUP BY 1
+ORDER BY 1 ASC
+LIMIT $4::int",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 01-06 timeType timestamp_local with month grain in America/New_York 1`] = `
+{
+  "params": [
+    "2026-01-01 00:00:00",
+    "2026-11-16 00:00:00",
+    1000,
+  ],
+  "sql": "SELECT (date_trunc('month', o."occurred"))::date AS "period",
+       COUNT(*) AS "order_count"
+FROM "shop"."orders" AS o
+WHERE o."occurred" >= $1::timestamp
+  AND o."occurred" < $2::timestamp
+GROUP BY 1
+ORDER BY 1 ASC
+LIMIT $3::int",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 01-06 timeType timestamp_utc with month grain in America/New_York 1`] = `
+{
+  "params": [
+    "America/New_York",
+    "2026-01-01 05:00:00",
+    "2026-11-16 05:00:00",
+    1000,
+  ],
+  "sql": "SELECT (date_trunc('month', ((o."occurred" AT TIME ZONE 'UTC') AT TIME ZONE $1::text)))::date AS "period",
+       COUNT(*) AS "order_count"
+FROM "shop"."orders" AS o
+WHERE o."occurred" >= $2::timestamp
+  AND o."occurred" < $3::timestamp
+GROUP BY 1
+ORDER BY 1 ASC
+LIMIT $4::int",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 01-06 timeType timestamptz with month grain in America/New_York 1`] = `
+{
+  "params": [
+    "America/New_York",
+    "2026-01-01T00:00:00-05:00",
+    "2026-11-16T00:00:00-05:00",
+    1000,
+  ],
+  "sql": "SELECT (date_trunc('month', (o."occurred" AT TIME ZONE $1::text)))::date AS "period",
+       COUNT(*) AS "order_count"
+FROM "shop"."orders" AS o
+WHERE o."occurred" >= $2::timestamptz
+  AND o."occurred" < $3::timestamptz
+GROUP BY 1
+ORDER BY 1 ASC
+LIMIT $4::int",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 07 week grain with Sunday start 1`] = `
+{
+  "params": [
+    "America/New_York",
+    "2026-11-01T00:00:00-04:00",
+    "2026-11-16T00:00:00-05:00",
+    1000,
+  ],
+  "sql": "SELECT (date_trunc('week', (o."occurred" AT TIME ZONE $1::text) + interval '1 days') - interval '1 days')::date AS "period",
+       SUM(o."amount") AS "revenue"
+FROM "shop"."orders" AS o
+WHERE o."occurred" >= $2::timestamptz
+  AND o."occurred" < $3::timestamptz
+GROUP BY 1
+ORDER BY 1 ASC
+LIMIT $4::int",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 08 week grain with Saturday start 1`] = `
+{
+  "params": [
+    "America/New_York",
+    "2026-11-01T00:00:00-04:00",
+    "2026-11-16T00:00:00-05:00",
+    1000,
+  ],
+  "sql": "SELECT (date_trunc('week', (o."occurred" AT TIME ZONE $1::text) + interval '2 days') - interval '2 days')::date AS "period",
+       SUM(o."amount") AS "revenue"
+FROM "shop"."orders" AS o
+WHERE o."occurred" >= $2::timestamptz
+  AND o."occurred" < $3::timestamptz
+GROUP BY 1
+ORDER BY 1 ASC
+LIMIT $4::int",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 09 fiscal_quarter with s = 4 1`] = `
+{
+  "params": [
+    "America/New_York",
+    "2026-04-01T00:00:00-04:00",
+    "2026-11-16T00:00:00-05:00",
+    1000,
+  ],
+  "sql": "SELECT (date_trunc('quarter', (o."occurred" AT TIME ZONE $1::text) - interval '3 months') + interval '3 months')::date AS "period",
+       SUM(o."amount") AS "revenue"
+FROM "shop"."orders" AS o
+WHERE o."occurred" >= $2::timestamptz
+  AND o."occurred" < $3::timestamptz
+GROUP BY 1
+ORDER BY 1 ASC
+LIMIT $4::int",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 10 fiscal_year with s = 4 1`] = `
+{
+  "params": [
+    "America/New_York",
+    "2025-04-01T00:00:00-04:00",
+    "2026-04-01T00:00:00-04:00",
+    1000,
+  ],
+  "sql": "SELECT (date_trunc('year', (o."occurred" AT TIME ZONE $1::text) - interval '3 months') + interval '3 months')::date AS "period",
+       SUM(o."amount") AS "revenue"
+FROM "shop"."orders" AS o
+WHERE o."occurred" >= $2::timestamptz
+  AND o."occurred" < $3::timestamptz
+GROUP BY 1
+ORDER BY 1 ASC
+LIMIT $4::int",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 11 role-entity path (customer_city over public/shop address) 1`] = `
+{
+  "params": [
+    "2026-10-01T00:00:00-04:00",
+    "2026-11-01T00:00:00-04:00",
+    1000,
+  ],
+  "sql": "SELECT ca."city" AS "customer_city",
+       SUM(o."amount") AS "revenue"
+FROM "shop"."orders" AS o
+JOIN "shop"."customers" AS c ON o."customer_id" = c."id"
+JOIN "shop"."address" AS ca ON c."address_id" = ca."id"
+WHERE c."deleted_at" IS NULL
+  AND o."occurred" >= $1::timestamptz
+  AND o."occurred" < $2::timestamptz
+GROUP BY 1
+ORDER BY 2 DESC NULLS LAST, 1 ASC
+LIMIT $3::int",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 12 composite-key join 1`] = `
+{
+  "params": [
+    "2026-10-01T00:00:00-04:00",
+    "2026-11-01T00:00:00-04:00",
+    1000,
+  ],
+  "sql": "SELECT pr."sku" AS "sku",
+       SUM(o."amount") AS "revenue"
+FROM "shop"."orders" AS o
+JOIN "shop"."products" AS pr ON o."org_id" = pr."org_id" AND o."product_id" = pr."product_id"
+WHERE o."occurred" >= $1::timestamptz
+  AND o."occurred" < $2::timestamptz
+GROUP BY 1
+ORDER BY 2 DESC NULLS LAST, 1 ASC
+LIMIT $3::int",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 13 verified-unique join 1`] = `
+{
+  "params": [
+    "2026-10-01T00:00:00-04:00",
+    "2026-11-01T00:00:00-04:00",
+    1000,
+  ],
+  "sql": "SELECT ct."tier" AS "tier",
+       SUM(o."amount") AS "revenue"
+FROM "shop"."orders" AS o
+JOIN "shop"."customers" AS c ON o."customer_id" = c."id"
+LEFT JOIN "shop"."customer_tags" AS ct ON c."id" = ct."customer_id"
+WHERE c."deleted_at" IS NULL
+  AND o."occurred" >= $1::timestamptz
+  AND o."occurred" < $2::timestamptz
+GROUP BY 1
+ORDER BY 2 DESC NULLS LAST, 1 ASC
+LIMIT $3::int",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 14 base filter on a joined entity 1`] = `
+{
+  "params": [
+    "2026-01-01T00:00:00-05:00",
+    "2026-11-16T00:00:00-05:00",
+    1000,
+  ],
+  "sql": "SELECT ca."city" AS "customer_city",
+       SUM(o."amount") AS "revenue"
+FROM "shop"."orders" AS o
+JOIN "shop"."customers" AS c ON o."customer_id" = c."id"
+JOIN "shop"."address" AS ca ON c."address_id" = ca."id"
+WHERE c."deleted_at" IS NULL
+  AND o."occurred" >= $1::timestamptz
+  AND o."occurred" < $2::timestamptz
+GROUP BY 1
+ORDER BY 2 DESC NULLS LAST, 1 ASC
+LIMIT $3::int",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 15 is_null filter 1`] = `
+{
+  "params": [
+    "2026-10-01T00:00:00-04:00",
+    "2026-11-01T00:00:00-04:00",
+  ],
+  "sql": "SELECT COUNT(*) AS "order_count"
+FROM "shop"."orders" AS o
+WHERE o."occurred" >= $1::timestamptz
+  AND o."occurred" < $2::timestamptz
+  AND o."notes" IS NULL",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 16 value-label filter (label in, raw key bound) 1`] = `
+{
+  "params": [
+    "2026-10-01T00:00:00-04:00",
+    "2026-11-01T00:00:00-04:00",
+    "1",
+    1000,
+  ],
+  "sql": "SELECT o."status_code" AS "status_code",
+       COUNT(*) AS "order_count"
+FROM "shop"."orders" AS o
+WHERE o."occurred" >= $1::timestamptz
+  AND o."occurred" < $2::timestamptz
+  AND o."status_code" = $3::bigint
+GROUP BY 1
+ORDER BY 2 DESC NULLS LAST, 1 ASC
+LIMIT $4::int",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 17 compare previous_period, no dimensions 1`] = `
+{
+  "params": [
+    "2026-11-01T00:00:00-04:00",
+    "2026-11-16T00:00:00-05:00",
+    "2026-10-01T00:00:00-04:00",
+    "2026-10-16T00:00:00-04:00",
+  ],
+  "sql": "SELECT q."revenue" AS "revenue",
+       q."revenue__previous" AS "revenue__previous",
+       ((q."revenue" - q."revenue__previous")::numeric * 100.0 / NULLIF((q."revenue__previous")::numeric, 0)) AS "revenue__change"
+FROM (
+SELECT SUM(o."amount") FILTER (WHERE o."occurred" >= $1::timestamptz AND o."occurred" < $2::timestamptz) AS "revenue",
+       SUM(o."amount") FILTER (WHERE o."occurred" >= $3::timestamptz AND o."occurred" < $4::timestamptz) AS "revenue__previous"
+FROM "shop"."orders" AS o
+WHERE ((o."occurred" >= $1::timestamptz AND o."occurred" < $2::timestamptz) OR (o."occurred" >= $3::timestamptz AND o."occurred" < $4::timestamptz))
+) AS q",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 18 compare previous_period with dimension and top-N 1`] = `
+{
+  "params": [
+    "2026-10-01T00:00:00-04:00",
+    "2026-11-01T00:00:00-04:00",
+    "2026-09-01T00:00:00-04:00",
+    "2026-10-01T00:00:00-04:00",
+    5,
+  ],
+  "sql": "SELECT q."sku" AS "sku",
+       q."revenue" AS "revenue",
+       q."revenue__previous" AS "revenue__previous",
+       ((q."revenue" - q."revenue__previous")::numeric * 100.0 / NULLIF((q."revenue__previous")::numeric, 0)) AS "revenue__change"
+FROM (
+SELECT pr."sku" AS "sku",
+       SUM(o."amount") FILTER (WHERE o."occurred" >= $1::timestamptz AND o."occurred" < $2::timestamptz) AS "revenue",
+       SUM(o."amount") FILTER (WHERE o."occurred" >= $3::timestamptz AND o."occurred" < $4::timestamptz) AS "revenue__previous"
+FROM "shop"."orders" AS o
+JOIN "shop"."products" AS pr ON o."org_id" = pr."org_id" AND o."product_id" = pr."product_id"
+WHERE ((o."occurred" >= $1::timestamptz AND o."occurred" < $2::timestamptz) OR (o."occurred" >= $3::timestamptz AND o."occurred" < $4::timestamptz))
+GROUP BY 1
+) AS q
+ORDER BY 2 DESC NULLS LAST, 1 ASC
+LIMIT $5::int",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 19 compare same_period_last_year on a ratio metric 1`] = `
+{
+  "params": [
+    "2026-10-01T00:00:00-04:00",
+    "2026-11-01T00:00:00-04:00",
+    "2025-10-01T00:00:00-04:00",
+    "2025-11-01T00:00:00-04:00",
+    1000,
+  ],
+  "sql": "SELECT q."sku" AS "sku",
+       q."discount_pct" AS "discount_pct",
+       q."discount_pct__previous" AS "discount_pct__previous",
+       (q."discount_pct" - q."discount_pct__previous") AS "discount_pct__change"
+FROM (
+SELECT pr."sku" AS "sku",
+       ((SUM(o."discount") FILTER (WHERE o."occurred" >= $1::timestamptz AND o."occurred" < $2::timestamptz))::numeric * 100 / NULLIF((SUM(o."amount") FILTER (WHERE o."occurred" >= $1::timestamptz AND o."occurred" < $2::timestamptz))::numeric, 0)) AS "discount_pct",
+       ((SUM(o."discount") FILTER (WHERE o."occurred" >= $3::timestamptz AND o."occurred" < $4::timestamptz))::numeric * 100 / NULLIF((SUM(o."amount") FILTER (WHERE o."occurred" >= $3::timestamptz AND o."occurred" < $4::timestamptz))::numeric, 0)) AS "discount_pct__previous"
+FROM "shop"."orders" AS o
+JOIN "shop"."products" AS pr ON o."org_id" = pr."org_id" AND o."product_id" = pr."product_id"
+WHERE ((o."occurred" >= $1::timestamptz AND o."occurred" < $2::timestamptz) OR (o."occurred" >= $3::timestamptz AND o."occurred" < $4::timestamptz))
+GROUP BY 1
+) AS q
+ORDER BY 2 DESC NULLS LAST, 1 ASC
+LIMIT $5::int",
+}
+`;
+
+exports[`compiler v2 snapshots (11 §6.6) > 20 CASE path of #18 (aggregateFilter: false) 1`] = `
+{
+  "params": [
+    "2026-10-01T00:00:00-04:00",
+    "2026-11-01T00:00:00-04:00",
+    "2026-09-01T00:00:00-04:00",
+    "2026-10-01T00:00:00-04:00",
+    5,
+  ],
+  "sql": "SELECT q."sku" AS "sku",
+       q."revenue" AS "revenue",
+       q."revenue__previous" AS "revenue__previous",
+       ((q."revenue" - q."revenue__previous")::numeric * 100.0 / NULLIF((q."revenue__previous")::numeric, 0)) AS "revenue__change"
+FROM (
+SELECT pr."sku" AS "sku",
+       SUM(CASE WHEN o."occurred" >= $1::timestamptz AND o."occurred" < $2::timestamptz THEN o."amount" END) AS "revenue",
+       SUM(CASE WHEN o."occurred" >= $3::timestamptz AND o."occurred" < $4::timestamptz THEN o."amount" END) AS "revenue__previous"
+FROM "shop"."orders" AS o
+JOIN "shop"."products" AS pr ON o."org_id" = pr."org_id" AND o."product_id" = pr."product_id"
+WHERE ((o."occurred" >= $1::timestamptz AND o."occurred" < $2::timestamptz) OR (o."occurred" >= $3::timestamptz AND o."occurred" < $4::timestamptz))
+GROUP BY 1
+) AS q
+ORDER BY 2 DESC NULLS LAST, 1 ASC
+LIMIT $5::int",
+}
+`;

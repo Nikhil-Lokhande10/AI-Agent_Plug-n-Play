@@ -29,6 +29,14 @@ function renderBlock(block) {
     case 'kpi': {
       const box = el('div', 'kpi');
       box.append(el('div', 'kpi-value', block.formatted), el('div', 'kpi-label', block.label));
+      if (block.delta) {
+        const d = block.delta;
+        const chg =
+          d.change === null
+            ? 'n/a'
+            : `${d.change > 0 ? '+' : ''}${formatNumber(d.change, 1)}${d.changeKind === 'points' ? ' pp' : '%'}`;
+        box.append(el('div', 'note', `${chg} vs ${d.previousLabel}`));
+      }
       return box;
     }
     case 'table':
@@ -96,12 +104,16 @@ function renderTable(block) {
     const tr = el('tr');
     columns.forEach((c, i) => {
       const v = row[i];
-      const numeric = typeof v === 'number';
+      const labeled =
+        c.valueLabels && v !== null && v !== undefined && Object.hasOwn(c.valueLabels, String(v))
+          ? c.valueLabels[String(v)]
+          : null;
+      const numeric = labeled === null && typeof v === 'number';
       tr.append(
         el(
           'td',
-          numeric || isNum[i] ? 'num' : null,
-          v === null || v === undefined ? '—' : numeric ? formatNumber(v, c.decimals) : v,
+          numeric || (labeled === null && isNum[i]) ? 'num' : null,
+          v === null || v === undefined ? '—' : labeled !== null ? labeled : numeric ? formatNumber(v, c.decimals) : v,
         ),
       );
     });

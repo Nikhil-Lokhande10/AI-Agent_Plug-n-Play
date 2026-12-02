@@ -17,7 +17,10 @@ const recommend: ToolHandler = async (input) => {
   return {
     status: 'ok',
     blocks: spec ? [{ type: 'chart', datasetId: ds.id, library: 'vega-lite', spec }] : [],
-    auditDetails: { chart: spec ? spec.mark.type : 'none', rowCount: ds.rowCount },
+    auditDetails: {
+      chart: spec ? ('mark' in spec ? spec.mark.type : 'grouped_bar') : 'none',
+      rowCount: ds.rowCount,
+    },
   };
 };
 
@@ -47,7 +50,7 @@ export const selfTest: PackModule['selfTest'] = async () => {
     safe = false;
   }
   const checks = [
-    { name: 'recommends a bar chart for a sample dataset', ok: spec?.mark.type === 'bar' },
+    { name: 'recommends a bar chart for a sample dataset', ok: !!spec && 'mark' in spec && spec.mark.type === 'bar' },
     { name: 'the sample spec is safe', ok: safe },
   ];
   return { ok: checks.every((c) => c.ok), checks };

@@ -45,7 +45,8 @@ describe('recommendChart: the 01 §15 rule table', () => {
 
   it('1 dimension + 1 measure, exactly 25 rows → bar; > 25 rows → none', () => {
     const rows = names(25).map((d, i) => [d, i]);
-    expect(recommendChart(ds([district, hours], rows))?.mark).toEqual({ type: 'bar' });
+    const spec25 = recommendChart(ds([district, hours], rows));
+    expect(spec25 && 'mark' in spec25 ? spec25.mark : null).toEqual({ type: 'bar' });
     expect(recommendChart(RULE_ROWS.barTooMany)).toBeNull();
   });
 
@@ -88,7 +89,10 @@ describe('recommendChart: bar sorting', () => {
     ['A', 1],
     ['B', 3],
   ];
-  const ySort = (o: Parameters<typeof ds>[2]) => recommendChart(ds([district, hours], rows, o))?.encoding.y?.sort;
+  const ySort = (o: Parameters<typeof ds>[2]) => {
+    const s = recommendChart(ds([district, hours], rows, o));
+    return s && 'encoding' in s ? s.encoding.y?.sort : undefined;
+  };
 
   it('defaults to measure desc, including an explicit desc metric order', () => {
     expect(ySort(null)).toBe('-x');
@@ -108,7 +112,8 @@ describe('recommendChart: bar sorting', () => {
 describe('recommendChart: spec rules', () => {
   it('percent measures get format ".1f" and a "(%)" title suffix', () => {
     const spec = recommendChart(ds([district, utilisation], [['A', 81.25]]));
-    expect(spec?.encoding.x).toEqual({
+    if (!spec || !('encoding' in spec)) throw new Error('expected single-mark spec');
+    expect(spec.encoding.x).toEqual({
       field: 'utilisation',
       type: 'quantitative',
       title: 'Utilisation (%)',
@@ -118,9 +123,30 @@ describe('recommendChart: spec rules', () => {
 
   it('axis titles are the column label plus its unit; unitless columns keep the bare label', () => {
     const spec = recommendChart(ds([district, area], [['A', 1]]));
-    expect(spec?.encoding.x?.title).toBe('Area sprayed (ha)');
-    expect(spec?.encoding.y?.title).toBe('District');
-    expect(spec?.encoding.x?.axis).toBeUndefined();
+    if (!spec || !('encoding' in spec)) throw new Error('expected single-mark spec');
+    expect(spec.encoding.x?.title).toBe('Area sprayed (ha)');
+    expect(spec.encoding.y?.title).toBe('District');
+    expect(spec.encoding.x?.axis).toBeUndefined();
+  });
+
+  it('compare dataset with 1 dimension and <= 12 rows → grouped bar layer spec; > 12 → null', () => {
+    const prev = { ...hours, key: 'flight_hours__previous', label: 'Flight hours (Sep 2026)' };
+    const chg = { ...hours, key: 'flight_hours__change', label: 'Change', unit: '%', decimals: 1 };
+    const spec = recommendChart(
+      ds(
+        [district, hours, prev, chg],
+        [
+          ['Nashik', 12, 10, 20],
+          ['Pune', 8, 9, -11.1],
+        ],
+      ),
+    );
+    expect(spec && 'layer' in spec ? spec.layer.length : 0).toBe(2);
+    expect(() => assertSafeSpec(spec)).not.toThrow();
+
+    const tooMany = names(13).map((d, i) => [d, i + 1, i, 10]);
+    expect(recommendChart(ds([district, hours, prev, chg], tooMany))).toBeNull();
+    expect(recommendChart(ds([hours, prev, chg], [[12, 10, 20]]))).toBeNull();
   });
 
   const specs = Object.values(RULE_ROWS)

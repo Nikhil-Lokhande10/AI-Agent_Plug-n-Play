@@ -11,11 +11,18 @@ export function explain(v: ValidatedRequest, loaded: LoadedLayer): string {
     parts.push(`grouped by ${list(v.dimensions.map((d) => layer.dimensions[d]!.label.toLowerCase()))}`);
   if (v.timeGrain) parts.push(`per ${v.timeGrain}`);
   for (const f of v.filters) {
-    const label = layer.dimensions[f.dimension]!.label.toLowerCase();
-    if (f.op === 'not_in') parts.push(`excluding ${label} ${list(f.values)} (rows with no ${label} are excluded too)`);
-    else parts.push(`where ${label} is ${f.values.length > 1 ? `one of ${list(f.values)}` : f.values[0]}`);
+    const dim = layer.dimensions[f.dimension]!;
+    const label = dim.label.toLowerCase();
+    if (f.op === 'is_null') parts.push(`where ${label} is missing`);
+    else if (f.op === 'is_not_null') parts.push(`where ${label} is present`);
+    else {
+      const vals = f.values.map((val) => dim.valueLabels?.[val] ?? val);
+      if (f.op === 'not_in') parts.push(`excluding ${label} ${list(vals)} (rows with no ${label} are excluded too)`);
+      else parts.push(`where ${label} is ${vals.length > 1 ? `one of ${list(vals)}` : vals[0]}`);
+    }
   }
   parts.push(v.time ? `for ${v.time.label}` : v.timeLabel === 'right now' ? 'as of now' : 'over all available dates');
+  if (v.compare && v.compareTime) parts.push(`compared with ${v.compareTime.label}`);
   let s = `${parts.join(', ')}, in your organisation only.`;
   if (v.orderBy) {
     const name =

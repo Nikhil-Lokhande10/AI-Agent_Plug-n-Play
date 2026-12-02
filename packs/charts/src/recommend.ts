@@ -12,13 +12,24 @@ interface FieldDef {
   axis?: { format: string };
   sort?: '-x' | null;
 }
-export interface ChartSpec {
-  $schema: string;
-  data: { name: 'dataset' };
-  width: 'container';
+export interface ChartLayer {
   mark: { type: 'line'; point: true } | { type: 'bar' };
-  encoding: Record<string, FieldDef>;
+  encoding: Record<string, FieldDef | { datum: string }>;
 }
+export type ChartSpec =
+  | {
+      $schema: string;
+      data: { name: 'dataset' };
+      width: 'container';
+      mark: { type: 'line'; point: true } | { type: 'bar' };
+      encoding: Record<string, FieldDef>;
+    }
+  | {
+      $schema: string;
+      data: { name: 'dataset' };
+      width: 'container';
+      layer: ChartLayer[];
+    };
 
 const TYPE_OF: Record<Column['kind'], FieldType> = {
   dimension: 'nominal',
@@ -37,7 +48,7 @@ function distinct(ds: Dataset, c: Column): number {
   return new Set(ds.rows.map((r) => r[i])).size;
 }
 
-const spec = (mark: ChartSpec['mark'], encoding: ChartSpec['encoding']): ChartSpec => ({
+const spec = (mark: ChartLayer['mark'], encoding: Record<string, FieldDef>): ChartSpec => ({
   $schema: VEGA_LITE_SCHEMA,
   data: { name: 'dataset' },
   width: 'container',
@@ -45,14 +56,42 @@ const spec = (mark: ChartSpec['mark'], encoding: ChartSpec['encoding']): ChartSp
   encoding,
 });
 
-/** 01 §15: pick a chart from the dataset's shape, or null when a KPI or table is clearer. */
+/** 01 §15 + 11 §6.5: pick a chart from the dataset's shape, or null when a KPI or table is clearer. */
 export function recommendChart(ds: Dataset): ChartSpec | null {
   const of = (k: Column['kind']) => ds.columns.filter((c) => c.kind === k);
   const [measures, dims, periods] = [of('measure'), of('dimension'), of('period')];
   const [m] = measures;
-  if (!m || measures.length > 1 || ds.rows.length === 0) return null;
   const [d1, d2] = dims;
   const [p] = periods;
+
+  if (
+    d1 &&
+    dims.length === 1 &&
+    periods.length === 0 &&
+    measures.length === 3 &&
+    measures[1]!.key === `${m!.key}__previous` &&
+    measures[2]!.key === `${m!.key}__change`
+  ) {
+    if (ds.rows.length === 0 || ds.rows.length > 12) return null;
+    const prev = measures[1]!;
+    return {
+      $schema: VEGA_LITE_SCHEMA,
+      data: { name: 'dataset' },
+      width: 'container',
+      layer: [
+        {
+          mark: { type: 'bar' },
+          encoding: { x: field(d1), y: field(m!), xOffset: { datum: m!.label }, color: { datum: m!.label } },
+        },
+        {
+          mark: { type: 'bar' },
+          encoding: { x: field(d1), y: field(prev), xOffset: { datum: prev.label }, color: { datum: prev.label } },
+        },
+      ],
+    };
+  }
+
+  if (!m || measures.length > 1 || ds.rows.length === 0) return null;
 
   if (p && periods.length === 1) {
     if (dims.length === 0)

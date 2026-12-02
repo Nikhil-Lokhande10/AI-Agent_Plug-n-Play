@@ -242,6 +242,7 @@ describe('semantic layer against the live catalog', () => {
         filters: [],
         timeRange: null,
         timeGrain: null,
+        compare: null,
         orderBy: null,
         limit: null,
       },

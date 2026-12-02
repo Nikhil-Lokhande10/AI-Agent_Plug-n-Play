@@ -134,17 +134,29 @@ export function compile(
   const dimCount = v.dimensions.length;
   for (const x of v.dimensions) select.push(`${dimExpr(layer.dimensions[x]!)} AS ${d.ident(x)}`);
   const timeExpr = tc ? col(ent(tc.entity), tc.column) : '';
-  if (v.timeGrain && tc) {
+  const compareMode = v.compare !== null && v.time !== null && v.compareTime !== null && tc !== null;
+  let curWin = '';
+  let prevWin = '';
+  if (compareMode && v.time && v.compareTime && tc) {
+    const cast = d.timeCast(tc.type);
+    const c1 = p.add(v.time.fromParam, cast, 'current from (inclusive)');
+    const c2 = p.add(v.time.toExclusiveParam, cast, 'current to (exclusive)');
+    const p1 = p.add(v.compareTime.fromParam, cast, 'previous from (inclusive)');
+    const p2 = p.add(v.compareTime.toExclusiveParam, cast, 'previous to (exclusive)');
+    curWin = `${timeExpr} >= ${c1} AND ${timeExpr} < ${c2}`;
+    prevWin = `${timeExpr} >= ${p1} AND ${timeExpr} < ${p2}`;
+  } else if (v.timeGrain && tc) {
     const tz = d.needsTz(tc.type) ? p.add(layer.calendar.timezone, 'text', 'timezone') : '';
     select.push(
       `${d.truncate(v.timeGrain as DialectGrain, d.localTime(timeExpr, tc.type, tz), layer.calendar)} AS "period"`,
     );
   }
-  const leafSql = (name: string): string => {
+  const leafSql = (name: string, windowCond?: string): string => {
     const m = layer.metrics[name] as AggregateMetric;
     const en = ent(m.entity);
     const own = filtersOf(name).filter((f) => !common.some((c) => sameFilter(f, c)));
     const cond = own.map((f) => filterSql(col(en, f.column), f, null, p, `${name} filter`));
+    if (windowCond) cond.push(windowCond);
     const expr =
       m.expr !== null ? exprSql(m.expr, en) : m.agg === 'count_distinct' ? col(en, en.primaryKey[0] as string) : null;
     let s = d.aggregate(m.agg, expr, cond.length > 0 ? cond.join(' AND ') : null, m.agg === 'count_distinct');
@@ -154,9 +166,20 @@ export function compile(
   };
   for (const name of v.metrics) {
     const m = layer.metrics[name]!;
-    const s =
-      m.type === 'aggregate' ? leafSql(name) : d.safeDivide(leafSql(m.numerator), leafSql(m.denominator), m.multiplyBy);
-    select.push(`${s} AS ${d.ident(name)}`);
+    if (compareMode) {
+      const exprOf = (win: string) =>
+        m.type === 'aggregate'
+          ? leafSql(name, win)
+          : d.safeDivide(leafSql(m.numerator, win), leafSql(m.denominator, win), m.multiplyBy);
+      select.push(`${exprOf(curWin)} AS ${d.ident(name)}`);
+      select.push(`${exprOf(prevWin)} AS ${d.ident(`${name}__previous`)}`);
+    } else {
+      const s =
+        m.type === 'aggregate'
+          ? leafSql(name)
+          : d.safeDivide(leafSql(m.numerator), leafSql(m.denominator), m.multiplyBy);
+      select.push(`${s} AS ${d.ident(name)}`);
+    }
   }
 
   // WHERE: tenant, base filters, common metric filters, time, request filters.
@@ -171,7 +194,9 @@ export function compile(
     for (const f of ent(e).baseFilters) where.push(filterSql(col(ent(e), f.column), f, null, p, `${e} base filter`));
   const baseEnt = ent(metricEntity(layer, layer.metrics[leaves[0]!]!) as string);
   for (const f of common) where.push(filterSql(col(baseEnt, f.column), f, null, p, 'metric filter'));
-  if (v.time && tc) {
+  if (compareMode) {
+    where.push(`((${curWin}) OR (${prevWin}))`);
+  } else if (v.time && tc) {
     const cast = d.timeCast(tc.type);
     where.push(`${timeExpr} >= ${p.add(v.time.fromParam, cast, 'from (inclusive)')}`);
     where.push(`${timeExpr} < ${p.add(v.time.toExclusiveParam, cast, 'to (exclusive)')}`);
@@ -184,32 +209,83 @@ export function compile(
   // GROUP BY / ORDER BY ordinals: dimensions, then period, then metrics.
   const groupCount = dimCount + (v.timeGrain ? 1 : 0);
   const groupPos = Array.from({ length: groupCount }, (_, i) => i + 1);
-  let order: string[] = [];
-  if (v.orderBy) {
-    const pos =
-      v.orderBy.by === 'metric'
-        ? groupCount + v.metrics.indexOf(v.orderBy.name) + 1
-        : v.dimensions.indexOf(v.orderBy.name) + 1;
-    order = [
-      `${pos} ${v.orderBy.direction.toUpperCase()} NULLS LAST`,
-      ...groupPos.filter((g) => g !== pos).map((g) => `${g} ASC`),
-    ];
-  } else if (v.timeGrain)
-    order = [`${dimCount + 1} ASC`, ...groupPos.filter((g) => g <= dimCount).map((g) => `${g} ASC`)];
-  else if (dimCount > 0) order = [`${groupCount + 1} DESC NULLS LAST`, ...groupPos.map((g) => `${g} ASC`)];
-
   const limit = v.limit ?? (groupCount > 0 ? opts.maxRows : null);
-  const sql = [
-    `SELECT ${select.join(',\n       ')}`,
-    `FROM ${d.table(base.table.schema, base.table.name)} AS ${base.alias}`,
-    ...joinSql,
-    where.length > 0 ? `WHERE ${where.join('\n  AND ')}` : '',
-    groupCount > 0 ? `GROUP BY ${groupPos.join(', ')}` : '',
-    order.length > 0 ? `ORDER BY ${order.join(', ')}` : '',
-    limit !== null ? d.limit(p.add(limit, 'int', 'row limit')) : '',
-  ]
-    .filter(Boolean)
-    .join('\n');
+  let sql: string;
+  if (compareMode) {
+    const innerSql = [
+      `SELECT ${select.join(',\n       ')}`,
+      `FROM ${d.table(base.table.schema, base.table.name)} AS ${base.alias}`,
+      ...joinSql,
+      where.length > 0 ? `WHERE ${where.join('\n  AND ')}` : '',
+      dimCount > 0 ? `GROUP BY ${groupPos.join(', ')}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const outerSelect: string[] = [
+      ...v.dimensions.map((x) => `q.${d.ident(x)} AS ${d.ident(x)}`),
+      ...v.metrics.flatMap((m) => {
+        const curCol = `q.${d.ident(m)}`;
+        const prevCol = `q.${d.ident(`${m}__previous`)}`;
+        const metric = layer.metrics[m]!;
+        const chg =
+          metric.type === 'ratio'
+            ? `(${curCol} - ${prevCol})`
+            : `((${curCol} - ${prevCol})::numeric * 100.0 / NULLIF((${prevCol})::numeric, 0))`;
+        return [
+          `${curCol} AS ${d.ident(m)}`,
+          `${prevCol} AS ${d.ident(`${m}__previous`)}`,
+          `${chg} AS ${d.ident(`${m}__change`)}`,
+        ];
+      }),
+    ];
+    let outerOrder: string[] = [];
+    if (v.orderBy) {
+      const pos =
+        v.orderBy.by === 'metric'
+          ? dimCount + v.metrics.indexOf(v.orderBy.name) * 3 + 1
+          : v.dimensions.indexOf(v.orderBy.name) + 1;
+      outerOrder = [
+        `${pos} ${v.orderBy.direction.toUpperCase()} NULLS LAST`,
+        ...groupPos.filter((g) => g !== pos).map((g) => `${g} ASC`),
+      ];
+    } else if (dimCount > 0) {
+      outerOrder = [`${dimCount + 1} DESC NULLS LAST`, ...groupPos.map((g) => `${g} ASC`)];
+    }
+    sql = [
+      `SELECT ${outerSelect.join(',\n       ')}`,
+      `FROM (\n${innerSql}\n) AS q`,
+      outerOrder.length > 0 ? `ORDER BY ${outerOrder.join(', ')}` : '',
+      limit !== null ? d.limit(p.add(limit, 'int', 'row limit')) : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  } else {
+    let order: string[] = [];
+    if (v.orderBy) {
+      const pos =
+        v.orderBy.by === 'metric'
+          ? groupCount + v.metrics.indexOf(v.orderBy.name) + 1
+          : v.dimensions.indexOf(v.orderBy.name) + 1;
+      order = [
+        `${pos} ${v.orderBy.direction.toUpperCase()} NULLS LAST`,
+        ...groupPos.filter((g) => g !== pos).map((g) => `${g} ASC`),
+      ];
+    } else if (v.timeGrain)
+      order = [`${dimCount + 1} ASC`, ...groupPos.filter((g) => g <= dimCount).map((g) => `${g} ASC`)];
+    else if (dimCount > 0) order = [`${groupCount + 1} DESC NULLS LAST`, ...groupPos.map((g) => `${g} ASC`)];
+
+    sql = [
+      `SELECT ${select.join(',\n       ')}`,
+      `FROM ${d.table(base.table.schema, base.table.name)} AS ${base.alias}`,
+      ...joinSql,
+      where.length > 0 ? `WHERE ${where.join('\n  AND ')}` : '',
+      groupCount > 0 ? `GROUP BY ${groupPos.join(', ')}` : '',
+      order.length > 0 ? `ORDER BY ${order.join(', ')}` : '',
+      limit !== null ? d.limit(p.add(limit, 'int', 'row limit')) : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
 
   const columns: Column[] = [
     ...v.dimensions.map((x): Column => {
@@ -228,6 +304,7 @@ export function compile(
                 : 'string',
         unit: null,
         decimals: null,
+        ...(dim.valueLabels ? { valueLabels: dim.valueLabels } : {}),
       };
     }),
     ...(v.timeGrain
@@ -242,16 +319,47 @@ export function compile(
           } as Column,
         ]
       : []),
-    ...v.metrics.map((m): Column => {
+    ...v.metrics.flatMap((m): Column[] => {
       const metric = layer.metrics[m]!;
-      return {
-        key: m,
-        label: metric.label,
-        kind: 'measure',
-        dataType: 'number',
-        unit: metric.unit,
-        decimals: metric.decimals,
-      };
+      if (compareMode && v.compareTime) {
+        return [
+          {
+            key: m,
+            label: metric.label,
+            kind: 'measure',
+            dataType: 'number',
+            unit: metric.unit,
+            decimals: metric.decimals,
+          },
+          {
+            key: `${m}__previous`,
+            label: `${metric.label} (${v.compareTime.label})`,
+            kind: 'measure',
+            dataType: 'number',
+            unit: metric.unit,
+            decimals: metric.decimals,
+          },
+          {
+            key: `${m}__change`,
+            label: 'Change',
+            kind: 'measure',
+            dataType: 'number',
+            unit: metric.type === 'ratio' ? 'pp' : '%',
+            decimals: 1,
+            changeKind: metric.type === 'ratio' ? 'points' : 'percent',
+          },
+        ];
+      }
+      return [
+        {
+          key: m,
+          label: metric.label,
+          kind: 'measure',
+          dataType: 'number',
+          unit: metric.unit,
+          decimals: metric.decimals,
+        },
+      ];
     }),
   ];
   return { sql, params: p.values, displayParams: p.display, columns, explanation: explain(v, loaded) };
@@ -299,4 +407,35 @@ export function compileAllowedValues(
     sql: `SELECT DISTINCT ${c} AS "v" FROM ${d.table(e.table.schema, e.table.name)} AS ${e.alias} WHERE ${where.join(' AND ')} ORDER BY 1 LIMIT 201`,
     params,
   };
+}
+
+/** 11 §2.4: runtime uniqueness check for a `verifyUnique: true` join, per (source, tenant). */
+export function compileVerifyUnique(
+  loaded: LoadedLayer,
+  joinName: string,
+  dialect: Dialect = postgresDialect,
+): { sql: string; params: unknown[] } {
+  const d = dialect;
+  const { layer } = loaded;
+  const j = layer.joins.find((x) => x.name === joinName);
+  if (!j) throw new Error(`unknown join ${joinName}`);
+  const to = layer.entities[j.to] as Entity;
+  const p = new Params(d);
+  const col = (c: string) => `${to.alias}.${d.ident(c)}`;
+  const where: string[] = [];
+  if (layer.tenancy.mode === 'shared_rls' && to.tenantScope === 'tenant' && to.tenantColumn)
+    where.push(d.tenantPredicate(col(to.tenantColumn), layer.tenancy.setting, layer.tenancy.keyType));
+  for (const f of to.baseFilters) where.push(filterSql(col(f.column), f, null, p, `${j.to} base filter`));
+  const groupCols = j.on.map((c) => col(c.toColumn)).join(', ');
+  const sql = [
+    'SELECT 1',
+    `FROM ${d.table(to.table.schema, to.table.name)} AS ${to.alias}`,
+    where.length > 0 ? `WHERE ${where.join('\n  AND ')}` : '',
+    `GROUP BY ${groupCols}`,
+    'HAVING COUNT(*) > 1',
+    'LIMIT 1',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  return { sql, params: p.values };
 }

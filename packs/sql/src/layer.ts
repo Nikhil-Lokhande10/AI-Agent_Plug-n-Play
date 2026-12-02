@@ -7,6 +7,7 @@ import {
   loadSemanticLayer,
   type PlannerOutput,
   padOutput,
+  withoutDisabledJoins,
 } from '@wingman/semantic';
 import { WingmanError } from '@wingman/shared';
 import { parse } from 'yaml';
@@ -16,6 +17,7 @@ export interface SqlConfig {
   mode: 'strict';
   maxRows: number;
   fewShotPath?: string;
+  disabledJoins?: string[];
 }
 
 // The layer is deployment configuration: loaded once per path and checked against the live catalog.
@@ -31,6 +33,12 @@ export function getLayer(config: SqlConfig, broker: BrokerHandle): Promise<Loade
     p.catch(() => layers.delete(config.semanticLayerPath));
   }
   return p;
+}
+
+/** Apply per-tenant runtime disabled joins (11 §2.4) without mutating the cached layer. */
+export async function effectiveLayer(config: SqlConfig, broker: BrokerHandle): Promise<LoadedLayer> {
+  const loaded = await getLayer(config, broker);
+  return config.disabledJoins?.length ? withoutDisabledJoins(loaded, new Set(config.disabledJoins)) : loaded;
 }
 
 export const allowedValuesFor = (loaded: LoadedLayer, broker: BrokerHandle) => (dimension: string) =>

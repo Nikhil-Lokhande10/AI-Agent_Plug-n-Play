@@ -26,7 +26,12 @@ export async function catalogText(loaded: LoadedLayer, broker: BrokerHandle, clo
   lines.push('', 'DIMENSIONS (name | meaning | also called | values)');
   for (const [name, d] of Object.entries(layer.dimensions)) {
     let values = "(names not listed — copy the user's spelling)";
-    if (!d.sensitive) {
+    if (d.valueLabels) {
+      values = Object.keys(d.valueLabels)
+        .sort()
+        .map((k) => d.valueLabels![k]!)
+        .join(', ');
+    } else if (!d.sensitive) {
       const v = await broker.allowedValues(name, compileAllowedValues(loaded, name));
       values =
         !v.open && v.values.length <= d.maxValuesInPrompt

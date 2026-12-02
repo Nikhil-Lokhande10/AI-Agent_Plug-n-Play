@@ -70,6 +70,26 @@
                 "type": "null"
               }
             ]
+          },
+          "valueLabels": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {
+                "type": "string"
+              }
+            }
+          },
+          "changeKind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "percent"
+              },
+              {
+                "type": "string",
+                "const": "points"
+              }
+            ]
           }
         },
         "additionalProperties": false

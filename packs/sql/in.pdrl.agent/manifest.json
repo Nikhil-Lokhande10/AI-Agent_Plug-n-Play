@@ -79,6 +79,12 @@
       "fewShotPath": {
         "type": "string",
         "minLength": 1
+      },
+      "disabledJoins": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       }
     }
   },

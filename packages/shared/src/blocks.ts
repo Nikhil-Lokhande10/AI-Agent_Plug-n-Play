@@ -11,6 +11,8 @@ export const ColumnSchema = Type.Object(
     dataType: Type.Union([Type.Literal('string'), Type.Literal('number'), Type.Literal('date')]),
     unit: Nullable(Type.String()),
     decimals: Nullable(Type.Integer()),
+    valueLabels: Type.Optional(Type.Record(Type.String(), Type.String())),
+    changeKind: Type.Optional(Type.Union([Type.Literal('percent'), Type.Literal('points')])),
   },
   { additionalProperties: false },
 );
@@ -47,6 +49,17 @@ export const KpiBlock = Type.Object(
     value: Nullable(Type.Number()),
     unit: Nullable(Type.String()),
     formatted: Type.String(),
+    delta: Type.Optional(
+      Type.Object(
+        {
+          previous: Nullable(Type.Number()),
+          change: Nullable(Type.Number()),
+          changeKind: Type.Union([Type.Literal('percent'), Type.Literal('points')]),
+          previousLabel: Type.String(),
+        },
+        strict,
+      ),
+    ),
   },
   strict,
 );

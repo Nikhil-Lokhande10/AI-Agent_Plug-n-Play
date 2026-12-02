@@ -74,6 +74,48 @@
               },
               "formatted": {
                 "type": "string"
+              },
+              "delta": {
+                "type": "object",
+                "required": ["previous", "change", "changeKind", "previousLabel"],
+                "properties": {
+                  "previous": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "change": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "changeKind": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "percent"
+                      },
+                      {
+                        "type": "string",
+                        "const": "points"
+                      }
+                    ]
+                  },
+                  "previousLabel": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "additionalProperties": false
@@ -150,6 +192,26 @@
                         },
                         {
                           "type": "null"
+                        }
+                      ]
+                    },
+                    "valueLabels": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^.*$": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "changeKind": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "percent"
+                        },
+                        {
+                          "type": "string",
+                          "const": "points"
                         }
                       ]
                     }
@@ -459,6 +521,26 @@
                   },
                   {
                     "type": "null"
+                  }
+                ]
+              },
+              "valueLabels": {
+                "type": "object",
+                "patternProperties": {
+                  "^.*$": {
+                    "type": "string"
+                  }
+                }
+              },
+              "changeKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "percent"
+                  },
+                  {
+                    "type": "string",
+                    "const": "points"
                   }
                 ]
               }

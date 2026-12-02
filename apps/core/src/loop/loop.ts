@@ -104,6 +104,11 @@ export async function* handleMessage(
     const ctxRec = await loadContext(deps.db, input.conversationId, identity.tenant.id);
     const turn = interpret(text, ctxRec, deps.clock);
     log.debug({ tools: selectTools(text, deps.registry).length }, 'tools.selected');
+    const disabled = source.disabledJoins.get(identity.tenant.id);
+    const sqlPackConfig =
+      disabled && disabled.size > 0
+        ? { ...(source.packConfig as Record<string, unknown>), disabledJoins: [...disabled] }
+        : source.packConfig;
     const toolCtx = (pack: RegisteredPack): ToolContext => ({
       runId,
       tenant: { id: identity.tenant.id, dataKey: identity.tenant.dataKey },
@@ -111,7 +116,7 @@ export async function* handleMessage(
       locale: identity.tenant.locale,
       clock: deps.clock,
       logger: log,
-      config: pack === dsPack ? source.packConfig : pack.config,
+      config: pack === dsPack ? sqlPackConfig : pack.config,
       broker: source.broker.handle(identity.tenant.dataKey),
       signal: abort.signal,
     });

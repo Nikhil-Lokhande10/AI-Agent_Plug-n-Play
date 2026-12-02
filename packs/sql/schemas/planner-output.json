@@ -16,7 +16,7 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["metrics", "dimensions", "filters", "timeRange", "timeGrain", "orderBy", "limit"],
+          "required": ["metrics", "dimensions", "filters", "timeRange", "timeGrain", "compare", "orderBy", "limit"],
           "properties": {
             "metrics": {
               "type": "array",
@@ -45,11 +45,11 @@
                     "type": "string"
                   },
                   "op": {
-                    "enum": ["eq", "in", "not_in"]
+                    "enum": ["eq", "in", "not_in", "is_null", "is_not_null"]
                   },
                   "values": {
                     "type": "array",
-                    "minItems": 1,
+                    "minItems": 0,
                     "maxItems": 20,
                     "items": {
                       "type": "string",
@@ -90,7 +90,11 @@
                             "this_year",
                             "last_year",
                             "last_n_days",
-                            "last_n_months"
+                            "last_n_months",
+                            "this_fiscal_quarter",
+                            "last_fiscal_quarter",
+                            "this_fiscal_year",
+                            "last_fiscal_year"
                           ]
                         }
                       ]
@@ -139,7 +143,24 @@
                   "type": "null"
                 },
                 {
-                  "enum": ["day", "week", "month", "quarter", "year"]
+                  "enum": ["day", "week", "month", "quarter", "year", "fiscal_quarter", "fiscal_year"]
+                }
+              ]
+            },
+            "compare": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["type"],
+                  "properties": {
+                    "type": {
+                      "enum": ["previous_period", "same_period_last_year"]
+                    }
+                  }
                 }
               ]
             },

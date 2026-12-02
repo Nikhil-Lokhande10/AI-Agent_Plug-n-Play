@@ -12,7 +12,7 @@ import { sha256 } from '@wingman/shared';
 import manifestJson from '../in.pdrl.agent/manifest.json' with { type: 'json' };
 import plannerSchema from '../schemas/planner-output.json' with { type: 'json' };
 import { catalogText } from './catalog-text.js';
-import { allowedValuesFor, getLayer, loadFewShots, requireBroker, type SqlConfig } from './layer.js';
+import { allowedValuesFor, effectiveLayer, getLayer, loadFewShots, requireBroker, type SqlConfig } from './layer.js';
 import { queryMetric } from './query-metric.js';
 
 export { answerSentence, filterPhrase, formatValue } from './answer.js';
@@ -24,7 +24,7 @@ export { CANNOT_MAP } from './query-metric.js';
 export const manifest = manifestJson as unknown as PackManifest;
 
 const listMetrics: ToolHandler = async (_input, ctx) => {
-  const loaded = await getLayer(ctx.config as SqlConfig, requireBroker(ctx.broker));
+  const loaded = await effectiveLayer(ctx.config as SqlConfig, requireBroker(ctx.broker));
   const { layer } = loaded;
   const rows = Object.values(layer.metrics).map((m) => {
     const dims = [...(loaded.reachable.get(metricEntity(layer, m) as string) ?? [])].map(
@@ -68,7 +68,7 @@ export const tools: PackModule['tools'] = { query_metric: queryMetric, list_metr
 export const plannerContribution: NonNullable<PackModule['plannerContribution']> = async (ctx) => {
   const config = ctx.config as SqlConfig;
   const broker = requireBroker(ctx.broker);
-  const loaded = await getLayer(config, broker);
+  const loaded = await effectiveLayer(config, broker);
   return {
     toolName: 'query_metric',
     outputSchema: plannerSchema,

@@ -139,6 +139,10 @@ export interface LoadedLayer {
   skipped: string[];
   /** SQL type of every entity column, keyed "entity.column" ('enum' for enum types). */
   columnTypes?: Map<string, string>;
+  /** Verified-unique joins disabled at runtime (11 §2.4). */
+  disabledJoins?: Set<string>;
+  /** Full reachable dimensions before disabling joins, for accurate refusal messages (11 §7.3). */
+  allReachable?: Map<string, Set<string>>;
 }
 
 /** The SQL expression for a dimension's value: its column, or its columns joined. */
@@ -176,12 +180,14 @@ export interface RequestFilter {
   op: 'eq' | 'in' | 'not_in' | 'is_null' | 'is_not_null';
   values: string[];
 }
+export type CompareType = 'previous_period' | 'same_period_last_year';
 export interface PlannerQuery {
   metrics: string[];
   dimensions: string[];
   filters: RequestFilter[];
   timeRange: TimeRange | null;
   timeGrain: Grain | null;
+  compare: { type: CompareType } | null;
   orderBy: OrderBy | null;
   limit: number | null;
 }
@@ -210,6 +216,8 @@ export interface ValidatedRequest {
   /** Human time label, also when time is null ("all time", "current"). */
   timeLabel: string;
   timeGrain: Grain | null;
+  compare: { type: CompareType } | null;
+  compareTime: ResolvedTime | null;
   orderBy: OrderBy | null;
   limit: number | null;
   notes: string[];

@@ -104,6 +104,7 @@ export const q = (p: Partial<PlannerQuery> & { metrics: string[] }): PlannerQuer
   filters: [],
   timeRange: null,
   timeGrain: null,
+  compare: null,
   orderBy: null,
   limit: null,
   ...p,

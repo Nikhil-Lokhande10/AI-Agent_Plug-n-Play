@@ -25,6 +25,12 @@ export function consistencyProblems(o: PlannerOutput): string[] {
     if (t.from === null || t.to === null) p.push('an absolute timeRange needs "from" and "to".');
     if (t.token !== null || t.n !== null) p.push('an absolute timeRange needs "token" and "n" to be null.');
   }
+  for (const f of o.query?.filters ?? []) {
+    if ((f.op === 'is_null' || f.op === 'is_not_null') && f.values.length > 0)
+      p.push(`filter op "${f.op}" requires "values" to be [].`);
+    if ((f.op === 'eq' || f.op === 'in' || f.op === 'not_in') && f.values.length === 0)
+      p.push(`filter op "${f.op}" requires at least one value.`);
+  }
   return p;
 }
 
@@ -44,6 +50,7 @@ export function padQuery(p: PartialQuery): PlannerQuery {
       ? { type: t.type, token: t.token ?? null, n: t.n ?? null, from: t.from ?? null, to: t.to ?? null }
       : null,
     timeGrain: p.timeGrain ?? null,
+    compare: p.compare ?? null,
     orderBy: p.orderBy ?? null,
     limit: p.limit ?? null,
   };

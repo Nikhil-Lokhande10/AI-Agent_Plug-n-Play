@@ -1,6 +1,6 @@
 import { Broker } from '@wingman/broker';
 import { type ChatModel, createChatModel } from '@wingman/llm';
-import { type LoadedLayer, layerSchemas, layerTables, loadSemanticLayer } from '@wingman/semantic';
+import { compileVerifyUnique, type LoadedLayer, layerSchemas, layerTables, loadSemanticLayer } from '@wingman/semantic';
 import type { DestinationStream } from '@wingman/shared';
 import { createLogger, type Dataset, type Logger, toProblem, WingmanError } from '@wingman/shared';
 import type { CoreConfig } from './config.js';
@@ -23,6 +23,7 @@ export interface DataSource {
   broker: Broker;
   loaded: LoadedLayer | null;
   packConfig: unknown;
+  disabledJoins: Map<string, Set<string>>;
   status: 'ok' | 'degraded' | 'down';
 }
 
@@ -65,7 +66,14 @@ export async function createCore(
         clock: config.clock,
         logger,
       });
-      const source: DataSource = { config: sc, broker, loaded: null, packConfig: null, status: 'down' };
+      const source: DataSource = {
+        config: sc,
+        broker,
+        loaded: null,
+        packConfig: null,
+        disabledJoins: new Map(),
+        status: 'down',
+      };
       sources.set(sc.id, source);
       let catalog: Awaited<ReturnType<Broker['catalog']>>;
       try {
@@ -84,13 +92,38 @@ export async function createCore(
           'ROLE_UNSAFE',
           `source "${sc.id}": reader role check failed: ${role.failures.map((f) => f.code).join(', ')}`,
         );
+      const verifyJoins = source.loaded.layer.joins.filter((j) => j.verifyUnique);
+      if (verifyJoins.length > 0) {
+        const boundTenants = deployment.tenants.filter((t) => t.source === sc.id);
+        for (const t of boundTenants) {
+          for (const j of verifyJoins) {
+            const check = compileVerifyUnique(source.loaded, j.name);
+            let violated = false;
+            try {
+              const res = await broker.run(t.dataTenantKey, { sql: check.sql, params: check.params, rowCap: 1 });
+              violated = res.rows.length > 0;
+            } catch {
+              violated = true;
+            }
+            if (violated) {
+              let set = source.disabledJoins.get(t.id);
+              if (!set) {
+                set = new Set();
+                source.disabledJoins.set(t.id, set);
+              }
+              set.add(j.name);
+              logger.warn({ source: sc.id, join: j.name }, 'JOIN_UNIQUENESS_VIOLATED');
+            }
+          }
+        }
+      }
       source.packConfig = validatePackConfig(registry.dataSource, {
         semanticLayerPath: sc.layerPath,
         mode: 'strict',
         maxRows: Math.min(sc.limits.rowCap, config.rowCap),
         ...(sc.fewshotPath ? { fewShotPath: sc.fewshotPath } : {}),
       });
-      source.status = 'ok';
+      source.status = source.disabledJoins.size > 0 ? 'degraded' : 'ok';
     }
 
     const model =

@@ -149,6 +149,22 @@ function withoutDrafts(layer: SemanticLayer): SemanticLayer {
 export const loadSemanticLayer = (path: string, catalog: Catalog, opts: LoadOptions = {}): LoadedLayer =>
   parseSemanticLayer(readFileSync(path, 'utf8'), catalog, opts);
 
+/** Return a view of the loaded layer with failing verified-unique joins disabled (11 §2.4). */
+export function withoutDisabledJoins(loaded: LoadedLayer, disabled: ReadonlySet<string>): LoadedLayer {
+  if (disabled.size === 0) return loaded;
+  const names = Object.keys(loaded.layer.entities);
+  const activeJoins = loaded.layer.joins.filter((j) => !disabled.has(j.name));
+  const { paths } = joinPaths(names, activeJoins);
+  const reachable = reachableDimensions(names, paths, loaded.layer.dimensions);
+  return {
+    ...loaded,
+    paths,
+    reachable,
+    allReachable: loaded.allReachable ?? loaded.reachable,
+    disabledJoins: new Set(disabled),
+  };
+}
+
 /** The entity a metric is computed on (a ratio uses its numerator's entity). */
 export function metricEntity(layer: SemanticLayer, m: Metric): string | undefined {
   if (m.type === 'aggregate') return m.entity;

@@ -1,5 +1,12 @@
 import { type Clock, type ProblemCode, Temporal } from '@wingman/shared';
-import { boundValue, type DateOrder, resolveTimeRange } from './calendar.js';
+import {
+  boundValue,
+  type DateOrder,
+  previousPeriod,
+  rangeLabel,
+  resolveTimeRange,
+  samePeriodLastYear,
+} from './calendar.js';
 import { metricEntity, timeColumn } from './load.js';
 import type { LoadedLayer, PlannerQuery, RequestFilter, ResolvedTime, ValidatedRequest } from './types.js';
 import { matchValue } from './values.js';
@@ -53,6 +60,13 @@ export async function validateRequest(
   ]) {
     if (reach.has(d)) continue;
     const dim = layer.dimensions[d]!.label.toLowerCase();
+    if (loaded.allReachable?.get(base)?.has(d))
+      return {
+        refuse: {
+          reason: `This needs ${dim}, which is unavailable right now.`,
+          code: 'DIMENSION_UNREACHABLE',
+        },
+      };
     return {
       refuse: {
         reason: `${first.label} can't be ${verb} by ${dim}, because ${base} records aren't linked to ${plural(dim)}.`,
@@ -119,17 +133,22 @@ export async function validateRequest(
     filters.push({ dimension: f.dimension, op: f.op === 'eq' && values.length > 1 ? 'in' : f.op, values });
   }
 
-  // 4. Time
+  // 4. Time & compare-to (11 §6.5)
   const tc = timeColumn(loaded, base);
   const nonTime = metrics.find((m) => !m.timeBased);
-  if (nonTime && (q.timeRange !== null || q.timeGrain !== null))
+  if (nonTime && (q.timeRange !== null || q.timeGrain !== null || q.compare !== null))
     return {
       refuse: {
         reason: `'${nonTime.label}' is a current count and can't be filtered by date.`,
         code: 'REQUEST_INVALID',
       },
     };
+  if (q.compare !== null) {
+    if (q.timeRange === null) return { repair: ['compare requires a non-null timeRange.'] };
+    if (q.timeGrain !== null) return { repair: ['compare cannot be used with timeGrain; set timeGrain to null.'] };
+  }
   let time: ResolvedTime | null = null;
+  let compareTime: ResolvedTime | null = null;
   let timeLabel = nonTime ? 'right now' : 'all time';
   if (q.timeRange && tc) {
     const r = q.timeRange;
@@ -149,6 +168,25 @@ export async function validateRequest(
     };
     timeLabel = res.ok.label;
     notes.push(...res.notes);
+    if (q.compare !== null) {
+      const cmp = q.compare.type === 'previous_period' ? previousPeriod(res.ok) : samePeriodLastYear(res.ok);
+      compareTime = {
+        from: cmp.from.toString(),
+        toExclusive: cmp.toExclusive.toString(),
+        fromParam: boundValue(cmp.from, tc.type, tz),
+        toExclusiveParam: boundValue(cmp.toExclusive, tc.type, tz),
+        label: rangeLabel(cmp.from, cmp.toExclusive.subtract({ days: 1 }), order),
+        columnType: tc.type,
+        kind: res.ok.kind,
+      };
+    }
+  } else if (q.timeRange && !tc && loaded.disabledJoins?.size) {
+    return {
+      refuse: {
+        reason: `This needs ${first.label.toLowerCase()}, which is unavailable right now.`,
+        code: 'DIMENSION_UNREACHABLE',
+      },
+    };
   } else if (!nonTime) notes.push('All available data.');
 
   // 5. Order and limit
@@ -177,6 +215,8 @@ export async function validateRequest(
       time,
       timeLabel,
       timeGrain: q.timeGrain,
+      compare: q.compare,
+      compareTime,
       orderBy,
       limit: q.limit,
       notes,
