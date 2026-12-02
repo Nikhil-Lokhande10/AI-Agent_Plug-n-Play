@@ -248,7 +248,11 @@ Briefs: `docs/build/10-M2-START-HERE.md`, `11-M2-CONTRACTS-V2.md`, `12-M2-ONBOAR
 - **Provenance** carries `sourceId` and `layerId`; audit payloads carry `sourceId`, `layerId`, `layerVersion`.
 - **Bug found and fixed:** `Broker.run` threw synchronously on a missing/extra tenant key instead of rejecting; it is `async` now (the existing refusal test caught it).
 - **Gate:** typecheck, lint and all workspace tests green; the **Milestone 1 scripted eval is still 100%** with 0 cross-tenant options on the sources-based core.
-- **Still open in 11 §4 (next):** reader-role check v2 codes (RLS_MISSING, VIEW_BYPASSES_RLS, MATVIEW_TENANT_DATA, PARTITION_EXPOSED, UNSUPPORTED_RELATION, GLOBAL_TABLE_UNDECLARED; warnings GUARD_POLICY_MISSING, EXTRA_GRANTS) and the multi-source isolation tests (11 §11.2–11.4).
+- **Reader-role check v2 (11 §4.4)** in `packages/broker/src/role.ts`, on top of every 01 §10.3 check: `UNSUPPORTED_RELATION` (foreign tables and any relkind other than r/p/v/m), `VIEW_BYPASSES_RLS`, `MATVIEW_TENANT_DATA`, `PARTITION_EXPOSED` (recursive over `pg_inherits`), `GLOBAL_TABLE_UNDECLARED` (a tenant entity with no RLS at all; `RLS_MISSING` is reported with it), and the warnings `GUARD_POLICY_MISSING` and `EXTRA_GRANTS` (warnings now start with their code). A single-tenant source skips the RLS rows (nothing is `tenantScoped`) and keeps the privilege checks. Each code has a test on throwaway objects (`packages/broker/test/role.int.test.ts`); the foreign-table case ran (`postgres_fdw` ships in `postgres:18-alpine`).
+- **Demo findings from the new check (warnings, not blocking):** every demo tenant table lacks a RESTRICTIVE guard policy (`GUARD_POLICY_MISSING`, 12 §2.8), and `wingman_reader` can SELECT `ops.operators`, which the layer does not use (`EXTRA_GRANTS`). Left as they are; the generated RLS script of Step 3 should add the guard policies.
+- **`WINGMAN_SOURCE_POOL_MAX`** (default 5, 1..100): pool size per source; pools connect on first use.
+- **Multi-source tests (11 §11.2 multi-source, §11.3 the first four bullets, §11.4)** in `apps/core/test/multi-source.int.test.ts`: the demo source plus a single-tenant source in a second database; `/health` lists both; the single-source tenant gets its answer with its own provenance; the same question from krishi gets the demo answer; a metric of the other source is refused; clarification options and allowed values come only from the tenant's own source; a single-source broker refuses a tenant key. Binding refusals (single source bound twice, wrong key type) are in `sources.test.ts`. Few-shot values (an 11 §11.4 surface) are tested when few-shot synthesis lands (Step 2). The compare-through-SSE e2e bullet waits for compare (Step 2).
+- **11 §4 is complete.** Gate: typecheck, lint, **317 tests green**, Milestone 1 scripted eval 100% with 0 cross-tenant options.
 
 ### Tests changed because a contract changed (part 2)
 
@@ -257,3 +261,4 @@ Briefs: `docs/build/10-M2-START-HERE.md`, `11-M2-CONTRACTS-V2.md`, `12-M2-ONBOAR
 8. `config.test.ts`: asserts `deployDir` instead of `semanticLayerPath`; the statement-timeout case moved to the source schema.
 9. `core.int.test.ts`: `/health` shape (`checks.sources`), provenance `source` is the source id `demo-ops`.
 10. Pack JSON Schemas regenerated: provenance gained `sourceId` and `layerId` (the stale files made every eval item fail with `TOOL_OUTPUT_INVALID` until regenerated).
+11. `role.int.test.ts`: disabling RLS on a tenant table now also reports `GLOBAL_TABLE_UNDECLARED` (11 §4.4).

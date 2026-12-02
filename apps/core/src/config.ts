@@ -26,6 +26,7 @@ const EnvSchema = Type.Object({
   WINGMAN_LLM_API_KEY: Type.Optional(Type.String()),
   WINGMAN_LLM_STRUCTURED: Type.Optional(Type.Union([Type.Literal('json_schema'), Type.Literal('json_object')])),
   WINGMAN_ROW_CAP: Type.Optional(Int),
+  WINGMAN_SOURCE_POOL_MAX: Type.Optional(Int),
   WINGMAN_DEPLOY_DIR: Type.Optional(Type.String({ minLength: 1 })),
   WINGMAN_FIXED_NOW: Type.Optional(Type.String()),
   WINGMAN_STORE_QUESTION_TEXT: Type.Optional(Bool),
@@ -54,6 +55,7 @@ export interface CoreConfig {
   };
   /** Hard ceiling over every source's row cap. */
   rowCap: number;
+  sourcePoolMax: number;
   /** The environment, for each source's connection.urlEnv. */
   env: Record<string, string | undefined>;
   clock: Clock;
@@ -104,6 +106,8 @@ export function loadConfig(env: Record<string, string | undefined>): CoreConfig 
   }
   const rowCap = Number(e.WINGMAN_ROW_CAP ?? 10_000);
   if (rowCap < 1 || rowCap > 100_000) fail('WINGMAN_ROW_CAP must be 1..100000');
+  const sourcePoolMax = Number(e.WINGMAN_SOURCE_POOL_MAX ?? 5);
+  if (sourcePoolMax < 1 || sourcePoolMax > 100) fail('WINGMAN_SOURCE_POOL_MAX must be 1..100');
 
   return {
     devMode,
@@ -123,6 +127,7 @@ export function loadConfig(env: Record<string, string | undefined>): CoreConfig 
       structured: e.WINGMAN_LLM_STRUCTURED ?? 'json_schema',
     },
     rowCap,
+    sourcePoolMax,
     env: { ...env },
     clock,
     storeQuestionText: (e.WINGMAN_STORE_QUESTION_TEXT ?? (devMode ? 'true' : 'false')) === 'true',

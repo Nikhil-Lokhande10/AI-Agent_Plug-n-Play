@@ -25,12 +25,12 @@ const types = {
     parsers[oid] ?? (pg.types.getTypeParser as (o: number, f?: string) => (v: string) => unknown)(oid, format),
 };
 
-/** One pool for the data database, logging in as the read-only reader role (01 §10.1). */
-export function createDataPool(url: string): pg.Pool {
+/** One pool per data source, logging in as the read-only reader role (01 §10.1); connects on first use. */
+export function createDataPool(url: string, max = 5): pg.Pool {
   return new pg.Pool({
     connectionString: url,
     application_name: 'wingman-broker',
-    max: 10,
+    max,
     connectionTimeoutMillis: 5000,
     types: types as unknown as pg.CustomTypesConfig,
   });

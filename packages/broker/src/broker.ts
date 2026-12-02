@@ -18,6 +18,8 @@ export interface BrokerOptions {
   maxCost?: number | null;
   /** Hard ceiling on rows returned to any caller (WINGMAN_ROW_CAP). */
   rowCap?: number;
+  /** Pool size (WINGMAN_SOURCE_POOL_MAX, 11 §4.2). */
+  poolMax?: number;
   clock: Clock;
   logger?: Logger;
 }
@@ -28,7 +30,7 @@ export class Broker {
   readonly #values = new Map<string, { at: number; value: AllowedValues }>();
 
   constructor(readonly opts: BrokerOptions) {
-    this.pool = createDataPool(opts.url);
+    this.pool = createDataPool(opts.url, opts.poolMax);
   }
 
   /** shared_rls needs the tenant's key; a single-tenant source takes none (11 §4.1). */

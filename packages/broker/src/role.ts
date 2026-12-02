@@ -6,8 +6,8 @@ const qualified = (t: { schema: string; table: string }) =>
   `"${t.schema.replace(/"/g, '""')}"."${t.table.replace(/"/g, '""')}"`;
 
 /**
- * 01 §10.3: refuse to run with a reader role that could bypass isolation or write.
- * Every check runs as the reader itself.
+ * 01 §10.3 + 11 §4.4: refuse to run with a reader role that could bypass isolation or write.
+ * Every check runs as the reader itself. Warnings start with their code.
  */
 export async function checkReaderRole(pool: pg.Pool, tables: TableRef[]): Promise<RoleCheckResult> {
   const failures: RoleCheckResult['failures'] = [];
@@ -59,14 +59,71 @@ export async function checkReaderRole(pool: pg.Pool, tables: TableRef[]): Promis
     for (const o of owned.rows)
       if (!o.forced) fail('ROLE_OWNS_TABLE', `the reader owns ${o.s}.${o.t} without FORCE ROW LEVEL SECURITY`);
 
+    // 11 §4.4: relation kinds, RLS, views, materialized views, partitions. `tenantScoped` is only
+    // ever true on a shared_rls source, so a single-tenant source skips every RLS row.
     const scoped = tables.filter((t) => t.tenantScoped);
-    for (const t of scoped) {
-      const r = await c.query(
-        'SELECT relrowsecurity AS e, relforcerowsecurity AS f FROM pg_class WHERE oid = $1::regclass',
+    for (const t of tables) {
+      const name = `${t.schema}.${t.table}`;
+      const r = (
+        await c.query(
+          `SELECT relkind AS k, relrowsecurity AS e, relforcerowsecurity AS f, coalesce(reloptions, '{}') AS o
+           FROM pg_class WHERE oid = $1::regclass`,
+          [qualified(t)],
+        )
+      ).rows[0] as { k: string; e: boolean; f: boolean; o: string[] } | undefined;
+      if (!r) continue; // the layer loader already reported a missing table
+      if (!['r', 'p', 'v', 'm'].includes(r.k)) {
+        fail(
+          'UNSUPPORTED_RELATION',
+          `${name} is a relation of kind "${r.k}" (only tables, partitioned tables and views)`,
+        );
+        continue;
+      }
+      if (!t.tenantScoped) continue;
+      if (r.k === 'v') {
+        if (!r.o.some((x) => /^security_invoker=(true|on|1)$/i.test(x)))
+          fail('VIEW_BYPASSES_RLS', `${name} is a view without security_invoker=true, so it reads as its owner`);
+        continue;
+      }
+      if (r.k === 'm') {
+        fail('MATVIEW_TENANT_DATA', `${name} is a materialized view; it cannot carry row-level security`);
+        continue;
+      }
+      if (!r.e)
+        fail('GLOBAL_TABLE_UNDECLARED', `${name} has no RLS; mark it tenantScope: global if it holds no tenant data`);
+      if (!r.e || !r.f) fail('RLS_MISSING', `${name} needs RLS enabled and forced`);
+      if (r.k === 'p') {
+        const parts = await c.query(
+          `WITH RECURSIVE p(oid) AS (SELECT inhrelid FROM pg_inherits WHERE inhparent = $1::regclass
+             UNION SELECT i.inhrelid FROM pg_inherits i JOIN p ON i.inhparent = p.oid)
+           SELECT n.nspname AS s, c.relname AS t FROM p JOIN pg_class c ON c.oid = p.oid JOIN pg_namespace n ON n.oid = c.relnamespace
+           WHERE has_table_privilege(current_user, c.oid, 'SELECT') AND NOT (c.relrowsecurity AND c.relforcerowsecurity)`,
+          [qualified(t)],
+        );
+        for (const x of parts.rows)
+          fail('PARTITION_EXPOSED', `partition ${x.s}.${x.t} of ${name} is readable and lacks forced RLS`);
+      }
+      const guard = await c.query(
+        `SELECT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = $1::regclass AND NOT p.polpermissive
+           AND p.polcmd IN ('r', '*')
+           AND (0 = ANY (p.polroles) OR EXISTS (SELECT 1 FROM unnest(p.polroles) AS r(oid) WHERE pg_has_role(current_user, r.oid, 'MEMBER')))) AS g`,
         [qualified(t)],
       );
-      if (!r.rows[0]?.e || !r.rows[0]?.f) fail('RLS_MISSING', `${t.schema}.${t.table} needs RLS enabled and forced`);
+      if (!guard.rows[0]?.g)
+        warnings.push(`GUARD_POLICY_MISSING: ${name} has no RESTRICTIVE SELECT policy that applies to the reader`);
     }
+    const used = new Set(tables.map((t) => `${t.schema}.${t.table}`));
+    const readable = await c.query(
+      `SELECT n.nspname AS s, c.relname AS t FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') AND NOT c.relispartition
+         AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_%'
+         AND has_table_privilege(current_user, c.oid, 'SELECT') ORDER BY 1, 2`,
+    );
+    const extra = readable.rows.map((x) => `${x.s}.${x.t}`).filter((x) => !used.has(x));
+    if (extra.length > 0)
+      warnings.push(
+        `EXTRA_GRANTS: the reader can SELECT ${extra.length} table(s) the layer does not use: ${extra.join(', ')}`,
+      );
     if (scoped[0]) {
       await c.query('BEGIN READ ONLY');
       try {

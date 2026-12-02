@@ -60,6 +60,7 @@ export async function createCore(
         tenancy: sc.layer.tenancy,
         timeoutMs: sc.limits.statementTimeoutMs,
         maxCost: sc.limits.maxCost,
+        poolMax: config.sourcePoolMax,
         rowCap: config.rowCap, // global hard ceiling; the per-answer cap is the source's limits.rowCap
         clock: config.clock,
         logger,

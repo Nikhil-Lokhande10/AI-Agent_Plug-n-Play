@@ -24,6 +24,7 @@ describe('loadConfig (02 §7.1 Config)', () => {
     expect(c.packs).toEqual(['sql', 'charts']);
     expect(c.deployDir.replace(/\\/g, '/')).toMatch(/deploy\/dev$/);
     expect(c.storeQuestionText).toBe(true);
+    expect(c.sourcePoolMax).toBe(5);
   });
 
   it('a missing model with a non-scripted provider → CONFIG_INVALID', () => {
@@ -54,6 +55,7 @@ describe('loadConfig (02 §7.1 Config)', () => {
   it('rejects malformed values', () => {
     expect(code({ ...base, WINGMAN_CORE_DB_URL: 'mysql://x' })).toBe('CONFIG_INVALID');
     expect(code({ ...base, WINGMAN_HTTP_PORT: 'abc' })).toBe('CONFIG_INVALID');
+    expect(code({ ...base, WINGMAN_SOURCE_POOL_MAX: '0' })).toBe('CONFIG_INVALID');
     expect(code({ ...base, WINGMAN_LLM_PROVIDER: 'gpt' })).toBe('CONFIG_INVALID');
   });
 });
