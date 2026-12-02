@@ -39,13 +39,21 @@ export async function runReadOnly(pool: pg.Pool, q: ReadOnlyQuery, logger?: Logg
     await client.query(`SET LOCAL lock_timeout = '1000ms'`);
     await client.query(`SET LOCAL idle_in_transaction_session_timeout = '${timeout * 2}ms'`);
     if (q.tenant) await client.query('SELECT set_config($1, $2, true)', [q.tenant.setting, q.tenant.key]);
+    let explainCost: number | null = null;
     if (q.maxCost != null) {
       const plan = await client.query<{ 'QUERY PLAN': [{ Plan: { 'Total Cost': number } }] }>(
         `EXPLAIN (FORMAT JSON) ${q.sql}`,
         q.params,
       );
-      if ((plan.rows[0]?.['QUERY PLAN'][0]?.Plan['Total Cost'] ?? 0) > q.maxCost)
-        throw new WingmanError('QUERY_TOO_EXPENSIVE', 'the query is estimated to be too expensive');
+      explainCost = plan.rows[0]?.['QUERY PLAN'][0]?.Plan['Total Cost'] ?? 0;
+      if (explainCost > q.maxCost) {
+        const err = new WingmanError(
+          'QUERY_TOO_EXPENSIVE',
+          'This question would read too much data. Try a shorter period or add a filter.',
+        ) as WingmanError & { explainCost?: number };
+        err.explainCost = explainCost;
+        throw err;
+      }
     }
     const r = await client.query<CellValue[]>({
       text: `SELECT * FROM (${q.sql}) AS q LIMIT ${cap + 1}`,
@@ -55,7 +63,14 @@ export async function runReadOnly(pool: pg.Pool, q: ReadOnlyQuery, logger?: Logg
     await client.query('COMMIT');
     const truncated = r.rows.length > cap;
     const rows = truncated ? r.rows.slice(0, cap) : r.rows;
-    return { fields: r.fields.map((f) => f.name), rows, rowCount: rows.length, truncated, ms: monotonicMs() - started };
+    return {
+      fields: r.fields.map((f) => f.name),
+      rows,
+      rowCount: rows.length,
+      truncated,
+      ms: monotonicMs() - started,
+      explainCost,
+    };
   } catch (e) {
     await client.query('ROLLBACK').catch((re: Error) => {
       broken = re;

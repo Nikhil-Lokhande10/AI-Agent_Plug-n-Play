@@ -1,4 +1,4 @@
-import { bigserial, char, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigserial, char, doublePrecision, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 // wingman_core (01 §18). RLS on the core DB itself is a Milestone 2 item: every core query filters by tenant_id.
 export const wingman = pgSchema('wingman');
@@ -55,6 +55,7 @@ export const runs = wingman.table('runs', {
   validatedRequest: jsonb('validated_request'),
   sqlDigest: text('sql_digest'),
   rowCount: integer('row_count'),
+  explainCost: doublePrecision('explain_cost'),
   timings: jsonb('timings'),
   llm: jsonb('llm'),
   createdAt: ts('created_at').notNull(),

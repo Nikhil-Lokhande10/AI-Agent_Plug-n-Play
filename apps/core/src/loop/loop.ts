@@ -2,6 +2,7 @@ import { appendAudit } from '@wingman/audit';
 import type { ChatModel } from '@wingman/llm';
 import { invokeTool, type ToolContext } from '@wingman/pack-kit';
 import {
+  assertModelAllowed,
   type Clock,
   type Dataset,
   type Logger,
@@ -55,6 +56,7 @@ export interface LoopDeps {
   datasets: DatasetCache<Dataset>;
   storeQuestionText: boolean;
   runTimeoutMs?: number;
+  llmConfig?: { baseUrl: string; localHosts: string[] };
 }
 
 /** 01 §13: one message in, a stream of result blocks out. */
@@ -106,6 +108,16 @@ export async function* handleMessage(
     const source = deps.sources.get(identity.tenant.sourceId);
     if (!source?.loaded || source.status === 'down')
       throw new WingmanError('SOURCE_UNAVAILABLE', 'the data source for this organisation is unavailable');
+    if (deps.llmConfig) {
+      assertModelAllowed({
+        provider: model.provider,
+        baseUrl: deps.llmConfig.baseUrl,
+        allowRemoteModels: source.config.allowRemoteModels,
+        confidential: source.config.confidential,
+        extraAllowedHosts: deps.llmConfig.localHosts,
+        context: `source "${source.config.id}" at runtime`,
+      });
+    }
     Object.assign(audit, {
       sourceId: source.config.id,
       layerId: source.loaded.layer.id,
@@ -243,6 +255,8 @@ export async function* handleMessage(
     await finish(outcome, p.output, p.outcome.kind === 'query' ? p.outcome.request : null);
     yield { event: 'run.completed', data: { runId, outcome, timings, llm } };
   } catch (e) {
+    const errCost = (e as { explainCost?: number }).explainCost;
+    if (typeof errCost === 'number') audit.explainCost = errCost;
     const problem = toProblem(e);
     log.error({ code: problem.code, ...(log.isLevelEnabled('debug') ? { stack: (e as Error).stack } : {}) }, 'error');
     timings.totalMs = Math.round(monotonicMs() - started);
@@ -268,6 +282,7 @@ export async function* handleMessage(
         validatedRequest: validated as object | null,
         sqlDigest: (audit.sqlDigest as string | undefined) ?? null,
         rowCount: (audit.rowCount as number | undefined) ?? null,
+        explainCost: (audit.explainCost as number | undefined | null) ?? null,
         timings,
         llm,
         finishedAt: deps.clock.now().toString(),

@@ -456,6 +456,7 @@
                       "TOOL_OUTPUT_INVALID",
                       "AUDIT_WRITE_FAILED",
                       "LIMIT_EXCEEDED",
+                      "REMOTE_MODEL_FORBIDDEN",
                       "INTERNAL"
                     ]
                   },

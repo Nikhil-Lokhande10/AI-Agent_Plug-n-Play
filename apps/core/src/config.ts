@@ -1,6 +1,14 @@
 import { existsSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { ajvMessages, type Clock, createAjv, fixedClock, systemClock, WingmanError } from '@wingman/shared';
+import {
+  ajvMessages,
+  type Clock,
+  createAjv,
+  fixedClock,
+  parseLocalModelHosts,
+  systemClock,
+  WingmanError,
+} from '@wingman/shared';
 import Type, { type Static } from 'typebox';
 
 const Bool = Type.Union([Type.Literal('true'), Type.Literal('false')]);
@@ -25,6 +33,7 @@ const EnvSchema = Type.Object({
   WINGMAN_LLM_MODEL: Type.Optional(Type.String()),
   WINGMAN_LLM_API_KEY: Type.Optional(Type.String()),
   WINGMAN_LLM_STRUCTURED: Type.Optional(Type.Union([Type.Literal('json_schema'), Type.Literal('json_object')])),
+  WINGMAN_LOCAL_MODEL_HOSTS: Type.Optional(Type.String()),
   WINGMAN_ROW_CAP: Type.Optional(Int),
   WINGMAN_SOURCE_POOL_MAX: Type.Optional(Int),
   WINGMAN_DEPLOY_DIR: Type.Optional(Type.String({ minLength: 1 })),
@@ -52,6 +61,7 @@ export interface CoreConfig {
     model: string;
     apiKey: string;
     structured: 'json_schema' | 'json_object';
+    localHosts: string[];
   };
   /** Hard ceiling over every source's row cap. */
   rowCap: number;
@@ -125,6 +135,7 @@ export function loadConfig(env: Record<string, string | undefined>): CoreConfig 
       model: e.WINGMAN_LLM_MODEL ?? 'scripted',
       apiKey: e.WINGMAN_LLM_API_KEY ?? '',
       structured: e.WINGMAN_LLM_STRUCTURED ?? 'json_schema',
+      localHosts: parseLocalModelHosts(e.WINGMAN_LOCAL_MODEL_HOSTS),
     },
     rowCap,
     sourcePoolMax,

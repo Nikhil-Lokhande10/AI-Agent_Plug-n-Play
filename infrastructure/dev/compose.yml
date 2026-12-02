@@ -26,6 +26,23 @@ services:
     volumes:
       - ollama:/root/.ollama
 
+  # 12 §4.1: isolated database service for confidential dump trials (start explicitly with `--profile trial`).
+  trial-pg:
+    profiles: [trial]
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: ${WINGMAN_TRIAL_DB_PASSWORD:-trialpass}
+    ports:
+      - "127.0.0.1:${WINGMAN_TRIAL_PG_PORT:-55433}:5432"
+    volumes:
+      - wingman-trial-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
 volumes:
   pgdata:
   ollama:
+  wingman-trial-data:

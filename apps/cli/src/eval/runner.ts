@@ -157,8 +157,11 @@ export async function runEval(opts: EvalOptions): Promise<EvalRun> {
         if (ev.event === 'run.failed') r.problemCode = ev.data.problem.code;
       }
       const ctx = await loadContext(deps.db, cid, id.tenant.id);
-      if (r.outcome === 'answered' && ctx?.lastDatasetId)
-        r.rows = deps.datasets.get(id.tenant.id, cid, ctx.lastDatasetId)?.rows ?? null;
+      if (r.outcome === 'answered' && ctx?.lastDatasetId) {
+        const ds = deps.datasets.get(id.tenant.id, cid, ctx.lastDatasetId);
+        r.rows = ds?.rows ?? null;
+        r.columns = ds?.columns.map((c) => c.label) ?? null;
+      }
       if (runId)
         r.plannerOutput =
           (await deps.db.select({ p: schema.runs.plannerOutput }).from(schema.runs).where(eq(schema.runs.id, runId)))[0]
@@ -290,6 +293,7 @@ export async function runEval(opts: EvalOptions): Promise<EvalRun> {
         }
       }),
     );
+    const primarySourceCfg = deps.sources.get(primarySourceId)?.config;
     const llm = config.llm;
     return {
       results,
@@ -299,6 +303,8 @@ export async function runEval(opts: EvalOptions): Promise<EvalRun> {
         model: model.model,
         baseUrlHost: opts.provider === 'scripted' ? '-' : new URL(llm.baseUrl).host,
         fingerprint: live.map((f) => `${f.t}:${f.n}:${f.h.slice(0, 8)}`).join(' '),
+        sourceId: primarySourceId,
+        confidential: primarySourceCfg?.confidential ?? false,
         semanticLayerVersion: loaded.layer.version,
         repeat: opts.repeat,
         clock: golden.clock,

@@ -109,6 +109,7 @@ export const queryMetric: ToolHandler = async (input, ctx) => {
       rowCount: r.rowCount,
       truncated: r.truncated,
       queryMs: Math.round(r.ms),
+      explainCost: r.explainCost ?? null,
     },
   };
 };

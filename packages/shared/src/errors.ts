@@ -19,6 +19,7 @@ export const PROBLEM_CODES = [
   'TOOL_OUTPUT_INVALID',
   'AUDIT_WRITE_FAILED',
   'LIMIT_EXCEEDED',
+  'REMOTE_MODEL_FORBIDDEN',
   'INTERNAL',
 ] as const;
 
@@ -55,6 +56,7 @@ const META: Record<ProblemCode, [status: number, title: string]> = {
   TOOL_OUTPUT_INVALID: [500, 'A tool returned invalid output'],
   AUDIT_WRITE_FAILED: [500, 'The audit log could not be written'],
   LIMIT_EXCEEDED: [409, 'A limit was exceeded'],
+  REMOTE_MODEL_FORBIDDEN: [403, 'Remote model is forbidden'],
   INTERNAL: [500, 'Internal error'],
 };
 

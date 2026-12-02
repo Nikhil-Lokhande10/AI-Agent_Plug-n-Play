@@ -24,6 +24,7 @@ export interface TurnRun {
   outcome: Outcome;
   problemCode: string | null;
   rows: unknown[][] | null;
+  columns?: string[] | null;
   options: string[];
   sql: string | null;
   plannerOutput: unknown;
@@ -56,6 +57,8 @@ export interface EvalRun {
     model: string;
     baseUrlHost: string;
     fingerprint: string;
+    sourceId?: string;
+    confidential?: boolean;
     semanticLayerVersion: string;
     repeat: number;
     clock: string;

@@ -15,6 +15,13 @@
       "when": 1796189849475,
       "tag": "0001_tenant_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796234400000,
+      "tag": "0002_explain_cost",
+      "breakpoints": true
     }
   ]
 }

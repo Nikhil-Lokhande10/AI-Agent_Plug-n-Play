@@ -117,17 +117,98 @@ function gitCommit(): string {
   }
 }
 
-/** 02 §6: reports/eval-<UTC>-<provider>-<model>.{json,md}. */
+/** Count cells that differ between expected and actual row matrices (11 §10.4). */
+export function countDifferingCells(expected: unknown[][] | null, actual: unknown[][] | null): number {
+  const e = expected ?? [];
+  const a = actual ?? [];
+  const rows = Math.max(e.length, a.length);
+  let diff = 0;
+  for (let r = 0; r < rows; r++) {
+    const er = e[r] ?? [];
+    const ar = a[r] ?? [];
+    const cols = Math.max(er.length, ar.length);
+    for (let c = 0; c < cols; c++) {
+      if (JSON.stringify(er[c]) !== JSON.stringify(ar[c])) diff++;
+    }
+  }
+  return diff;
+}
+
+function redactRequestShape(req: unknown): unknown {
+  if (!req || typeof req !== 'object') return req;
+  const r = req as Record<string, unknown>;
+  const target = r.query && typeof r.query === 'object' ? (r.query as Record<string, unknown>) : r;
+  const filters = Array.isArray(target.filters)
+    ? target.filters.map((f: Record<string, unknown>) => ({
+        dimension: f.dimension,
+        op: f.op,
+        valueCount: Array.isArray(f.values) ? f.values.length : 0,
+      }))
+    : undefined;
+  return {
+    ...(r.kind !== undefined ? { kind: r.kind } : {}),
+    metrics: target.metrics,
+    dimensions: target.dimensions,
+    ...(filters !== undefined ? { filters } : {}),
+    timeRange: target.timeRange,
+    timeGrain: target.timeGrain,
+    compare: target.compare,
+    orderBy: target.orderBy,
+    limit: target.limit,
+  };
+}
+
+/** 11 §10.4: redact all cell values and option lists before serializing a confidential eval run. */
+export function redactEvalRun(run: EvalRun): EvalRun {
+  return {
+    ...run,
+    calls: [],
+    results: run.results.map((r) => ({
+      ...r,
+      expectedRequest: redactRequestShape(r.expectedRequest),
+      expectedRows: null,
+      leaks: [],
+      run: {
+        ...r.run,
+        rows: null,
+        options: [],
+        plannerOutput: redactRequestShape(r.run.plannerOutput),
+      },
+    })),
+  };
+}
+
+/** 02 §6 + 11 §10.4: reports/eval-... or reports/local/<source>/eval-... for confidential sources. */
 export function writeReports(run: EvalRun, outDir: string): { json: string; md: string; m: Metrics } {
   const m = metrics(run.results);
+  const confidential = Boolean(run.meta.confidential);
+  const effectiveOutDir =
+    confidential && !/[\\/]local([\\/]|$)/.test(outDir)
+      ? join(outDir, 'local', run.meta.sourceId ?? 'confidential')
+      : outDir;
   const now = systemClock.now().toString({ smallestUnit: 'second' });
   const stamp = now.replace(/[-:]/g, '').replace(/Z$/, 'Z');
-  const base = join(outDir, `eval-${stamp}-${run.meta.provider}-${run.meta.model.replace(/[^A-Za-z0-9._-]/g, '_')}`);
-  mkdirSync(outDir, { recursive: true });
+  const base = join(
+    effectiveOutDir,
+    `eval-${stamp}-${run.meta.provider}-${run.meta.model.replace(/[^A-Za-z0-9._-]/g, '_')}`,
+  );
+  mkdirSync(effectiveOutDir, { recursive: true });
   const commit = gitCommit();
+  const payload = confidential ? redactEvalRun(run) : run;
+  const jsonResults = confidential
+    ? payload.results.map((r, idx) => {
+        const raw = run.results[idx]!;
+        return {
+          ...r,
+          expectedRowCount: raw.expectedRows?.length ?? 0,
+          actualRowCount: raw.run.rows?.length ?? 0,
+          differingCells: countDifferingCells(raw.expectedRows, raw.run.rows),
+        };
+      })
+    : payload.results;
   writeFileSync(
     `${base}.json`,
-    `${JSON.stringify({ date: now, commit, meta: run.meta, metrics: m, results: run.results }, null, 2)}\n`,
+    `${JSON.stringify({ date: now, commit, meta: run.meta, metrics: m, results: jsonResults }, null, 2)}\n`,
   );
 
   const inScope = run.results.filter((r) => r.set === 'demo-ops');
@@ -151,16 +232,37 @@ export function writeReports(run: EvalRun, outDir: string): { json: string; md: 
     ...breakdown('tenant', inScope, (r) => r.tenant),
     '## Failures',
     '',
-    ...(failures.length === 0 ? ['None.', ''] : failures.flatMap(failureBlock)),
+    ...(failures.length === 0
+      ? ['None.', '']
+      : failures.flatMap((f) => (confidential ? redactedFailureBlock(f) : failureBlock(f)))),
     '## Leak check',
     '',
     m.crossTenantOptions.length === 0
       ? '0 cross-tenant options.'
-      : m.crossTenantOptions.map((l) => `- ${l}`).join('\n'),
+      : confidential
+        ? `${m.crossTenantOptions.length} cross-tenant option count(s) (redacted).`
+        : m.crossTenantOptions.map((l) => `- ${l}`).join('\n'),
     '',
   ].join('\n');
   writeFileSync(`${base}.md`, md);
   return { json: `${base}.json`, md: `${base}.md`, m };
+}
+
+function redactedFailureBlock(r: ItemResult): string[] {
+  const j = (x: unknown) => JSON.stringify(x);
+  const cols = r.run.columns?.join(', ') || '(none)';
+  const diffCells = countDifferingCells(r.expectedRows, r.run.rows);
+  return [
+    `### ${r.id} (${r.set}, ${r.tenant}, repeat ${r.repeat + 1}) — ${r.status}`,
+    '',
+    `- Question: ${r.question}`,
+    `- Outcome: ${r.run.outcome}${r.run.problemCode ? ` (${r.run.problemCode})` : ''}`,
+    `- Expected shape: \`${j(redactRequestShape(r.expectedRequest))}\``,
+    `- Actual shape: \`${j(redactRequestShape(r.run.plannerOutput))}\``,
+    ...(r.run.sql ? ['', '```sql', r.run.sql, '```'] : []),
+    `- Columns: ${cols} · Expected rows: ${r.expectedRows?.length ?? 0} · Actual rows: ${r.run.rows?.length ?? 0} · Differing cells: ${diffCells}`,
+    '',
+  ];
 }
 
 function failureBlock(r: ItemResult): string[] {

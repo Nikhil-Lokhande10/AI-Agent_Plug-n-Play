@@ -18,6 +18,7 @@ export interface QueryRows {
   rowCount: number;
   truncated: boolean;
   ms: number;
+  explainCost?: number | null;
 }
 export type AllowedValues = { open: true } | { open: false; values: string[] };
 export interface RoleCheckResult {

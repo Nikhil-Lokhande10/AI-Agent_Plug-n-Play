@@ -35,7 +35,7 @@ import {
   parseLayerShape,
   synthesizeFewShots,
 } from '@wingman/semantic';
-import { type Catalog, systemClock, WingmanError } from '@wingman/shared';
+import { assertModelAllowed, type Catalog, parseLocalModelHosts, systemClock, WingmanError } from '@wingman/shared';
 import pg from 'pg';
 import { parse, stringify } from 'yaml';
 
@@ -354,10 +354,19 @@ export async function layerDraftCommand(
   });
 
   if (opts.labelWith) {
+    const baseUrl = opts.baseUrl ?? process.env.WINGMAN_LLM_BASE_URL ?? 'http://127.0.0.1:11434';
+    assertModelAllowed({
+      provider: opts.labelWith,
+      baseUrl,
+      allowRemoteModels: sc.confidential ? false : sc.allowRemoteModels,
+      confidential: sc.confidential,
+      extraAllowedHosts: parseLocalModelHosts(process.env.WINGMAN_LOCAL_MODEL_HOSTS),
+      context: `layer draft --label-with for source "${id}"`,
+    });
     const model = createChatModel({
       provider: opts.labelWith,
       model: opts.model ?? process.env.WINGMAN_LLM_MODEL ?? 'qwen2.5:14b',
-      baseUrl: opts.baseUrl ?? process.env.WINGMAN_LLM_BASE_URL ?? 'http://127.0.0.1:11434',
+      baseUrl,
       apiKey: process.env.WINGMAN_LLM_API_KEY,
     });
     const labelled = await labelDraftWithModel(draft, catalog, model);

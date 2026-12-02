@@ -2,7 +2,7 @@ import { Broker } from '@wingman/broker';
 import { type ChatModel, createChatModel } from '@wingman/llm';
 import { compileVerifyUnique, type LoadedLayer, layerSchemas, layerTables, loadSemanticLayer } from '@wingman/semantic';
 import type { DestinationStream } from '@wingman/shared';
-import { createLogger, type Dataset, type Logger, toProblem, WingmanError } from '@wingman/shared';
+import { assertModelAllowed, createLogger, type Dataset, type Logger, toProblem, WingmanError } from '@wingman/shared';
 import type { CoreConfig } from './config.js';
 import { DatasetCache } from './context/index.js';
 import { createCoreDb, migrateCore, upsertTenants } from './db/index.js';
@@ -47,8 +47,19 @@ export async function createCore(
     await corePool.end();
   };
   try {
-    await migrateCore(db);
     const deployment = loadDeployment(config.deployDir, config.home);
+    const activeProvider = opts.model?.provider ?? config.llm.provider;
+    for (const sc of deployment.sources.values()) {
+      assertModelAllowed({
+        provider: activeProvider,
+        baseUrl: config.llm.baseUrl,
+        allowRemoteModels: sc.allowRemoteModels,
+        confidential: sc.confidential,
+        extraAllowedHosts: config.llm.localHosts,
+        context: `source "${sc.id}" at startup`,
+      });
+    }
+    await migrateCore(db);
     if (config.devMode) await upsertTenants(db, deployment.tenants);
     const registry = await loadRegistry(config.packs, config.home, { charts: {} });
 
@@ -146,6 +157,10 @@ export async function createCore(
       logger,
       datasets: new DatasetCache<Dataset>(),
       storeQuestionText: config.storeQuestionText,
+      llmConfig: {
+        baseUrl: config.llm.baseUrl,
+        localHosts: config.llm.localHosts,
+      },
       identity: new DevIdentityResolver(db),
       devMode: config.devMode,
       tenants: deployment.tenants,
