@@ -4,7 +4,7 @@
 version: 1
 clock: "2026-11-15T10:00:00+05:30"
 semanticLayer: deploy/dev/semantic/demo-ops.yaml
-semanticLayerVersion: "2026-11-26.1"
+semanticLayerVersion: "2026-12-01.1"
 seedFingerprint:
   - { t: flights, n: 6453, h: "adffb02f00372c900d0d62544eed174d", s: "133509.6" }
   - { t: spray_jobs, n: 3683, h: "76670e60193fe3b75e236acd0c99daf4", s: "12507.39" }

@@ -109,7 +109,7 @@
         "grain": {
           "anyOf": [
             {
-              "enum": ["day", "week", "month", "quarter", "year"]
+              "enum": ["day", "week", "month", "quarter", "year", "fiscal_quarter", "fiscal_year"]
             },
             {
               "type": "null"

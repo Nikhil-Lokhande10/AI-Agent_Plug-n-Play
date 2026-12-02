@@ -1,0 +1,699 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`layer migrate and approve (11 §2.6, 12 §2.7) > v1 → v2 is deterministic and matches the committed snapshot 1`] = `
+"schemaVersion: 2
+id: demo-ops
+version: 2026-11-26.1
+label: demo-ops
+description: ""
+dialect: postgresql
+status: draft
+approvedBy: null
+approvedAt: null
+contentHash: null
+calendar:
+  timezone: Asia/Kolkata
+  weekStart: monday
+  fiscalYearStartMonth: 4
+  fiscalYearLabel: start_end
+tenancy:
+  mode: shared_rls
+  setting: app.tenant
+  keyType: uuid
+entities:
+  flights:
+    table:
+      schema: ops
+      name: flights
+    alias: f
+    label: Flights
+    description: ""
+    primaryKey:
+      - id
+    tenantScope: tenant
+    tenantColumn: operator_id
+    baseFilters: []
+    time:
+      column: started_at
+      type: timestamptz
+    status: approved
+  drones:
+    table:
+      schema: ops
+      name: drones
+    alias: d
+    label: Drones
+    description: ""
+    primaryKey:
+      - id
+    tenantScope: tenant
+    tenantColumn: operator_id
+    baseFilters: []
+    time: null
+    status: approved
+  pilots:
+    table:
+      schema: ops
+      name: pilots
+    alias: p
+    label: Pilots
+    description: ""
+    primaryKey:
+      - id
+    tenantScope: tenant
+    tenantColumn: operator_id
+    baseFilters: []
+    time: null
+    status: approved
+  spray_jobs:
+    table:
+      schema: ops
+      name: spray_jobs
+    alias: s
+    label: Spray jobs
+    description: ""
+    primaryKey:
+      - id
+    tenantScope: tenant
+    tenantColumn: operator_id
+    baseFilters: []
+    time:
+      via: flights
+    status: approved
+  incidents:
+    table:
+      schema: ops
+      name: incidents
+    alias: i
+    label: Incidents
+    description: ""
+    primaryKey:
+      - id
+    tenantScope: tenant
+    tenantColumn: operator_id
+    baseFilters: []
+    time:
+      column: occurred_at
+      type: timestamptz
+    status: approved
+  maintenance:
+    table:
+      schema: ops
+      name: maintenance_events
+    alias: m
+    label: Maintenance
+    description: ""
+    primaryKey:
+      - id
+    tenantScope: tenant
+    tenantColumn: operator_id
+    baseFilters: []
+    time:
+      column: performed_on
+      type: date
+    status: approved
+joins:
+  - name: flights_drones
+    from: flights
+    to: drones
+    on:
+      - fromColumn: drone_id
+        toColumn: id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+  - name: flights_pilots
+    from: flights
+    to: pilots
+    on:
+      - fromColumn: pilot_id
+        toColumn: id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+  - name: spray_jobs_flights
+    from: spray_jobs
+    to: flights
+    on:
+      - fromColumn: flight_id
+        toColumn: id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+  - name: incidents_flights
+    from: incidents
+    to: flights
+    on:
+      - fromColumn: flight_id
+        toColumn: id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+  - name: maintenance_drones
+    from: maintenance
+    to: drones
+    on:
+      - fromColumn: drone_id
+        toColumn: id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+metrics:
+  total_flight_count:
+    type: aggregate
+    entity: flights
+    agg: count
+    expr:
+      column: id
+    label: Flights (all statuses)
+    description: "Number of flights of any status: completed, aborted or failed"
+    synonyms:
+      - all flights
+      - flights including aborted
+      - total flights
+    unit: null
+    decimals: 0
+    timeBased: true
+    status: approved
+  flight_count:
+    type: aggregate
+    entity: flights
+    agg: count
+    expr:
+      column: id
+    filters:
+      - column: status
+        op: eq
+        values:
+          - completed
+    label: Completed flights
+    description: Number of completed flights
+    synonyms:
+      - flights
+      - sorties
+      - missions
+      - flights flown
+      - flights done
+    unit: null
+    decimals: 0
+    timeBased: true
+    status: approved
+  aborted_flight_count:
+    type: aggregate
+    entity: flights
+    agg: count
+    expr:
+      column: id
+    filters:
+      - column: status
+        op: eq
+        values:
+          - aborted
+    label: Aborted flights
+    description: Number of flights that were aborted before finishing
+    synonyms:
+      - aborted
+      - abandoned flights
+      - cut-short flights
+    unit: null
+    decimals: 0
+    timeBased: true
+    status: approved
+  abort_rate_pct:
+    type: ratio
+    numerator: aborted_flight_count
+    denominator: total_flight_count
+    multiplyBy: 100
+    label: Abort rate
+    description: Aborted flights as a percentage of all flights
+    synonyms:
+      - share of aborted flights
+      - percentage aborted
+      - abort percentage
+    unit: "%"
+    decimals: 1
+    timeBased: true
+    status: approved
+  flight_hours:
+    type: aggregate
+    entity: flights
+    agg: sum
+    expr:
+      column: duration_min
+    filters:
+      - column: status
+        op: eq
+        values:
+          - completed
+    scale:
+      divideBy: 60
+    label: Flight hours
+    description: Total duration of completed flights, in hours
+    synonyms:
+      - flying hours
+      - airtime
+      - hours flown
+      - hours
+    unit: h
+    decimals: 1
+    timeBased: true
+    status: approved
+  avg_flight_duration_min:
+    type: aggregate
+    entity: flights
+    agg: avg
+    expr:
+      column: duration_min
+    filters:
+      - column: status
+        op: eq
+        values:
+          - completed
+    label: Average flight duration
+    description: Average duration of a completed flight, in minutes
+    synonyms:
+      - average flight time
+      - mean duration
+      - average duration
+    unit: min
+    decimals: 1
+    timeBased: true
+    status: approved
+  distance_km:
+    type: aggregate
+    entity: flights
+    agg: sum
+    expr:
+      column: distance_km
+    filters:
+      - column: status
+        op: eq
+        values:
+          - completed
+    label: Distance flown
+    description: Total distance of completed flights, in kilometres
+    synonyms:
+      - kilometres flown
+      - km flown
+      - distance
+    unit: km
+    decimals: 1
+    timeBased: true
+    status: approved
+  pilot_count:
+    type: aggregate
+    entity: flights
+    agg: count_distinct
+    expr:
+      column: pilot_id
+    filters:
+      - column: status
+        op: eq
+        values:
+          - completed
+    label: Pilots who flew
+    description: Number of different pilots with at least one completed flight
+    synonyms:
+      - active pilots
+      - number of pilots
+      - pilots flying
+    unit: null
+    decimals: 0
+    timeBased: true
+    status: approved
+  sprayed_area_ha:
+    type: aggregate
+    entity: spray_jobs
+    agg: sum
+    expr:
+      column: sprayed_area_ha
+    label: Sprayed area
+    description: Total area sprayed, including overlaps, in hectares
+    synonyms:
+      - area sprayed
+      - hectares sprayed
+      - spray area
+    unit: ha
+    decimals: 2
+    timeBased: true
+    status: approved
+  planned_area_ha:
+    type: aggregate
+    entity: spray_jobs
+    agg: sum
+    expr:
+      column: planned_area_ha
+    label: Planned spray area
+    description: Total area planned for spraying, in hectares
+    synonyms:
+      - planned area
+      - target area
+    unit: ha
+    decimals: 2
+    timeBased: true
+    status: approved
+  overlap_area_ha:
+    type: aggregate
+    entity: spray_jobs
+    agg: sum
+    expr:
+      column: overlap_area_ha
+    label: Overlap area
+    description: Area sprayed more than once, in hectares
+    synonyms:
+      - overlap
+      - double-sprayed area
+      - overspray
+    unit: ha
+    decimals: 2
+    timeBased: true
+    status: approved
+  effective_area_ha:
+    type: aggregate
+    entity: spray_jobs
+    agg: sum
+    expr:
+      sub:
+        - column: sprayed_area_ha
+        - column: overlap_area_ha
+    label: Effectively covered area
+    description: Area covered at least once (sprayed minus overlap), in hectares
+    synonyms:
+      - covered area
+      - effective area
+    unit: ha
+    decimals: 2
+    timeBased: true
+    status: approved
+  missed_area_ha:
+    type: aggregate
+    entity: spray_jobs
+    agg: sum
+    expr:
+      sub:
+        - column: planned_area_ha
+        - sub:
+            - column: sprayed_area_ha
+            - column: overlap_area_ha
+    label: Missed area
+    description: Planned area that was not covered, in hectares
+    synonyms:
+      - area missed
+      - unsprayed area
+      - gaps
+      - missed hectares
+    unit: ha
+    decimals: 2
+    timeBased: true
+    status: approved
+  spray_coverage_pct:
+    type: ratio
+    numerator: effective_area_ha
+    denominator: planned_area_ha
+    multiplyBy: 100
+    label: Spray coverage
+    description: Covered area as a percentage of planned area
+    synonyms:
+      - coverage
+      - coverage percentage
+      - spray coverage percentage
+    unit: "%"
+    decimals: 1
+    timeBased: true
+    status: approved
+  litres_used:
+    type: aggregate
+    entity: spray_jobs
+    agg: sum
+    expr:
+      column: litres_used
+    label: Chemical used
+    description: Total liquid chemical used for spraying, in litres
+    synonyms:
+      - litres
+      - chemical used
+      - liquid used
+      - pesticide used
+    unit: L
+    decimals: 1
+    timeBased: true
+    status: approved
+  litres_per_ha:
+    type: ratio
+    numerator: litres_used
+    denominator: sprayed_area_ha
+    multiplyBy: 1
+    label: Chemical per hectare
+    description: Litres of chemical used per hectare sprayed
+    synonyms:
+      - application rate
+      - litres per hectare
+      - dosage
+    unit: L/ha
+    decimals: 2
+    timeBased: true
+    status: approved
+  incident_count:
+    type: aggregate
+    entity: incidents
+    agg: count
+    expr:
+      column: id
+    label: Incidents
+    description: Number of safety incidents recorded during flights
+    synonyms:
+      - accidents
+      - safety events
+      - mishaps
+      - incidents
+    unit: null
+    decimals: 0
+    timeBased: true
+    status: approved
+  maintenance_cost_inr:
+    type: aggregate
+    entity: maintenance
+    agg: sum
+    expr:
+      column: cost_inr
+    label: Maintenance cost
+    description: Total maintenance spending, in rupees
+    synonyms:
+      - repair cost
+      - servicing cost
+      - upkeep cost
+      - maintenance spend
+    unit: ₹
+    decimals: 0
+    timeBased: true
+    status: approved
+  downtime_hours:
+    type: aggregate
+    entity: maintenance
+    agg: sum
+    expr:
+      column: downtime_hours
+    label: Downtime
+    description: Hours drones were out of service for maintenance
+    synonyms:
+      - hours out of service
+      - downtime hours
+    unit: h
+    decimals: 1
+    timeBased: true
+    status: approved
+  maintenance_event_count:
+    type: aggregate
+    entity: maintenance
+    agg: count
+    expr:
+      column: id
+    label: Maintenance events
+    description: Number of maintenance events (inspections, scheduled services, repairs)
+    synonyms:
+      - services
+      - maintenance jobs
+    unit: null
+    decimals: 0
+    timeBased: true
+    status: approved
+  active_drone_count:
+    type: aggregate
+    entity: drones
+    agg: count
+    expr:
+      column: id
+    filters:
+      - column: status
+        op: eq
+        values:
+          - active
+    label: Active drones
+    description: Number of drones currently in active service (a current count, not time-based)
+    synonyms:
+      - drones in service
+      - operational drones
+      - active fleet
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: approved
+dimensions:
+  district:
+    entity: flights
+    column: district
+    dataType: string
+    label: District
+    description: District where the flight took place
+    synonyms:
+      - area
+      - location
+      - region
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: in {value}
+    status: approved
+  mission_type:
+    entity: flights
+    column: mission_type
+    dataType: string
+    label: Mission type
+    description: Purpose of the flight
+    synonyms:
+      - mission
+      - flight type
+      - purpose
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: for {value} missions
+    status: approved
+  flight_status:
+    entity: flights
+    column: status
+    dataType: string
+    label: Flight status
+    description: Whether the flight completed, was aborted or failed
+    synonyms:
+      - status
+      - outcome
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: with status {value}
+    status: approved
+  drone_model:
+    entity: drones
+    column: model
+    dataType: string
+    label: Drone model
+    description: Drone model name
+    synonyms:
+      - model
+      - drone type
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: for {value} drones
+    status: approved
+  drone_category:
+    entity: drones
+    column: category
+    dataType: string
+    label: Drone category
+    description: agri (spraying), survey (mapping) or surveillance
+    synonyms:
+      - category
+      - kind of drone
+      - agri drones
+      - survey drones
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: for {value} drones
+    status: approved
+  pilot_name:
+    entity: pilots
+    column: name
+    dataType: string
+    label: Pilot
+    description: Name of the pilot who flew
+    synonyms:
+      - pilot
+      - operator
+      - flyer
+    sensitive: true
+    maxValuesInPrompt: 0
+    phrase: flown by {value}
+    status: approved
+  crop:
+    entity: spray_jobs
+    column: crop
+    dataType: string
+    label: Crop
+    description: Crop that was sprayed
+    synonyms:
+      - crop type
+      - field crop
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: on {value}
+    status: approved
+  chemical:
+    entity: spray_jobs
+    column: chemical
+    dataType: string
+    label: Chemical
+    description: Chemical that was sprayed
+    synonyms:
+      - pesticide
+      - product
+      - agrochemical
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: using {value}
+    status: approved
+  incident_severity:
+    entity: incidents
+    column: severity
+    dataType: string
+    label: Incident severity
+    description: minor, major or critical
+    synonyms:
+      - severity
+      - seriousness
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: of {value} severity
+    status: approved
+  incident_category:
+    entity: incidents
+    column: category
+    dataType: string
+    label: Incident type
+    description: What kind of incident it was
+    synonyms:
+      - incident type
+      - cause
+      - kind of incident
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: of type {value}
+    status: approved
+  maintenance_kind:
+    entity: maintenance
+    column: kind
+    dataType: string
+    label: Maintenance type
+    description: inspection, scheduled service or repair
+    synonyms:
+      - maintenance type
+      - service type
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: for {value} maintenance
+    status: approved
+examples: []
+"
+`;

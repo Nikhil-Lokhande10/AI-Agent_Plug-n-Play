@@ -15,7 +15,7 @@ const codes = (fn: () => unknown): string[] => {
 describe('semantic layer loader', () => {
   it('loads the demo layer from disk', () => {
     const l = loadSemanticLayer(LAYER_PATH, demoCatalog());
-    expect(l.layer.version).toBe('2026-11-26.1');
+    expect(l.layer.version).toBe('2026-12-01.1');
     expect(Object.keys(l.layer.metrics)).toHaveLength(21);
   });
 
@@ -47,12 +47,14 @@ describe('semantic layer loader', () => {
         mutatedLayer(
           (y) =>
             y.joins.push({
+              name: 'incidents_drones_2',
               from: 'incidents',
               to: 'drones',
-              fromColumn: 'drone_id',
-              toColumn: 'id',
+              on: [{ fromColumn: 'drone_id', toColumn: 'id' }],
               kind: 'many_to_one',
               nullable: false,
+              verifyUnique: false,
+              status: 'approved',
             }),
           c,
         ),
@@ -68,12 +70,14 @@ describe('semantic layer loader', () => {
         mutatedLayer(
           (y) =>
             y.joins.push({
+              name: 'drones_flights_2',
               from: 'drones',
               to: 'flights',
-              fromColumn: 'last_flight_id',
-              toColumn: 'id',
+              on: [{ fromColumn: 'last_flight_id', toColumn: 'id' }],
               kind: 'many_to_one',
               nullable: false,
+              verifyUnique: false,
+              status: 'approved',
             }),
           c,
         ),
@@ -90,6 +94,7 @@ describe('semantic layer loader', () => {
   it('TABLE_MISSING', () => {
     const c = demoCatalog();
     c.columns = c.columns.filter((x) => x.table !== 'maintenance_events');
+    c.tables = c.tables.filter((x) => x.table !== 'maintenance_events');
     expect(codes(() => parseSemanticLayer(LAYER_TEXT, c))).toEqual(['TABLE_MISSING']);
   });
 
@@ -124,16 +129,15 @@ describe('semantic layer loader', () => {
     expect(codes(() => parseSemanticLayer(LAYER_TEXT, c))).toEqual(['RLS_MISSING']);
   });
 
-  it('TYPE_MISMATCH, NAME_INVALID, NAME_DUPLICATE, CONST_INVALID, EXPR_INVALID, IDENT_INVALID', () => {
+  it('TYPE_MISMATCH, NAME_INVALID, CONST_INVALID, EXPR_INVALID, IDENT_INVALID', () => {
     expect(codes(() => mutatedLayer((y) => (y.metrics.flight_hours.expr = { column: 'district' })))).toEqual([
       'TYPE_MISMATCH',
     ]);
     expect(codes(() => mutatedLayer((y) => (y.dimensions.Bad = { ...y.dimensions.district })))).toEqual([
       'NAME_INVALID',
     ]);
-    expect(codes(() => mutatedLayer((y) => (y.dimensions.flight_count = { ...y.dimensions.district })))).toEqual([
-      'NAME_DUPLICATE',
-    ]);
+    // v2 (11 §2.2): names are unique within their own kind, so a dimension may share a metric's name.
+    expect(codes(() => mutatedLayer((y) => (y.dimensions.flight_count = { ...y.dimensions.district })))).toEqual([]);
     expect(codes(() => mutatedLayer((y) => (y.metrics.flight_hours.scale = { divideBy: 0 })))).toEqual([
       'CONST_INVALID',
     ]);

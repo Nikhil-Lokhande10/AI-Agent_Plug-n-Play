@@ -1,4 +1,5 @@
 import type { AllowedValues, BrokerHandle, QueryRows, TableRef } from '@wingman/pack-kit';
+import { postgresDialect } from '@wingman/semantic';
 import type { Catalog, Clock, Logger } from '@wingman/shared';
 import type pg from 'pg';
 import { createDataPool } from './pool.js';
@@ -55,16 +56,9 @@ export class Broker {
   }
 
   async catalog(schemas: string[]): Promise<Catalog> {
-    const cols = await this.pool.query(
-      `SELECT table_schema AS schema, table_name AS "table", column_name AS "column", data_type AS "dataType"
-       FROM information_schema.columns WHERE table_schema = ANY($1) ORDER BY 1, 2, ordinal_position`,
-      [schemas],
-    );
-    const tables = await this.pool.query(
-      `SELECT n.nspname AS schema, c.relname AS "table", c.relrowsecurity AS "rlsEnabled", c.relforcerowsecurity AS "rlsForced"
-       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'p') AND n.nspname = ANY($1)`,
-      [schemas],
-    );
+    const q = postgresDialect.catalogQueries;
+    const cols = await this.pool.query(q.columns, [schemas]);
+    const tables = await this.pool.query(q.tables, [schemas]);
     return { columns: cols.rows, tables: tables.rows };
   }
 

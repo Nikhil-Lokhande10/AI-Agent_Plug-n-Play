@@ -1,6 +1,7 @@
 import type { PackManifest, PackModule, PlanCheck, ToolHandler } from '@wingman/pack-kit';
 import {
   consistencyProblems,
+  layerTables,
   metricEntity,
   type PlannerOutput,
   redactSensitive,
@@ -112,11 +113,7 @@ export const selfTest: PackModule['selfTest'] = async (ctx) => {
   let tables: { schema: string; table: string; tenantScoped: boolean }[] = [];
   await attempt('semantic layer loads against the live catalog', async () => {
     const { layer } = await getLayer(ctx.config as SqlConfig, broker);
-    tables = Object.values(layer.entities).map((e) => ({
-      schema: e.schema,
-      table: e.table,
-      tenantScoped: e.tenantColumn !== null,
-    }));
+    tables = layerTables(layer);
   });
   await attempt('reader role is safe', async () => {
     const r = await broker.checkRole(tables);

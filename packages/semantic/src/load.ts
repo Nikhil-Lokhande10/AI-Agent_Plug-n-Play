@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { ajvMessages, type Catalog, createAjv } from '@wingman/shared';
 import { parse } from 'yaml';
 import { joinPaths, reachableDimensions } from './graph.js';
-import { LayerSchema } from './layer-schema.js';
-import type { Entity, Expr, LoadedLayer, Metric, SemanticLayer } from './types.js';
+import { checkCatalog } from './rules.js';
+import { LayerSchemaV2 } from './schema-v2.js';
+import type { LoadedLayer, Metric, SemanticLayer, TimeColumnType } from './types.js';
 
 export interface LayerIssue {
   code: string;
@@ -16,177 +17,137 @@ export class SemanticLoadError extends Error {
     this.name = 'SemanticLoadError';
   }
 }
-
-const checkShape = createAjv().compile(LayerSchema);
-
-const NAME = /^[a-z][a-z0-9_]{1,47}$/;
-const ALIAS = /^[a-z][a-z0-9_]{0,15}$/;
-const IDENT = /^[A-Za-z_][A-Za-z0-9_$]*$/;
-const NUMERIC = ['numeric', 'integer', 'bigint', 'smallint', 'real', 'double precision'];
-const STRING = ['text', 'character varying', 'character'];
-const TENANT_TYPES: Record<string, string[]> = { uuid: ['uuid'], text: STRING, bigint: ['bigint'] };
-const TIME_TYPES: Record<string, string> = { timestamptz: 'timestamp with time zone', date: 'date' };
-
-function exprColumns(e: unknown, at: string, issue: (c: string, p: string, m: string) => void): string[] {
-  if (e === null || typeof e !== 'object') {
-    issue('EXPR_INVALID', at, 'expression must be an object');
-    return [];
-  }
-  const o = e as Record<string, unknown>;
-  const keys = Object.keys(o);
-  if (keys.length !== 1) {
-    issue('EXPR_INVALID', at, 'expression must have exactly one key');
-    return [];
-  }
-  const k = keys[0] as string;
-  const v = o[k];
-  if (k === 'column' && typeof v === 'string') return [v];
-  if (k === 'const') {
-    if (typeof v !== 'number' || !Number.isFinite(v)) issue('CONST_INVALID', at, 'constant must be a finite number');
-    return [];
-  }
-  const arity = k === 'sub' || k === 'div' ? 2 : k === 'add' || k === 'mul' ? -1 : 0;
-  if (arity === 0 || !Array.isArray(v) || (arity === 2 ? v.length !== 2 : v.length < 2)) {
-    issue('EXPR_INVALID', at, `"${k}" is not a valid expression`);
-    return [];
-  }
-  return v.flatMap((x, i) => exprColumns(x, `${at}/${k}/${i}`, issue));
+export interface LoadOptions {
+  /** Dev mode skips draft items (with a warning) instead of refusing the layer (11 §2.2 LAYER_NOT_APPROVED). */
+  devMode?: boolean;
 }
 
-export function parseSemanticLayer(text: string, catalog: Catalog): LoadedLayer {
-  const raw: unknown = parse(text);
+const checkShape = createAjv().compile(LayerSchemaV2);
+
+/** Parse and validate the YAML structure only (no catalog): used by migrate, lint and approve. */
+export function parseLayerShape(text: string): SemanticLayer {
+  const raw = parse(text) as { schemaVersion?: unknown } | null;
+  if (raw?.schemaVersion !== 2)
+    throw new SemanticLoadError([
+      {
+        code: 'SCHEMA_VERSION',
+        path: '/schemaVersion',
+        message: 'this is not a schema v2 layer; run `wingman layer migrate <in.yaml> <out.yaml>`',
+      },
+    ]);
   if (!checkShape(raw))
     throw new SemanticLoadError(ajvMessages(checkShape.errors).map((m) => ({ code: 'SCHEMA', path: '/', message: m })));
-  const layer = raw as SemanticLayer;
+  const layer = raw as unknown as SemanticLayer;
+  layer.calendar.fiscalYearLabel ??= 'start_end';
+  return layer;
+}
+
+/** Every item still marked draft, as "kind/name". */
+export function draftItems(layer: SemanticLayer): string[] {
+  const kinds = { entities: layer.entities, metrics: layer.metrics, dimensions: layer.dimensions } as const;
+  const out = Object.entries(kinds).flatMap(([k, items]) =>
+    Object.entries(items as Record<string, { status: string }>)
+      .filter(([, v]) => v.status === 'draft')
+      .map(([n]) => `${k}/${n}`),
+  );
+  return [...out, ...layer.joins.filter((j) => j.status === 'draft').map((j) => `joins/${j.name}`)];
+}
+
+export function parseSemanticLayer(text: string, catalog: Catalog, opts: LoadOptions = {}): LoadedLayer {
+  let layer = parseLayerShape(text);
   const issues: LayerIssue[] = [];
   const issue = (code: string, path: string, message: string) => issues.push({ code, path, message });
 
-  const colType = (e: Entity, col: string) =>
-    catalog.columns.find((c) => c.schema === e.schema && c.table === e.table && c.column === col)?.dataType;
-  const needColumn = (entityName: string, col: string, at: string, types?: string[]) => {
-    const e = layer.entities[entityName];
-    if (!e) return issue('ENTITY_UNKNOWN', at, `entity "${entityName}" does not exist`);
-    if (!IDENT.test(col)) return issue('IDENT_INVALID', at, `"${col}" is not a plain identifier`);
-    if (!catalog.columns.some((c) => c.schema === e.schema && c.table === e.table)) return; // reported as TABLE_MISSING
-    const t = colType(e, col);
-    if (t === undefined) return issue('COLUMN_MISSING', at, `column ${e.schema}.${e.table}.${col} does not exist`);
-    if (types && !types.includes(t))
-      issue('TYPE_MISMATCH', at, `${e.schema}.${e.table}.${col} is ${t}, expected ${types.join('/')}`);
-  };
-
-  // 1–2: entities, columns, aliases
-  const aliases = new Set<string>();
-  for (const [name, e] of Object.entries(layer.entities)) {
-    const at = `/entities/${name}`;
-    if (!ALIAS.test(e.alias)) issue('ALIAS_INVALID', `${at}/alias`, `"${e.alias}" must match ${ALIAS}`);
-    if (aliases.has(e.alias)) issue('ALIAS_DUPLICATE', `${at}/alias`, `alias "${e.alias}" is used twice`);
-    aliases.add(e.alias);
-    if (!IDENT.test(e.schema) || !IDENT.test(e.table)) {
-      issue('IDENT_INVALID', at, 'schema and table must be plain identifiers');
-      continue;
-    }
-    if (!catalog.columns.some((c) => c.schema === e.schema && c.table === e.table)) {
-      issue('TABLE_MISSING', at, `table ${e.schema}.${e.table} does not exist`);
-      continue;
-    }
-    needColumn(name, e.primaryKey, `${at}/primaryKey`);
-    if (e.tenantColumn !== null) {
-      needColumn(name, e.tenantColumn, `${at}/tenantColumn`, TENANT_TYPES[layer.tenant.type]);
-      const t = catalog.tables.find((x) => x.schema === e.schema && x.table === e.table);
-      if (!t?.rlsEnabled || !t.rlsForced)
-        issue('RLS_MISSING', at, `${e.schema}.${e.table} needs RLS enabled and forced`);
-    }
-    if (e.time && 'column' in e.time)
-      needColumn(name, e.time.column, `${at}/time`, [TIME_TYPES[e.time.type] as string]);
+  // Approval: approved items may not refer to drafts; outside dev mode nothing may be a draft.
+  const draft = (kind: 'entities' | 'metrics' | 'dimensions', n: string) =>
+    (layer[kind] as Record<string, { status: string }>)[n]?.status === 'draft';
+  for (const [n, m] of Object.entries(layer.metrics)) {
+    if (m.status !== 'approved') continue;
+    const refs =
+      m.type === 'ratio'
+        ? [draft('metrics', m.numerator), draft('metrics', m.denominator)]
+        : [draft('entities', m.entity)];
+    if (refs.some(Boolean)) issue('DRAFT_REFERENCE', `/metrics/${n}`, 'an approved metric refers to a draft item');
   }
+  for (const [n, d] of Object.entries(layer.dimensions))
+    if (d.status === 'approved' && draft('entities', d.entity))
+      issue('DRAFT_REFERENCE', `/dimensions/${n}`, 'an approved dimension refers to a draft entity');
+  for (const j of layer.joins)
+    if (j.status === 'approved' && (draft('entities', j.from) || draft('entities', j.to)))
+      issue('DRAFT_REFERENCE', `/joins/${j.name}`, 'an approved join refers to a draft entity');
+  const drafts = draftItems(layer);
+  if (!opts.devMode && (drafts.length > 0 || !layer.approvedAt))
+    issue(
+      'LAYER_NOT_APPROVED',
+      '/status',
+      drafts.length ? `draft items: ${drafts.join(', ')}` : 'the layer has not been approved (`wingman layer approve`)',
+    );
+  if (opts.devMode && drafts.length > 0) layer = withoutDrafts(layer);
+  if (layer.status === 'approved' && layer.examples.length < 3)
+    issue('EXAMPLES', '/examples', 'approval needs at least 3 examples');
+  for (const [i, ex] of layer.examples.entries())
+    if (ex.length > 200) issue('EXAMPLES', `/examples/${i}`, 'examples are at most 200 characters');
 
-  // 3: joins
+  checkCatalog(layer, catalog, issue);
+
+  // Join graph: one path from any entity to any other (role entities resolve ambiguity).
   const names = Object.keys(layer.entities);
-  for (const [i, j] of layer.joins.entries()) {
-    const at = `/joins/${i}`;
-    const from = layer.entities[j.from];
-    const to = layer.entities[j.to];
-    if (!from || !to) {
-      issue('ENTITY_UNKNOWN', at, `join ${j.from} -> ${j.to} names an unknown entity`);
-      continue;
-    }
-    needColumn(j.from, j.fromColumn, `${at}/fromColumn`);
-    needColumn(j.to, j.toColumn, `${at}/toColumn`);
-    const a = colType(from, j.fromColumn);
-    const b = colType(to, j.toColumn);
-    if (a && b && a !== b) issue('TYPE_MISMATCH', at, `join columns have different types (${a} vs ${b})`);
-  }
   const { paths, issues: graphIssues } = joinPaths(
     names,
     layer.joins.filter((j) => layer.entities[j.from] && layer.entities[j.to]),
   );
-  issues.push(...graphIssues);
+  for (const g of graphIssues) {
+    const target = g.path.split('->')[1] ?? '';
+    const table = layer.entities[target]?.table.name ?? target;
+    issues.push(
+      g.code === 'AMBIGUOUS_JOIN_PATH'
+        ? { ...g, message: `${g.message}; create a role entity over ${table} for each path` }
+        : g,
+    );
+  }
 
-  // 5: time via
-  const timeOf = (entity: string) => {
-    const t = layer.entities[entity]?.time;
-    if (!t || !('via' in t)) return t ?? null;
-    const target = layer.entities[t.via]?.time;
-    return target && 'column' in target && paths.get(entity)?.has(t.via) ? target : undefined;
-  };
+  // Time: via targets need their own time column; timeBased follows the entity.
+  const columnTypes = new Map<string, string>();
   for (const [name, e] of Object.entries(layer.entities))
-    if (e.time && 'via' in e.time && timeOf(name) === undefined)
+    for (const c of catalog.columns)
+      if (c.schema === e.table.schema && c.table === e.table.name) columnTypes.set(`${name}.${c.column}`, c.dataType);
+  const loaded: LoadedLayer = { layer, paths, reachable: new Map(), skipped: opts.devMode ? drafts : [], columnTypes };
+  for (const [name, e] of Object.entries(layer.entities))
+    if (e.time && 'via' in e.time && timeColumn(loaded, name) === null)
       issue(
         'TIME_INVALID',
         `/entities/${name}/time`,
         `"via: ${e.time.via}" must name a joined entity with its own time column`,
       );
-
-  // 4–7: metrics, dimensions, names
-  const seenNames = new Set<string>();
-  const nameCheck = (n: string, at: string) => {
-    if (!NAME.test(n)) issue('NAME_INVALID', at, `"${n}" must match ${NAME}`);
-    if (seenNames.has(n)) issue('NAME_DUPLICATE', at, `"${n}" is used twice`);
-    seenNames.add(n);
-  };
   for (const [name, m] of Object.entries(layer.metrics)) {
-    const at = `/metrics/${name}`;
-    nameCheck(name, at);
     const entity = metricEntity(layer, m);
-    if (m.type === 'ratio') {
-      const parts = [layer.metrics[m.numerator], layer.metrics[m.denominator]];
-      if (parts.some((p) => p?.type !== 'aggregate'))
-        issue('RATIO_INVALID', at, 'numerator and denominator must be existing aggregate metrics');
-      else if (parts[0]?.type === 'aggregate' && parts[1]?.type === 'aggregate' && parts[0].entity !== parts[1].entity)
-        issue('RATIO_INVALID', at, 'numerator and denominator must use the same entity');
-      if (!Number.isFinite(m.multiplyBy)) issue('CONST_INVALID', at, 'multiplyBy must be finite');
-    } else {
-      if (!layer.entities[m.entity]) issue('ENTITY_UNKNOWN', at, `entity "${m.entity}" does not exist`);
-      else {
-        const cols = exprColumns(m.expr, `${at}/expr`, issue);
-        const types = m.agg === 'count' || m.agg === 'count_distinct' ? undefined : NUMERIC;
-        for (const c of cols) needColumn(m.entity, c, `${at}/expr`, types);
-        for (const [i, f] of (m.filters ?? []).entries()) needColumn(m.entity, f.column, `${at}/filters/${i}`);
-      }
-      if (m.scale) {
-        const n = 'divideBy' in m.scale ? m.scale.divideBy : m.scale.multiplyBy;
-        if (!Number.isFinite(n) || ('divideBy' in m.scale && n === 0))
-          issue('CONST_INVALID', `${at}/scale`, 'scale must be finite and non-zero');
-      }
-    }
-    if (entity && layer.entities[entity]) {
-      const t = timeOf(entity);
-      if (m.timeBased && !t) issue('TIME_INVALID', at, `time-based metric needs a time column on "${entity}"`);
-      if (!m.timeBased && layer.entities[entity]?.time !== null)
-        issue('TIME_INVALID', at, `"${name}" is not time-based but "${entity}" has a time column`);
-    }
-  }
-  for (const [name, d] of Object.entries(layer.dimensions)) {
-    nameCheck(name, `/dimensions/${name}`);
-    needColumn(d.entity, d.column, `/dimensions/${name}/column`, STRING);
+    if (!entity || !layer.entities[entity]) continue;
+    const t = timeColumn(loaded, entity);
+    if (m.timeBased && !t)
+      issue('TIME_INVALID', `/metrics/${name}`, `time-based metric needs a time column on "${entity}"`);
+    if (!m.timeBased && layer.entities[entity]?.time !== null)
+      issue('TIME_INVALID', `/metrics/${name}`, `"${name}" is not time-based but "${entity}" has a time column`);
   }
 
   if (issues.length > 0) throw new SemanticLoadError(issues);
-  return { layer, paths, reachable: reachableDimensions(names, paths, layer.dimensions) };
+  loaded.reachable = reachableDimensions(names, paths, layer.dimensions);
+  return loaded;
 }
 
-export const loadSemanticLayer = (path: string, catalog: Catalog): LoadedLayer =>
-  parseSemanticLayer(readFileSync(path, 'utf8'), catalog);
+function withoutDrafts(layer: SemanticLayer): SemanticLayer {
+  const keep = <T extends { status: string }>(r: Record<string, T>) =>
+    Object.fromEntries(Object.entries(r).filter(([, v]) => v.status === 'approved'));
+  return {
+    ...layer,
+    entities: keep(layer.entities),
+    metrics: keep(layer.metrics),
+    dimensions: keep(layer.dimensions),
+    joins: layer.joins.filter((j) => j.status === 'approved'),
+  };
+}
+
+export const loadSemanticLayer = (path: string, catalog: Catalog, opts: LoadOptions = {}): LoadedLayer =>
+  parseSemanticLayer(readFileSync(path, 'utf8'), catalog, opts);
 
 /** The entity a metric is computed on (a ratio uses its numerator's entity). */
 export function metricEntity(layer: SemanticLayer, m: Metric): string | undefined {
@@ -195,22 +156,28 @@ export function metricEntity(layer: SemanticLayer, m: Metric): string | undefine
   return n?.type === 'aggregate' ? n.entity : undefined;
 }
 
-/** The time column for a base entity, following `via`. */
+/** The time column for a base entity, following `via` along the unique join path. */
 export function timeColumn(
-  loaded: LoadedLayer,
+  loaded: Pick<LoadedLayer, 'layer' | 'paths'>,
   entity: string,
-): { entity: string; column: string; type: 'timestamptz' | 'date' } | null {
+): { entity: string; column: string; type: TimeColumnType } | null {
   const t = loaded.layer.entities[entity]?.time;
   if (!t) return null;
   if ('column' in t) return { entity, ...t };
   const target = loaded.layer.entities[t.via]?.time;
-  return target && 'column' in target ? { entity: t.via, ...target } : null;
+  return target && 'column' in target && loaded.paths.get(entity)?.has(t.via) ? { entity: t.via, ...target } : null;
 }
-
-export type { Expr };
 
 /** The database schemas a layer file uses, for reading the catalog before a full load. */
 export function layerSchemas(path: string): string[] {
-  const raw = parse(readFileSync(path, 'utf8')) as { entities?: Record<string, { schema?: unknown }> };
-  return [...new Set(Object.values(raw?.entities ?? {}).map((e) => String(e?.schema)))];
+  const raw = parse(readFileSync(path, 'utf8')) as { entities?: Record<string, { table?: { schema?: unknown } }> };
+  return [...new Set(Object.values(raw?.entities ?? {}).map((e) => String(e?.table?.schema)))];
 }
+
+/** The tables a layer reads, for the reader-role check (01 §10.3, 11 §4.4). */
+export const layerTables = (layer: SemanticLayer) =>
+  Object.values(layer.entities).map((e) => ({
+    schema: e.table.schema,
+    table: e.table.name,
+    tenantScoped: layer.tenancy.mode === 'shared_rls' && e.tenantScope === 'tenant',
+  }));

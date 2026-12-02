@@ -1,8 +1,12 @@
+export * from './calendar.js';
 export * from './compile.js';
-export * from './dates.js';
+export * from './dialect/postgres.js';
+export type * from './dialect/types.js';
 export * from './explain.js';
 export * from './load.js';
+export * from './migrate.js';
 export * from './planner.js';
+export { LayerSchemaV2 } from './schema-v2.js';
 export * from './sensitive.js';
 export * from './types.js';
 export * from './validate.js';

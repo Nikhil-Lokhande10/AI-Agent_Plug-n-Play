@@ -78,7 +78,14 @@ export function demoCatalog(): Catalog {
     columns: Object.entries(TABLES).flatMap(([table, cols]) =>
       Object.entries(cols).map(([column, dataType]) => ({ schema: 'ops', table, column, dataType })),
     ),
-    tables: Object.keys(TABLES).map((table) => ({ schema: 'ops', table, rlsEnabled: true, rlsForced: true })),
+    tables: Object.keys(TABLES).map((table) => ({
+      schema: 'ops',
+      table,
+      kind: 'r',
+      rlsEnabled: true,
+      rlsForced: true,
+      uniqueKeys: [['id']],
+    })),
   };
 }
 

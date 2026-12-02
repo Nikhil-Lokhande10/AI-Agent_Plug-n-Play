@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { TENANTS } from '@wingman/demo';
 import { startTestDatabase, type TestDatabase } from '@wingman/demo/testing';
-import { loadSemanticLayer } from '@wingman/semantic';
+import { loadSemanticLayer, layerTables as tablesOf } from '@wingman/semantic';
 import { type Clock, Temporal } from '@wingman/shared';
 import pg from 'pg';
 import { Broker } from '../src/index.js';
@@ -52,10 +52,6 @@ export async function layerTables(broker: Broker) {
   const loaded = loadSemanticLayer(LAYER_PATH, await broker.catalog(['ops']));
   return {
     loaded,
-    tables: Object.values(loaded.layer.entities).map((e) => ({
-      schema: e.schema,
-      table: e.table,
-      tenantScoped: e.tenantColumn !== null,
-    })),
+    tables: tablesOf(loaded.layer),
   };
 }

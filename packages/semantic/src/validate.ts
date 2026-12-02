@@ -1,5 +1,5 @@
 import { type Clock, type ProblemCode, Temporal } from '@wingman/shared';
-import { resolveTime } from './dates.js';
+import { boundValue, type DateOrder, resolveTimeRange } from './calendar.js';
 import { metricEntity, timeColumn } from './load.js';
 import type { LoadedLayer, PlannerQuery, RequestFilter, ResolvedTime, ValidatedRequest } from './types.js';
 import { matchValue } from './values.js';
@@ -21,6 +21,7 @@ export async function validateRequest(
   loaded: LoadedLayer,
   allowedValues: AllowedValuesFn,
   clock: Clock,
+  order: DateOrder = 'dmy',
 ): Promise<Validation> {
   const { layer } = loaded;
   const metricNames = Object.keys(layer.metrics);
@@ -64,6 +65,35 @@ export async function validateRequest(
   const notes: string[] = [];
   const filters: RequestFilter[] = [];
   for (const [fi, f] of q.filters.entries()) {
+    const dimension = layer.dimensions[f.dimension]!;
+    if (f.op === 'is_null' || f.op === 'is_not_null') {
+      if (f.values.length > 0) return { repair: [`"${f.op}" takes no values: use "values": [].`] };
+      filters.push({ dimension: f.dimension, op: f.op, values: [] });
+      continue;
+    }
+    if (dimension.valueLabels) {
+      // 11 §2.5: a closed set; the planner may give a label or a raw value; bind the raw value.
+      const labels = dimension.valueLabels;
+      const raw: string[] = [];
+      for (const [vi, v] of f.values.entries()) {
+        const byKey = Object.keys(labels).find((k) => k.toLowerCase() === v.trim().toLowerCase());
+        const m =
+          byKey !== undefined ? { value: labels[byKey] as string, note: null } : matchValue(v, Object.values(labels));
+        if ('options' in m)
+          return {
+            at: { filter: fi, value: vi },
+            clarify: {
+              question: `I couldn't find "${v}" in ${dimension.label.toLowerCase()}. Did you mean one of these?`,
+              options: Object.values(labels).slice(0, 5),
+            },
+          };
+        if (m.note) notes.push(m.note);
+        const key = Object.keys(labels).find((k) => labels[k] === m.value) as string;
+        if (!raw.includes(key)) raw.push(key);
+      }
+      filters.push({ dimension: f.dimension, op: f.op === 'eq' && raw.length > 1 ? 'in' : f.op, values: raw });
+      continue;
+    }
     const allowed = await allowedValues(f.dimension);
     if (allowed.open) {
       notes.push('No match will return no rows.');
@@ -105,9 +135,18 @@ export async function validateRequest(
     const r = q.timeRange;
     if (r.type === 'absolute' && [r.from, r.to].some((d) => !isRealDate(d)))
       return { repair: ['timeRange "from" and "to" must be real calendar dates (YYYY-MM-DD).'] };
-    const res = resolveTime(r, { clock, timezone: layer.timezone, columnType: tc.type });
+    const res = resolveTimeRange(r, { clock, calendar: layer.calendar, order });
     if ('clarify' in res) return { clarify: { question: res.clarify, options: [] } };
-    time = res.ok;
+    const tz = layer.calendar.timezone;
+    time = {
+      from: res.ok.from.toString(),
+      toExclusive: res.ok.toExclusive.toString(),
+      fromParam: boundValue(res.ok.from, tc.type, tz),
+      toExclusiveParam: boundValue(res.ok.toExclusive, tc.type, tz),
+      label: res.ok.label,
+      columnType: tc.type,
+      kind: res.ok.kind,
+    };
     timeLabel = res.ok.label;
     notes.push(...res.notes);
   } else if (!nonTime) notes.push('All available data.');

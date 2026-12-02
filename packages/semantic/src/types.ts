@@ -1,5 +1,7 @@
 import type { Grain, OrderBy } from '@wingman/shared';
 
+// ---- semantic layer schema v2 (docs/build/11 §2) ----
+
 export type Expr =
   | { column: string }
   | { const: number }
@@ -8,11 +10,17 @@ export type Expr =
   | { mul: Expr[] }
   | { div: [Expr, Expr] };
 
-export interface MetricFilter {
+export type Status = 'draft' | 'approved';
+export type FilterOp = 'eq' | 'in' | 'not_in' | 'is_null' | 'is_not_null';
+export interface ColumnFilter {
   column: string;
-  op: 'eq' | 'in' | 'not_in';
-  values: (string | number | boolean)[];
+  op: FilterOp;
+  values?: (string | number | boolean)[];
 }
+/** A metric's own condition (e.g. status = completed). */
+export type MetricFilter = ColumnFilter;
+/** An always-applied predicate on an entity (e.g. deleted_at is_null). */
+export type BaseFilter = ColumnFilter;
 
 interface MetricCommon {
   label: string;
@@ -21,14 +29,16 @@ interface MetricCommon {
   unit: string | null;
   decimals: number;
   timeBased: boolean;
+  status: Status;
 }
 export interface AggregateMetric extends MetricCommon {
   type: 'aggregate';
   entity: string;
   agg: 'count' | 'count_distinct' | 'sum' | 'avg' | 'min' | 'max';
-  expr: Expr;
+  /** null only for count → count(*). */
+  expr: Expr | null;
   filters?: MetricFilter[];
-  scale?: { divideBy: number } | { multiplyBy: number };
+  scale?: { divideBy: number } | { multiplyBy: number } | null;
 }
 export interface RatioMetric extends MetricCommon {
   type: 'ratio';
@@ -38,55 +48,101 @@ export interface RatioMetric extends MetricCommon {
 }
 export type Metric = AggregateMetric | RatioMetric;
 
-export type EntityTime = { column: string; type: 'timestamptz' | 'date' } | { via: string } | null;
+export const TIME_COLUMN_TYPES = [
+  'timestamptz',
+  'timestamp_local',
+  'timestamp_utc',
+  'date',
+  'epoch_s',
+  'epoch_ms',
+] as const;
+export type TimeColumnType = (typeof TIME_COLUMN_TYPES)[number];
+export type EntityTime = { column: string; type: TimeColumnType } | { via: string } | null;
 export interface Entity {
-  schema: string;
-  table: string;
+  table: { schema: string; name: string };
   alias: string;
-  primaryKey: string;
+  label: string;
+  description: string;
+  primaryKey: string[];
+  tenantScope: 'tenant' | 'global' | null;
   tenantColumn: string | null;
+  baseFilters: BaseFilter[];
   time: EntityTime;
+  status: Status;
 }
 export interface Join {
+  name: string;
   from: string;
   to: string;
-  fromColumn: string;
-  toColumn: string;
-  kind: 'many_to_one';
+  on: { fromColumn: string; toColumn: string }[];
+  kind: 'many_to_one' | 'one_to_one';
   nullable: boolean;
+  verifyUnique: boolean;
+  status: Status;
 }
+export type DimensionType = 'string' | 'integer' | 'boolean' | 'date';
 export interface Dimension {
   entity: string;
-  column: string;
-  dataType: 'string';
+  /** Exactly one of `column` or `columns` (2–4 text columns joined by `separator`). */
+  column?: string;
+  columns?: string[];
+  separator?: string;
+  dataType: DimensionType;
   label: string;
   description: string;
   synonyms: string[];
   sensitive: boolean;
   maxValuesInPrompt: number;
   phrase: string;
+  valueLabels?: Record<string, string>;
+  nullLabel?: string;
+  status: Status;
 }
-export type TenantType = 'uuid' | 'text' | 'bigint';
-export interface SemanticLayer {
-  version: string;
-  dialect: 'postgresql';
+export const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+export interface CalendarSpec {
   timezone: string;
-  weekStart: 'monday';
-  tenant: { setting: 'app.tenant'; type: TenantType };
+  weekStart: Weekday;
+  fiscalYearStartMonth: number;
+  fiscalYearLabel: 'start_end' | 'end_year';
+}
+export type KeyType = 'uuid' | 'text' | 'bigint';
+export type Tenancy = { mode: 'single' } | { mode: 'shared_rls'; setting: string; keyType: KeyType };
+export interface SemanticLayer {
+  schemaVersion: 2;
+  id: string;
+  version: string;
+  label: string;
+  description: string;
+  dialect: 'postgresql';
+  status: Status;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  contentHash: string | null;
+  calendar: CalendarSpec;
+  tenancy: Tenancy;
   entities: Record<string, Entity>;
   joins: Join[];
   metrics: Record<string, Metric>;
   dimensions: Record<string, Dimension>;
+  examples: string[];
 }
 
 /** A layer that passed load-time validation, with derived join paths. */
 export interface LoadedLayer {
   layer: SemanticLayer;
-  /** entity → entity → the unique many-to-one path between them. */
+  /** entity → entity → the unique path between them. */
   paths: Map<string, Map<string, Join[]>>;
   /** base entity → reachable dimension names. */
   reachable: Map<string, Set<string>>;
+  /** Draft items skipped in dev mode (11 §2.2 LAYER_NOT_APPROVED). */
+  skipped: string[];
+  /** SQL type of every entity column, keyed "entity.column" ('enum' for enum types). */
+  columnTypes?: Map<string, string>;
 }
+
+/** The SQL expression for a dimension's value: its column, or its columns joined. */
+export const dimensionColumns = (d: Dimension): string[] => (d.columns ? d.columns : [d.column as string]);
 
 // ---- planner output (01 §7.1) ----
 export const RELATIVE_TOKENS = [
@@ -102,6 +158,10 @@ export const RELATIVE_TOKENS = [
   'last_year',
   'last_n_days',
   'last_n_months',
+  'this_fiscal_quarter',
+  'last_fiscal_quarter',
+  'this_fiscal_year',
+  'last_fiscal_year',
 ] as const;
 export type RelativeToken = (typeof RELATIVE_TOKENS)[number];
 export interface TimeRange {
@@ -113,7 +173,7 @@ export interface TimeRange {
 }
 export interface RequestFilter {
   dimension: string;
-  op: 'eq' | 'in' | 'not_in';
+  op: 'eq' | 'in' | 'not_in' | 'is_null' | 'is_not_null';
   values: string[];
 }
 export interface PlannerQuery {
@@ -138,7 +198,8 @@ export interface ResolvedTime {
   fromParam: string;
   toExclusiveParam: string;
   label: string;
-  columnType: 'timestamptz' | 'date';
+  columnType: TimeColumnType;
+  kind: import('./calendar.js').RangeKind;
 }
 export interface ValidatedRequest {
   baseEntity: string;

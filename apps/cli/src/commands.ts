@@ -4,7 +4,7 @@ import { Broker } from '@wingman/broker';
 import { createCoreDb, findHome, migrateCore, seedDemoTenants } from '@wingman/core';
 import { seedDemoDatabase } from '@wingman/demo';
 import { validateManifest, validatePackSet } from '@wingman/pack-kit';
-import { layerSchemas, loadSemanticLayer } from '@wingman/semantic';
+import { layerSchemas, layerTables, loadSemanticLayer } from '@wingman/semantic';
 import { systemClock } from '@wingman/shared';
 import pg from 'pg';
 
@@ -44,11 +44,7 @@ export async function checkRole(opts: { json?: boolean }): Promise<number> {
   });
   try {
     const layer = loadSemanticLayer(layerPath, await broker.catalog(layerSchemas(layerPath)));
-    const tables = Object.values(layer.layer.entities).map((e) => ({
-      schema: e.schema,
-      table: e.table,
-      tenantScoped: e.tenantColumn !== null,
-    }));
+    const tables = layerTables(layer.layer);
     const r = await broker.checkRole(tables);
     if (opts.json) console.log(JSON.stringify(r, null, 2));
     else {

@@ -1,7 +1,7 @@
 import Type, { type Static } from 'typebox';
 import { CellValueSchema, ColumnSchema, ResultBlockSchema } from './blocks.js';
 
-export const GRAINS = ['day', 'week', 'month', 'quarter', 'year'] as const;
+export const GRAINS = ['day', 'week', 'month', 'quarter', 'year', 'fiscal_quarter', 'fiscal_year'] as const;
 export const GrainSchema = Type.Enum(GRAINS);
 export type Grain = (typeof GRAINS)[number];
 

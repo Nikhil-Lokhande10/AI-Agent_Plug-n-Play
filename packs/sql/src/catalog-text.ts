@@ -11,9 +11,9 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  */
 export async function catalogText(loaded: LoadedLayer, broker: BrokerHandle, clock: Clock): Promise<string> {
   const { layer } = loaded;
-  const t = today(clock, layer.timezone);
+  const t = today(clock, layer.calendar.timezone);
   const lines = [
-    `TODAY: ${DAYS[t.dayOfWeek - 1]} ${t.day} ${MONTHS[t.month - 1]} ${t.year} (timezone ${layer.timezone}). Weeks start Monday. Quarters are calendar quarters.`,
+    `TODAY: ${DAYS[t.dayOfWeek - 1]} ${t.day} ${MONTHS[t.month - 1]} ${t.year} (timezone ${layer.calendar.timezone}). Weeks start Monday. Quarters are calendar quarters.`,
     '',
     'METRICS (name | meaning | also called | time-based | can be split by)',
   ];

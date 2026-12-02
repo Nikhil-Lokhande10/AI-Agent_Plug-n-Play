@@ -1,6 +1,6 @@
 import { Broker } from '@wingman/broker';
 import { type ChatModel, createChatModel } from '@wingman/llm';
-import { layerSchemas, loadSemanticLayer } from '@wingman/semantic';
+import { layerSchemas, layerTables, loadSemanticLayer } from '@wingman/semantic';
 import type { DestinationStream } from '@wingman/shared';
 import { createLogger, type Dataset, type Logger, WingmanError } from '@wingman/shared';
 import type { CoreConfig } from './config.js';
@@ -50,11 +50,7 @@ export async function createCore(
       config.semanticLayerPath,
       await broker.catalog(layerSchemas(config.semanticLayerPath)),
     );
-    const tables = Object.values(layer.layer.entities).map((e) => ({
-      schema: e.schema,
-      table: e.table,
-      tenantScoped: e.tenantColumn !== null,
-    }));
+    const tables = layerTables(layer.layer);
     const role = await broker.checkRole(tables);
     for (const w of role.warnings) logger.warn({ warning: w }, 'reader.role');
     if (!role.ok)

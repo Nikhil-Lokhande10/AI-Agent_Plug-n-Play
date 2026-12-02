@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@wingman/shared": "workspace:*",
+    "canonicalize": "5.1.0",
     "typebox": "1.4.7",
     "yaml": "2.9.1"
   },

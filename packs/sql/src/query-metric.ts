@@ -65,7 +65,7 @@ export const queryMetric: ToolHandler = async (input, ctx) => {
     type: 'provenance',
     asOf: ctx.clock
       .now()
-      .toZonedDateTimeISO(loaded.layer.timezone)
+      .toZonedDateTimeISO(loaded.layer.calendar.timezone)
       .toString({ timeZoneName: 'never', smallestUnit: 'second' }),
     source: broker.sourceName,
     semanticLayerVersion: loaded.layer.version,

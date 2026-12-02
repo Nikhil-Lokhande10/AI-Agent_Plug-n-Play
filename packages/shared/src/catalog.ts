@@ -8,8 +8,12 @@ export interface CatalogColumn {
 export interface CatalogTable {
   schema: string;
   table: string;
+  /** pg_class.relkind: r table, p partitioned, v view, m materialized view, f foreign table. */
+  kind: string;
   rlsEnabled: boolean;
   rlsForced: boolean;
+  /** Primary key and unique constraints, each as its column list. */
+  uniqueKeys: string[][];
 }
 export interface Catalog {
   columns: CatalogColumn[];

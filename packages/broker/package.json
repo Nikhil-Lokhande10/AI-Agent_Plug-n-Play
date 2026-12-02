@@ -18,11 +18,11 @@
   "dependencies": {
     "@wingman/pack-kit": "workspace:*",
     "@wingman/shared": "workspace:*",
-    "pg": "8.23.1"
+    "pg": "8.23.1",
+    "@wingman/semantic": "workspace:*"
   },
   "devDependencies": {
     "@types/pg": "8.23.1",
-    "@wingman/demo": "workspace:*",
-    "@wingman/semantic": "workspace:*"
+    "@wingman/demo": "workspace:*"
   }
 }

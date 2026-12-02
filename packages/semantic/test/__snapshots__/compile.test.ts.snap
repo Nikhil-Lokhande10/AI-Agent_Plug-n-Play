@@ -159,7 +159,7 @@ exports[`compiler > snapshot 09-month-grain-timestamptz 1`] = `
     "2026-11-16T00:00:00+05:30",
     1000,
   ],
-  "sql": "SELECT (date_trunc('month', f."started_at" AT TIME ZONE $1::text))::date AS "period",
+  "sql": "SELECT (date_trunc('month', (f."started_at" AT TIME ZONE $1::text)))::date AS "period",
        SUM(s."litres_used") AS "litres_used"
 FROM "ops"."spray_jobs" AS s
 JOIN "ops"."flights" AS f ON s."flight_id" = f."id"
@@ -263,7 +263,7 @@ exports[`compiler > snapshot 14-dimension-plus-grain 1`] = `
     1000,
   ],
   "sql": "SELECT i."severity" AS "incident_severity",
-       (date_trunc('month', i."occurred_at" AT TIME ZONE $1::text))::date AS "period",
+       (date_trunc('month', (i."occurred_at" AT TIME ZONE $1::text)))::date AS "period",
        COUNT(i."id") AS "incident_count"
 FROM "ops"."incidents" AS i
 WHERE i."operator_id" = current_setting('app.tenant')::uuid

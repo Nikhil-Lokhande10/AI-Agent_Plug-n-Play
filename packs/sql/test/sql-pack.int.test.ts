@@ -57,7 +57,7 @@ describe('query_metric', () => {
     expect(r.blocks[3]).toMatchObject({
       asOf: '2026-11-15T10:00:00+05:30',
       source: 'demo_ops',
-      semanticLayerVersion: '2026-11-26.1',
+      semanticLayerVersion: '2026-12-01.1',
     });
     const sql = r.blocks[2] as { params: { value: string }[] };
     expect(sql.params.map((p) => p.value)).not.toContain(KRISHI!.id);
