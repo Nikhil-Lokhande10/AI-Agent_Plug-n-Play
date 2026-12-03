@@ -626,6 +626,7 @@ export async function evalCommand(opts: {
   set: string[];
   refuse: string;
   followups: string;
+  fewshot?: string;
   provider: 'scripted' | 'ollama' | 'openai_compat' | 'anthropic';
   model?: string;
   baseUrl?: string;
@@ -638,13 +639,23 @@ export async function evalCommand(opts: {
   const h = home();
   const { runEval, PreflightError } = await import('./eval/runner.js');
   const { writeReports } = await import('./eval/report.js');
+  const defaultFewshot = opts.set.some((s) => s.includes('demo-ops')) ? 'evals/fewshot.yaml' : null;
+  const fewshotArg = opts.fewshot?.trim();
+  const fewshotPath =
+    fewshotArg !== undefined
+      ? fewshotArg === '' || fewshotArg.toLowerCase() === 'none'
+        ? null
+        : resolve(h, fewshotArg)
+      : defaultFewshot
+        ? resolve(h, defaultFewshot)
+        : null;
   let run: Awaited<ReturnType<typeof runEval>>;
   try {
     run = await runEval({
       sets: opts.set.map((s) => resolve(h, s)),
       refuse: opts.refuse ? resolve(h, opts.refuse) : null,
       followups: opts.followups ? resolve(h, opts.followups) : null,
-      fewshot: resolve(h, 'evals/fewshot.yaml'),
+      fewshot: fewshotPath,
       provider: opts.provider,
       ...(opts.model ? { model: opts.model } : {}),
       ...(opts.baseUrl ? { baseUrl: opts.baseUrl } : {}),

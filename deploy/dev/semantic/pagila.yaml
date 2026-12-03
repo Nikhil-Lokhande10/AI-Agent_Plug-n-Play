@@ -1,0 +1,727 @@
+schemaVersion: 2
+id: pagila
+version: 2026-12-02.1
+label: Pagila Video Rentals
+description: DVD rental payments, rentals, film catalogue, inventory, and store/customer locations.
+dialect: postgresql
+status: approved
+approvedBy: claude-code (pagila trial)
+approvedAt: 2026-12-02T12:53:13Z
+contentHash: aa4c87aa3448667d371d9baa6eb4cef00d6be6029fd03485dde865151408c426
+calendar:
+  timezone: America/New_York
+  weekStart: sunday
+  fiscalYearStartMonth: 7
+  fiscalYearLabel: end_year
+tenancy:
+  mode: single
+entities:
+  payment:
+    table:
+      schema: public
+      name: payment
+    alias: p
+    label: Payments
+    description: Customer rental payment transactions across monthly partitions.
+    primaryKey:
+      - payment_id
+      - payment_date
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time:
+      column: payment_date
+      type: timestamp_local
+    status: approved
+  rental:
+    table:
+      schema: legacy
+      name: rental
+    alias: r
+    label: Rentals
+    description: DVD rental checkouts and returns.
+    primaryKey:
+      - rental_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time:
+      column: rental_date
+      type: timestamp_local
+    status: approved
+  customer:
+    table:
+      schema: public
+      name: customer
+    alias: c
+    label: Customers
+    description: Video rental store customers and their active status.
+    primaryKey:
+      - customer_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: approved
+  customer_address:
+    table:
+      schema: public
+      name: address
+    alias: ca
+    label: Customer Addresses
+    description: Street and postal addresses of customers.
+    primaryKey:
+      - address_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: approved
+  customer_city:
+    table:
+      schema: public
+      name: city
+    alias: cc
+    label: Customer Cities
+    description: Cities where customers live.
+    primaryKey:
+      - city_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: approved
+  customer_country:
+    table:
+      schema: public
+      name: country
+    alias: cco
+    label: Customer Countries
+    description: Countries where customers live.
+    primaryKey:
+      - country_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: approved
+  inventory:
+    table:
+      schema: public
+      name: inventory
+    alias: i
+    label: Inventory
+    description: Physical film copies stocked at rental stores.
+    primaryKey:
+      - inventory_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: approved
+  store:
+    table:
+      schema: public
+      name: store
+    alias: s
+    label: Stores
+    description: Physical video rental store locations.
+    primaryKey:
+      - store_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: approved
+  store_address:
+    table:
+      schema: public
+      name: address
+    alias: sa
+    label: Store Addresses
+    description: Addresses of rental stores.
+    primaryKey:
+      - address_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: approved
+  store_city:
+    table:
+      schema: public
+      name: city
+    alias: sc
+    label: Store Cities
+    description: Cities where rental stores are located.
+    primaryKey:
+      - city_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: approved
+  store_country:
+    table:
+      schema: public
+      name: country
+    alias: sco
+    label: Store Countries
+    description: Countries where rental stores are located.
+    primaryKey:
+      - country_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: approved
+  film:
+    table:
+      schema: public
+      name: film
+    alias: f
+    label: Films
+    description: Film titles with rating, rental rate, length, and replacement cost.
+    primaryKey:
+      - film_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: approved
+  film_category:
+    table:
+      schema: public
+      name: film_category
+    alias: fc
+    label: Film Categories
+    description: Bridge mapping each film to its genre category.
+    primaryKey:
+      - film_id
+      - category_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: approved
+  category:
+    table:
+      schema: public
+      name: category
+    alias: cat
+    label: Categories
+    description: Film genres such as Action, Comedy, Documentary, and Horror.
+    primaryKey:
+      - category_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: approved
+  language:
+    table:
+      schema: public
+      name: language
+    alias: l
+    label: Languages
+    description: Spoken language of a film.
+    primaryKey:
+      - language_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: approved
+  staff:
+    table:
+      schema: public
+      name: staff
+    alias: st
+    label: Staff
+    description: Store employees who process rentals and payments.
+    primaryKey:
+      - staff_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: approved
+joins:
+  - name: payment_rental
+    from: payment
+    to: rental
+    on:
+      - fromColumn: rental_id
+        toColumn: rental_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: true
+    status: approved
+  - name: rental_customer
+    from: rental
+    to: customer
+    on:
+      - fromColumn: customer_id
+        toColumn: customer_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+  - name: customer_to_address
+    from: customer
+    to: customer_address
+    on:
+      - fromColumn: address_id
+        toColumn: address_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+  - name: customer_address_to_city
+    from: customer_address
+    to: customer_city
+    on:
+      - fromColumn: city_id
+        toColumn: city_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+  - name: customer_city_to_country
+    from: customer_city
+    to: customer_country
+    on:
+      - fromColumn: country_id
+        toColumn: country_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+  - name: rental_inventory
+    from: rental
+    to: inventory
+    on:
+      - fromColumn: inventory_id
+        toColumn: inventory_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+  - name: inventory_film
+    from: inventory
+    to: film
+    on:
+      - fromColumn: film_id
+        toColumn: film_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+  - name: film_to_film_category
+    from: film
+    to: film_category
+    on:
+      - fromColumn: film_id
+        toColumn: film_id
+    kind: one_to_one
+    nullable: false
+    verifyUnique: true
+    status: approved
+  - name: film_category_to_category
+    from: film_category
+    to: category
+    on:
+      - fromColumn: category_id
+        toColumn: category_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+  - name: film_language
+    from: film
+    to: language
+    on:
+      - fromColumn: language_id
+        toColumn: language_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+  - name: inventory_store
+    from: inventory
+    to: store
+    on:
+      - fromColumn: store_id
+        toColumn: store_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+  - name: store_to_address
+    from: store
+    to: store_address
+    on:
+      - fromColumn: address_id
+        toColumn: address_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+  - name: store_address_to_city
+    from: store_address
+    to: store_city
+    on:
+      - fromColumn: city_id
+        toColumn: city_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+  - name: store_city_to_country
+    from: store_city
+    to: store_country
+    on:
+      - fromColumn: country_id
+        toColumn: country_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+  - name: payment_staff
+    from: payment
+    to: staff
+    on:
+      - fromColumn: staff_id
+        toColumn: staff_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: approved
+metrics:
+  revenue:
+    type: aggregate
+    entity: payment
+    agg: sum
+    expr:
+      column: amount
+    label: Revenue
+    description: Total payment amount collected from rentals, in US dollars
+    synonyms:
+      - sales
+      - total revenue
+      - income
+      - earnings
+      - total payments amount
+    unit: $
+    decimals: 2
+    timeBased: true
+    status: approved
+  payment_count:
+    type: aggregate
+    entity: payment
+    agg: count
+    expr: null
+    label: Payment count
+    description: Number of rental payment transactions
+    synonyms:
+      - payments
+      - number of payments
+      - transactions
+    unit: null
+    decimals: 0
+    timeBased: true
+    status: approved
+  avg_payment:
+    type: aggregate
+    entity: payment
+    agg: avg
+    expr:
+      column: amount
+    label: Average payment
+    description: Mean payment amount per transaction, in US dollars
+    synonyms:
+      - average ticket
+      - mean payment
+      - avg payment amount
+    unit: $
+    decimals: 2
+    timeBased: true
+    status: approved
+  rental_count:
+    type: aggregate
+    entity: rental
+    agg: count
+    expr: null
+    label: Rentals
+    description: Number of DVD rental checkouts
+    synonyms:
+      - rentals
+      - number of rentals
+      - total rentals
+      - checkouts
+    unit: null
+    decimals: 0
+    timeBased: true
+    status: approved
+  distinct_customers:
+    type: aggregate
+    entity: rental
+    agg: count_distinct
+    expr:
+      column: customer_id
+    label: Distinct renting customers
+    description: Number of unique customers with at least one rental
+    synonyms:
+      - unique customers
+      - active renters
+      - renting customers
+      - customers who rented
+    unit: null
+    decimals: 0
+    timeBased: true
+    status: approved
+  unreturned_rentals:
+    type: aggregate
+    entity: rental
+    agg: count
+    expr: null
+    filters:
+      - column: return_date
+        op: is_null
+    label: Unreturned rentals
+    description: Number of rentals whose return date is missing (not yet returned)
+    synonyms:
+      - overdue rentals
+      - open rentals
+      - rentals not returned
+      - unreturned DVDs
+    unit: null
+    decimals: 0
+    timeBased: true
+    status: approved
+  film_count:
+    type: aggregate
+    entity: film
+    agg: count
+    expr: null
+    label: Films
+    description: Number of distinct film titles in the catalogue
+    synonyms:
+      - films
+      - titles
+      - movies
+      - catalogue size
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: approved
+  inventory_count:
+    type: aggregate
+    entity: inventory
+    agg: count
+    expr: null
+    label: Inventory copies
+    description: Number of physical DVD copies across all stores
+    synonyms:
+      - inventory
+      - copies
+      - stock count
+      - discs in stock
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: approved
+  avg_rental_rate:
+    type: aggregate
+    entity: film
+    agg: avg
+    expr:
+      column: rental_rate
+    label: Average rental rate
+    description: Mean listed rental rate across films, in US dollars
+    synonyms:
+      - rental rate
+      - average rate
+      - mean rental price
+    unit: $
+    decimals: 2
+    timeBased: false
+    status: approved
+  total_replacement_cost:
+    type: aggregate
+    entity: film
+    agg: sum
+    expr:
+      column: replacement_cost
+    label: Total replacement cost
+    description: Sum of replacement costs across films in the catalogue, in US dollars
+    synonyms:
+      - replacement cost
+      - catalogue replacement value
+      - replacement value
+    unit: $
+    decimals: 2
+    timeBased: false
+    status: approved
+dimensions:
+  customer_name:
+    entity: customer
+    columns:
+      - first_name
+      - last_name
+    separator: " "
+    dataType: string
+    label: Customer name
+    description: Customer full name (sensitive; never shown in prompts)
+    synonyms:
+      - customer
+      - renter name
+      - patron
+    sensitive: true
+    maxValuesInPrompt: 0
+    phrase: for {value}
+    status: approved
+  customer_active:
+    entity: customer
+    column: active
+    dataType: integer
+    label: Customer status
+    description: Whether the customer account is active or inactive
+    synonyms:
+      - active status
+      - account status
+      - active flag
+    sensitive: false
+    maxValuesInPrompt: 10
+    phrase: for {value} customers
+    valueLabels:
+      "0": Inactive
+      "1": Active
+    status: approved
+  film_rating:
+    entity: film
+    column: rating
+    dataType: string
+    label: Film rating
+    description: MPAA age rating of the film
+    synonyms:
+      - rating
+      - mpaa rating
+      - age rating
+    sensitive: false
+    maxValuesInPrompt: 10
+    phrase: rated {value}
+    valueLabels:
+      G: General Audiences
+      PG: Parental Guidance
+      PG-13: Parents Strongly Cautioned
+      R: Restricted
+      NC-17: Adults Only
+    status: approved
+  category_name:
+    entity: category
+    column: name
+    dataType: string
+    label: Film category
+    description: Film genre category
+    synonyms:
+      - category
+      - genre
+      - film genre
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: in {value}
+    status: approved
+  language_name:
+    entity: language
+    column: name
+    dataType: string
+    label: Film language
+    description: Language of the film
+    synonyms:
+      - language
+      - spoken language
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: in {value}
+    status: approved
+  customer_city:
+    entity: customer_city
+    column: city
+    dataType: string
+    label: Customer city
+    description: City where the customer lives
+    synonyms:
+      - buyer city
+      - home city
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: for customers in {value}
+    status: approved
+  customer_country:
+    entity: customer_country
+    column: country
+    dataType: string
+    label: Customer country
+    description: Country where the customer lives
+    synonyms:
+      - home country
+      - patron country
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: for customers in {value}
+    status: approved
+  store_city:
+    entity: store_city
+    column: city
+    dataType: string
+    label: Store city
+    description: City where the rental store is located
+    synonyms:
+      - shop city
+      - branch city
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: at store in {value}
+    status: approved
+  store_country:
+    entity: store_country
+    column: country
+    dataType: string
+    label: Store country
+    description: Country where the rental store is located
+    synonyms:
+      - branch country
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: at store in {value}
+    status: approved
+  original_language_id:
+    entity: film
+    column: original_language_id
+    dataType: integer
+    label: Original language ID
+    description: Optional ID of the film's original language (null when not recorded)
+    synonyms:
+      - original language
+      - orig language
+    sensitive: false
+    maxValuesInPrompt: 0
+    phrase: with original language {value}
+    status: approved
+  store_postal_code:
+    entity: store_address
+    column: postal_code
+    dataType: string
+    label: Store postal code
+    description: Postal code of the store address (nullable)
+    synonyms:
+      - store zip
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: at store postal code {value}
+    status: approved
+examples:
+  - Revenue last month
+  - Top 5 film categories by revenue in Q1 2007
+  - Revenue by store city compared with previous period

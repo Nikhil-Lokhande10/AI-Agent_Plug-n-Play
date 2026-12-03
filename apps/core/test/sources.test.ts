@@ -29,11 +29,12 @@ const detail = (tenants: TenantBinding[]) => {
 };
 
 describe('tenant bindings (11 §4.3)', () => {
-  it('loads the dev deployment: one source, three tenants', () => {
+  it('loads the dev deployment: two sources, four tenants', () => {
     const d = loadDeployment(join(root, 'deploy', 'dev'), root);
-    expect([...d.sources.keys()]).toEqual(['demo-ops']);
-    expect(d.tenants.map((x) => x.slug)).toEqual(['krishi', 'sahyadri', 'vidarbha']);
+    expect([...d.sources.keys()]).toEqual(['demo-ops', 'pagila']);
+    expect(d.tenants.map((x) => x.slug)).toEqual(['krishi', 'sahyadri', 'vidarbha', 'rentco']);
     expect(d.sources.get('demo-ops')!.layer.tenancy.mode).toBe('shared_rls');
+    expect(d.sources.get('pagila')!.layer.tenancy.mode).toBe('single');
   });
 
   it('accepts a valid shared and a valid single binding', () => {

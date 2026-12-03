@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TENANTS } from '@wingman/demo';
@@ -7,6 +7,7 @@ import { ScriptedModel, scriptKey } from '@wingman/llm';
 import { padOutput } from '@wingman/semantic';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { parse, stringify } from 'yaml';
 import { createCore, loadConfig, schema } from '../src/index.js';
 import { ask, blocks, type Harness, newConversation } from './harness.js';
 
@@ -22,7 +23,13 @@ describe('Step 4 real-data safety (11 §10.2–10.3, §11.2)', () => {
 
     tempDeploy = mkdtempSync(join(tmpdir(), 'wg-step4-'));
     mkdirSync(join(tempDeploy, 'sources'), { recursive: true });
-    copyFileSync(join(root, 'deploy/dev/tenants.yaml'), join(tempDeploy, 'tenants.yaml'));
+    const tenantsRaw = parse(readFileSync(join(root, 'deploy/dev/tenants.yaml'), 'utf8')) as {
+      tenants: Array<{ source: string }>;
+    };
+    writeFileSync(
+      join(tempDeploy, 'tenants.yaml'),
+      stringify({ tenants: tenantsRaw.tenants.filter((t) => t.source === 'demo-ops') }),
+    );
     const demoYaml = readFileSync(join(root, 'deploy/dev/sources/demo-ops.yaml'), 'utf8');
     writeFileSync(join(tempDeploy, 'sources/demo-ops.yaml'), demoYaml.replace('maxCost: null', 'maxCost: 1'));
   }, 180_000);

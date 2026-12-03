@@ -37,3 +37,27 @@ Holdout numbers are never used to decide a change. Baseline for comparison is re
 - A non-Chinese model of comparable quality is still needed for defence buyers: next candidates are an 8B Llama 3.1 or a 7B Mistral on the same laptop, or a larger model on a data-centre GPU.
 - **Latency:** p50 plan time is 8.8 s (qwen) and 5.1 s (llama 3B) on the 6 GB laptop GPU, with one model call per question. The 3 s p50 goal is not reachable on this GPU; on a data-centre GPU (roughly 5–10× faster prompt processing) it looks reachable, but that has not been measured.
 - The existing PDRL text-to-SQL prototype's model was not run as a baseline (which model it uses was not available).
+
+---
+
+## Milestone 2 — Local Model Licences & Capabilities (12 §6)
+
+All three candidate local models were smoke-tested with Ollama `format` structured JSON Schema constrained output (all 3 validated) and fit on a 6 GB VRAM laptop GPU at `num_ctx: 4096` (`WINGMAN_OLLAMA_NUM_CTX=4096`, Ollama `0.40.18` in Docker `--gpus all`).
+
+| Model | Origin | GGUF / Size | Licence Name | Commercial Use? | On-Prem Redistribution? | Obligations / Restrictions | User-Count Limit | GPU Fit (6 GB VRAM) | Structured JSON (`format`) |
+|---|---|---|---|---|---|---|---|---|---|
+| `qwen2.5-coder:7b` | Alibaba (China) | Q4_K_M, 4.7 GB (5.2 GB loaded) | **Apache License 2.0** | Yes | Yes | Retain copyright/licence notice & Notice/CHANGES if modified; permissive OSI open source | None | Partial (`18%/82% CPU/GPU`, 4,218 MiB VRAM) | Pass |
+| `llama3.2:3b` | Meta (USA) | Q4_K_M, 2.0 GB (2.6 GB loaded) | **Llama 3.2 Community License** | Yes | Yes | "Built with Llama" attribution, naming rules for derivatives, Meta Acceptable Use Policy | Separate commercial licence required above **700M MAU** | **100% GPU** (2,678 MiB VRAM) | Pass |
+| `gemma3:4b` | Google (USA) | Q4_K_M, 3.4 GB (2.9 GB loaded) | **Gemma Terms of Use** | Yes | Yes (with conditions) | Google Gemma Prohibited Use Policy & redistribution notice must travel downstream to end users | None | **100% GPU** (3,870 MiB VRAM) | Pass |
+
+## Pagila (Trial 1) Results (2026-12-03, zero-shot `--fewshot none`, `--repeat 3`)
+
+Source: `pagila` (64 golden [39 dev / 25 holdout], 14 refuse, 9 follow-ups), clock `2007-10-02T10:00:00-04:00`, semantic layer `2026-12-02.1`. Full failure & retrieval analysis in [pagila/report.md](file:///d:/PDRL/ai%20agent/docs/trials/pagila/report.md).
+
+| model | mode | accuracy (dev / holdout) | coverage | wrong-answer rate | refusal precision | follow-ups | retrieval recall@K | p50 / p95 plan | p50 prompt tokens | repairs / item | stability |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `scripted` (×1) | baseline | **100.0%** (100% / 100%) | 100.0% | **0.0%** | 100.0% | 100.0% | 100.0% | 0 / 2 ms | 0 | 0.00 | — |
+| `qwen2.5-coder:7b` | full catalog | **80.4%** (87.0% / 68.3%) | 87.5% | **17.2%** | 85.7% | 87.5% | 100.0% | 2.74 s / 7.05 s | 2,415 | 0.14 | 97.7% |
+| `qwen2.5-coder:7b` | retrieval override (`max=8`) | **76.2%** (82.1% / 66.1%) | 87.5% | **20.8%** | **92.9%** | 87.5% | **98.2%** | 3.20 s / 8.20 s | 2,167 | 0.35 (51 retries) | 96.6% |
+| `llama3.2:3b` | full catalog | **42.9%** (38.9% / 50.0%) | 43.8% | **25.0%** | 78.6% | 16.7% | 100.0% | 1.10 s / 4.43 s | 2,409 | 0.47 | 100.0% |
+| `gemma3:4b` | full catalog | **22.6%** (29.0% / 13.0%) | 59.9% | **46.4%** | 85.7% | 0.0% | 100.0% | 1.76 s / 7.35 s | 2,613 | 0.56 | 93.1% |

@@ -50,6 +50,11 @@ const quoteIdent = (name: string): string => {
   if (!IDENT.test(name)) throw new WingmanError('INPUT_INVALID', `invalid SQL identifier: ${name}`);
   return `"${name.replace(/"/g, '""')}"`;
 };
+/** Safe double-quoting for introspection/profiling of legacy views (e.g. "zip code"). */
+const quoteRawIdent = (name: string): string => {
+  if (!name || name.includes('\0')) throw new WingmanError('INPUT_INVALID', 'invalid column identifier');
+  return `"${name.replace(/"/g, '""')}"`;
+};
 const quoteTable = (schema: string, table: string): string => `${quoteIdent(schema)}.${quoteIdent(table)}`;
 
 function globToRegex(pattern: string): RegExp {
@@ -556,139 +561,145 @@ export async function profileDatabase(
     }
 
     for (const table of catalog.tables) {
-      if (!table.privileges.select) continue;
+      if (!table.privileges.select || table.kind === 'm') continue;
       const tblSql = quoteTable(table.schema, table.name);
       const key = `${table.schema}.${table.name}`;
-      let rowCount: number;
-      let estimated = false;
-      if (table.tuplesEstimate >= 5_000_000) {
-        rowCount = Math.round(table.tuplesEstimate);
-        estimated = true;
-      } else {
-        const res = await c.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${tblSql}`);
-        rowCount = res.rows[0]?.n ?? 0;
-      }
-
-      const useSampleForDistinct = rowCount > 1_000_000;
-      const useSampleForNulls = rowCount >= 5_000_000;
-      const colProfiles: Record<string, ColumnProfile> = {};
-      let sampleRowCount = Math.min(rowCount, sampleLimit);
-
-      if (table.columns.length > 0 && rowCount > 0) {
-        const sampleCountRes = await c.query<{ n: number }>(
-          `SELECT count(*)::int AS n FROM (SELECT 1 FROM ${tblSql} LIMIT $1) s`,
-          [sampleLimit],
-        );
-        sampleRowCount = sampleCountRes.rows[0]?.n ?? 0;
-      }
-
-      for (const col of table.columns) {
-        const colSql = quoteIdent(col.name);
-        let nullCount = 0;
-        let nonNullCount = 0;
-        let distinctCount: number | null = 0;
-
-        if (rowCount > 0) {
-          if (useSampleForNulls) {
-            const nr = await c.query<{ nulls: number; nn: number }>(
-              `SELECT count(*) FILTER (WHERE ${colSql} IS NULL)::int AS nulls,
-                      count(*) FILTER (WHERE ${colSql} IS NOT NULL)::int AS nn
-               FROM (SELECT ${colSql} FROM ${tblSql} LIMIT $1) s`,
-              [sampleLimit],
-            );
-            nullCount = nr.rows[0]?.nulls ?? 0;
-            nonNullCount = nr.rows[0]?.nn ?? 0;
-          } else {
-            const nr = await c.query<{ nulls: number; nn: number }>(
-              `SELECT count(*) FILTER (WHERE ${colSql} IS NULL)::int AS nulls,
-                      count(*) FILTER (WHERE ${colSql} IS NOT NULL)::int AS nn
-               FROM ${tblSql}`,
-            );
-            nullCount = nr.rows[0]?.nulls ?? 0;
-            nonNullCount = nr.rows[0]?.nn ?? 0;
-          }
-
-          if (useSampleForDistinct) {
-            const dr = await c.query<{ d: number }>(
-              `SELECT count(DISTINCT ${colSql})::int AS d FROM (SELECT ${colSql} FROM ${tblSql} LIMIT $1) s`,
-              [sampleLimit],
-            );
-            distinctCount = dr.rows[0]?.d ?? 0;
-          } else {
-            const dr = await c.query<{ d: number }>(`SELECT count(DISTINCT ${colSql})::int AS d FROM ${tblSql}`);
-            distinctCount = dr.rows[0]?.d ?? 0;
-          }
+      await c.query('SAVEPOINT profile_table');
+      try {
+        let rowCount: number;
+        let estimated = false;
+        if (table.tuplesEstimate >= 5_000_000) {
+          rowCount = Math.round(table.tuplesEstimate);
+          estimated = true;
+        } else {
+          const res = await c.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${tblSql}`);
+          rowCount = res.rows[0]?.n ?? 0;
         }
 
-        const totalChecked = useSampleForNulls ? sampleRowCount : rowCount;
-        const nullFraction = totalChecked === 0 ? 0 : nullCount / totalChecked;
+        const useSampleForDistinct = rowCount > 1_000_000;
+        const useSampleForNulls = rowCount >= 5_000_000;
+        const colProfiles: Record<string, ColumnProfile> = {};
+        let sampleRowCount = Math.min(rowCount, sampleLimit);
 
-        let min: string | null = null;
-        let max: string | null = null;
-        if (rowCount > 0 && MIN_MAX_TYPES.has(col.dataType)) {
-          const mm = await c.query<{ min: string | null; max: string | null }>(
-            `SELECT min(${colSql})::text AS min, max(${colSql})::text AS max FROM ${tblSql}`,
+        if (table.columns.length > 0 && rowCount > 0) {
+          const sampleCountRes = await c.query<{ n: number }>(
+            `SELECT count(*)::int AS n FROM (SELECT 1 FROM ${tblSql} LIMIT $1) s`,
+            [sampleLimit],
           );
-          min = mm.rows[0]?.min ?? null;
-          max = mm.rows[0]?.max ?? null;
+          sampleRowCount = sampleCountRes.rows[0]?.n ?? 0;
         }
 
-        let avgLength: number | null = null;
-        const patternHits: Record<string, number> = {};
-        let sampledNonNull = 0;
+        for (const col of table.columns) {
+          const colSql = quoteRawIdent(col.name);
+          let nullCount = 0;
+          let nonNullCount = 0;
+          let distinctCount: number | null = 0;
 
-        if (rowCount > 0 && isTextType(col.dataType)) {
-          const selects = VALUE_PATTERNS.map(
-            (p, idx) => `count(*) FILTER (WHERE v ~ $${idx + 2})::int AS ${quoteIdent(`p_${p.name}`)}`,
-          ).join(', ');
-          const textSql = `
-            SELECT count(*) FILTER (WHERE v IS NOT NULL)::int AS nn,
-                   avg(char_length(v))::float8 AS avg_len,
-                   ${selects}
-            FROM (SELECT ${colSql}::text AS v FROM ${tblSql} LIMIT $1) s
-          `;
-          const tr = await c.query<Record<string, number | null>>(textSql, [
-            sampleLimit,
-            ...VALUE_PATTERNS.map((p) => p.source),
-          ]);
-          const row = tr.rows[0] ?? {};
-          sampledNonNull = Number(row.nn ?? 0);
-          avgLength = row.avg_len === null || row.avg_len === undefined ? null : Number(row.avg_len);
-          for (const p of VALUE_PATTERNS) {
-            patternHits[p.name] = Number(row[`p_${p.name}`] ?? 0);
+          if (rowCount > 0) {
+            if (useSampleForNulls) {
+              const nr = await c.query<{ nulls: number; nn: number }>(
+                `SELECT count(*) FILTER (WHERE ${colSql} IS NULL)::int AS nulls,
+                        count(*) FILTER (WHERE ${colSql} IS NOT NULL)::int AS nn
+                 FROM (SELECT ${colSql} FROM ${tblSql} LIMIT $1) s`,
+                [sampleLimit],
+              );
+              nullCount = nr.rows[0]?.nulls ?? 0;
+              nonNullCount = nr.rows[0]?.nn ?? 0;
+            } else {
+              const nr = await c.query<{ nulls: number; nn: number }>(
+                `SELECT count(*) FILTER (WHERE ${colSql} IS NULL)::int AS nulls,
+                        count(*) FILTER (WHERE ${colSql} IS NOT NULL)::int AS nn
+                 FROM ${tblSql}`,
+              );
+              nullCount = nr.rows[0]?.nulls ?? 0;
+              nonNullCount = nr.rows[0]?.nn ?? 0;
+            }
+
+            if (useSampleForDistinct) {
+              const dr = await c.query<{ d: number }>(
+                `SELECT count(DISTINCT ${colSql})::int AS d FROM (SELECT ${colSql} FROM ${tblSql} LIMIT $1) s`,
+                [sampleLimit],
+              );
+              distinctCount = dr.rows[0]?.d ?? 0;
+            } else {
+              const dr = await c.query<{ d: number }>(`SELECT count(DISTINCT ${colSql})::int AS d FROM ${tblSql}`);
+              distinctCount = dr.rows[0]?.d ?? 0;
+            }
           }
-        }
 
-        let epochKind: 'epoch_s' | 'epoch_ms' | null = null;
-        if (col.dataType === 'bigint' && /(_at|_time|_ts|^ts)$/i.test(col.name) && min !== null && max !== null) {
-          const lo = Number(min);
-          const hi = Number(max);
-          if (Number.isFinite(lo) && Number.isFinite(hi)) {
-            if (lo >= 1e12 && hi <= 2e12) epochKind = 'epoch_ms';
-            else if (lo >= 1e9 && hi <= 2e9) epochKind = 'epoch_s';
+          const totalChecked = useSampleForNulls ? sampleRowCount : rowCount;
+          const nullFraction = totalChecked === 0 ? 0 : nullCount / totalChecked;
+
+          let min: string | null = null;
+          let max: string | null = null;
+          if (rowCount > 0 && MIN_MAX_TYPES.has(col.dataType)) {
+            const mm = await c.query<{ min: string | null; max: string | null }>(
+              `SELECT min(${colSql})::text AS min, max(${colSql})::text AS max FROM ${tblSql}`,
+            );
+            min = mm.rows[0]?.min ?? null;
+            max = mm.rows[0]?.max ?? null;
           }
+
+          let avgLength: number | null = null;
+          const patternHits: Record<string, number> = {};
+          let sampledNonNull = 0;
+
+          if (rowCount > 0 && isTextType(col.dataType)) {
+            const selects = VALUE_PATTERNS.map(
+              (p, idx) => `count(*) FILTER (WHERE v ~ $${idx + 2})::int AS ${quoteIdent(`p_${p.name}`)}`,
+            ).join(', ');
+            const textSql = `
+              SELECT count(*) FILTER (WHERE v IS NOT NULL)::int AS nn,
+                     avg(char_length(v))::float8 AS avg_len,
+                     ${selects}
+              FROM (SELECT ${colSql}::text AS v FROM ${tblSql} LIMIT $1) s
+            `;
+            const tr = await c.query<Record<string, number | null>>(textSql, [
+              sampleLimit,
+              ...VALUE_PATTERNS.map((p) => p.source),
+            ]);
+            const row = tr.rows[0] ?? {};
+            sampledNonNull = Number(row.nn ?? 0);
+            avgLength = row.avg_len === null || row.avg_len === undefined ? null : Number(row.avg_len);
+            for (const p of VALUE_PATTERNS) {
+              patternHits[p.name] = Number(row[`p_${p.name}`] ?? 0);
+            }
+          }
+
+          let epochKind: 'epoch_s' | 'epoch_ms' | null = null;
+          if (col.dataType === 'bigint' && /(_at|_time|_ts|^ts)$/i.test(col.name) && min !== null && max !== null) {
+            const lo = Number(min);
+            const hi = Number(max);
+            if (Number.isFinite(lo) && Number.isFinite(hi)) {
+              if (lo >= 1e12 && hi <= 2e12) epochKind = 'epoch_ms';
+              else if (lo >= 1e9 && hi <= 2e9) epochKind = 'epoch_s';
+            }
+          }
+
+          colProfiles[col.name] = {
+            nullFraction,
+            nonNullCount,
+            distinctCount,
+            distinctSampled: useSampleForDistinct,
+            min,
+            max,
+            avgLength,
+            patternHits,
+            sampleRowCount: isTextType(col.dataType) ? sampledNonNull : sampleRowCount,
+            epochKind,
+          };
         }
 
-        colProfiles[col.name] = {
-          nullFraction,
-          nonNullCount,
-          distinctCount,
-          distinctSampled: useSampleForDistinct,
-          min,
-          max,
-          avgLength,
-          patternHits,
-          sampleRowCount: isTextType(col.dataType) ? sampledNonNull : sampleRowCount,
-          epochKind,
+        tables[key] = {
+          rowCount,
+          estimated,
+          sampleRows: sampleRowCount,
+          columns: colProfiles,
         };
+        await c.query('RELEASE SAVEPOINT profile_table');
+      } catch {
+        await c.query('ROLLBACK TO SAVEPOINT profile_table');
       }
-
-      tables[key] = {
-        rowCount,
-        estimated,
-        sampleRows: sampleRowCount,
-        columns: colProfiles,
-      };
     }
 
     await c.query('COMMIT');
@@ -856,16 +867,17 @@ export async function applyRlsScript(
       opts.databaseName ?? (await client.query<{ d: string }>('SELECT current_database() AS d')).rows[0]?.d;
     const escapedPw = `'${opts.readerPassword.replace(/'/g, "''")}'`;
     const sqlWithPw = sqlTemplate
-      .replace(/:'reader_password'/g, escapedPw)
+      .replace(/:'reader_password'/g, () => escapedPw)
       .replace(
         /^CREATE ROLE ([^\n]+);$/m,
-        `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${opts.readerRole.replace(/'/g, "''")}') THEN CREATE ROLE $1; END IF; END $$;`,
+        (_m, roleSpec: string) =>
+          `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${opts.readerRole.replace(/'/g, "''")}') THEN EXECUTE $cmd$CREATE ROLE ${roleSpec}$cmd$; END IF; END $$;`,
       );
     const grantConnect = dbName
-      ? `GRANT CONNECT ON DATABASE ${quoteIdent(dbName)} TO ${quoteIdent(opts.readerRole)};\n`
+      ? `\nGRANT CONNECT ON DATABASE ${quoteIdent(dbName)} TO ${quoteIdent(opts.readerRole)};\n`
       : '';
     await client.query('BEGIN');
-    await client.query(`${grantConnect}${sqlWithPw}`);
+    await client.query(`${sqlWithPw}${grantConnect}`);
     await client.query('COMMIT');
   } catch (e) {
     await client.query('ROLLBACK').catch(() => undefined);

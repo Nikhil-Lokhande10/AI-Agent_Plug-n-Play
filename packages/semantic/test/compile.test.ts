@@ -103,6 +103,22 @@ LIMIT $4::int`),
     );
     expect(() => compileAllowedValues(L, 'nope')).toThrow();
   });
+
+  it('casts character/bpchar columns to ::text in compile and compileAllowedValues', async () => {
+    const bpcharLoaded = {
+      ...L,
+      columnTypes: new Map(L.columnTypes ?? []).set('drones.model', 'character'),
+    };
+    const r = await validateRequest(
+      q({ metrics: ['flight_count'], filters: [{ dimension: 'drone_model', op: 'eq', values: ['Nigrani Q4'] }] }),
+      bpcharLoaded,
+      krishiValues,
+      CLOCK,
+    );
+    if (!('ok' in r)) throw new Error(JSON.stringify(r));
+    expect(compile(r.ok, bpcharLoaded, { maxRows: 100 }).sql).toContain('d."model"::text = $2::text');
+    expect(compileAllowedValues(bpcharLoaded, 'drone_model').sql).toContain('SELECT DISTINCT d."model"::text AS "v"');
+  });
 });
 
 describe('SQL-safety property test (01 §9.4, 02 §7.4)', () => {

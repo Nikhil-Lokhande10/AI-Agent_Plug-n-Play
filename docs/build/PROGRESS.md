@@ -326,3 +326,30 @@ Work stops here for this agent after 11 §4. State, environment, gotchas and the
 - **Confidential eval report redaction (11 §10.4):** `apps/cli/src/eval/{types,runner,report}.ts` route confidential eval reports under `reports/local/<sourceId>/` and redact all cell values, options, and filter literal values from both JSON and Markdown failure blocks, keeping only question, request shape/filter counts, `$n` SQL placeholders, column names, row counts, and differing cell count.
 - **Tests added:** `packages/shared/test/model-locality.test.ts` (22 tests), `packages/shared/test/check-confidential.test.ts` (2 tests), `packages/broker/test/cost-guard.int.test.ts` (1 test), `apps/core/test/step4.int.test.ts` (2 tests), and `apps/cli/test/report-redaction.test.ts` (1 test).
 - **Gate:** `pnpm exec tsx scripts/vocab-check.ts` (**0 hits**), `pnpm exec tsx scripts/check-confidential.ts` (**0 violations**), `pnpm -w build`, `pnpm -w typecheck`, `pnpm -w lint` (0 errors), `pnpm -w test` (**405 tests green** across all 12 packages), and scripted eval **100%** (74/74, 0 cross-tenant options). Step 4 is complete.
+
+---
+
+### Step 5 — Trial 1: Pagila, Real-Model Evals, Retrieval Experiment, and Pending Dump Intake (`STOP B`, 2026-12-03)
+
+- **Pagila source onboarding (`12 §3`):**
+  - Added [pagila-fetch.sh](file:///d:/PDRL/ai%20agent/scripts/pagila-fetch.sh) and [third-party.md](file:///d:/PDRL/ai%20agent/docs/third-party.md) pinning `xzilla/pagila` at commit `fc7a86771a7ff213597139942f1f57c36125d37d` (PostgreSQL License). Loaded locally into `pagila` on `wingman-dev-postgres-1`, disabled event trigger `welcome_message` per STOP A approval, ran `ANALYZE`, created `wingman_pagila_reader` via `rls-script --apply`, and bound single-tenant `rentco` (`en-US`) in `deploy/dev/tenants.yaml` with `deploy/dev/sources/pagila.yaml` (`trial: true`).
+  - Authored and approved `deploy/dev/semantic/pagila.yaml` (`v2026-12-02.1`, `America/New_York`, Sunday week start, July–June fiscal year, 16 entities incl. `rental -> legacy.rental` and `customer_*`/`store_*` role geography, 15 joins with `payment_rental` & `film_to_film_category` `verifyUnique: true`, 10 metrics, 11 dimensions). `wingman source check pagila` passed (`0` duplicate join keys).
+  - Recorded drafting effort in `docs/trials/pagila/effort.md`: `107 -> 52` approved items (`layer diff`), `55 NEEDS DECISION` markers, `llama3.2:3b` `--label-with` structured acceptance `10/26` (16 heuristic fallbacks), ~45 min review.
+- **Generic bug fixes uncovered during Pagila:**
+  - `packages/semantic/src/compile.ts`: added `needsTextCast()` so fixed-width PostgreSQL `character(N)` / `bpchar` columns cast to `::text` in both `compile` and `compileAllowedValues`, eliminating trailing-space mismatch on `language.name` (`character(20)`), with regression test in `packages/semantic/test/compile.test.ts`.
+  - `packages/onboarding/src/source.ts`: quoted view column identifiers with spaces (e.g. `"zip code"`), skipped materialized views safely during profiling, wrapped table queries in `SAVEPOINT`, and fixed `applyRlsScript` dollar-quoting.
+  - `packages/llm/src/ollama.ts`, `apps/core/src/boot.ts`, `apps/cli/src/`: added `WINGMAN_OLLAMA_NUM_CTX` (allows `4096` on 6 GB VRAM laptops; default `8192` preserved), `WINGMAN_RETRIEVAL_OVERRIDE`, skipping `trial: true` sources whose env URL is unset in standalone core boot, `--fewshot none` CLI support for PowerShell, and `wrongAnswerRate` + `fullCatalogRetries` columns in Markdown eval summaries (`apps/cli/src/eval/report.ts`).
+- **Contract-change test updates (10 §5):**
+  - `apps/core/test/sources.test.ts`: updated expected dev deployment count from 1 source / 3 tenants to 2 sources (`demo-ops`, `pagila`) / 4 tenants (`krishi`, `sahyadri`, `vidarbha`, `rentco`).
+  - `apps/core/test/step2b.int.test.ts` & `apps/core/test/step4.int.test.ts`: filtered `tenants.yaml` copy to `demo-ops` tenants in isolated `tempDeploy` dirs that only mount `demo-ops.yaml`.
+- **Pagila eval results (`evals/pagila/`: 64 golden [39 dev, 25 holdout], 14 refuse, 9 followups, `--fewshot none`):**
+  - `scripted`: **100.0% (64/64)** accuracy, **100.0%** coverage, **0.0%** wrong-answer rate, **100.0%** refuse, **100.0%** follow-ups, **0** cross-tenant options.
+  - GPU inference (`ollama/ollama:0.40.18` Docker `--gpus all`, `WINGMAN_OLLAMA_NUM_CTX=4096`, `--repeat 3`, RTX 4050 6 GB):
+    - `qwen2.5-coder:7b` (full catalog): **80.4%** (135/168; dev **87.0%**, holdout **68.3%**), **87.5%** cov, **17.2%** wrong-answer rate, **85.7%** refuse, **87.5%** follow-ups, **2,742/7,050 ms** plan, `18%/82%` CPU/GPU (4,218 MiB).
+    - `qwen2.5-coder:7b` (`retrieval` override `fullCatalogBelow=0, max=8`): **76.2%** (128/168), **87.5%** cov, **20.8%** wrong-answer rate, **92.9%** refuse, **98.2%** retrieval recall@K, **51** full-catalog retries (19.5%), p50 prompt tokens **2,167** (vs 2,415), **3,202/8,199 ms** plan.
+    - `llama3.2:3b`: **42.9%** (36/84), **43.8%** cov, **25.0%** wrong-answer rate, **78.6%** refuse, **16.7%** follow-ups, **1,100/4,430 ms** plan, `100% GPU` (2,678 MiB).
+    - `gemma3:4b`: **22.6%** (26/115), **59.9%** cov, **46.4%** wrong-answer rate, **85.7%** refuse, **0.0%** follow-ups, **1,757/7,351 ms** plan, `100% GPU` (3,870 MiB).
+  - Written: `docs/trials/pagila/report.md`, `docs/trials/pagila/effort.md`, `docs/evals/models.md` (licence & capability matrix + Pagila results), and continuation handoff `docs/build/HANDOFF-M2-CONTINUE.md`.
+- **Read-only confidential dump intake (no restore, no data rows read, zero confidential names):**
+  - `pdrl-trial-1`: PostgreSQL `pg_dump` custom 16.15, 7.14 MiB, extension `uuid-ossp`, 1 schema, 59 tables, 456 columns, 0 views, 0 RLS/policies, 0 triggers, 0 event triggers, 5 naive + 50 `timestamptz` columns.
+  - `pdrl-trial-2`: PostgreSQL `pg_dump` custom 16.15, 473.53 MiB, extension `uuid-ossp`, 1 schema, 96 tables, 765 columns, 0 views, 0 RLS/policies, 2 functions, 0 triggers, 0 event triggers, 12 naive + 73 `timestamptz` columns.

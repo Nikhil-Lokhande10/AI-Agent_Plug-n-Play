@@ -12,7 +12,7 @@ export async function preflight(opts: EvalOptions) {
   if (!golden) throw new PreflightError('at least one --set is required');
   const refuse = opts.refuse ? loadRefuse(opts.refuse).items : [];
   const followups = opts.followups ? loadFollowups(opts.followups).items : [];
-  const fewshot = loadFewShotSet(opts.fewshot).items;
+  const fewshot = opts.fewshot ? loadFewShotSet(opts.fewshot).items : [];
   const pick = <T extends { id: string; split?: string }>(xs: T[]) =>
     xs.filter(
       (x) =>
@@ -31,13 +31,16 @@ export async function preflight(opts: EvalOptions) {
     for (const g of graded)
       if (similarity(f.question, g) >= 0.8)
         throw new PreflightError(`few-shot "${f.question}" is too close to graded question "${g}"`);
-  const admin = new pg.Client(need(opts.env, 'WINGMAN_DEMO_ADMIN_URL'));
-  await admin.connect();
-  const live = await fingerprint(admin).finally(() => admin.end());
-  if (golden.seedFingerprint === null || JSON.stringify(live) !== JSON.stringify(golden.seedFingerprint))
-    throw new PreflightError(
-      'the demo database does not match seedFingerprint: run `pnpm demo:seed` (default seed, scale 1) and retry',
-    );
+  let live: Awaited<ReturnType<typeof fingerprint>> | null = null;
+  if (golden.seedFingerprint !== null) {
+    const admin = new pg.Client(need(opts.env, 'WINGMAN_DEMO_ADMIN_URL'));
+    await admin.connect();
+    live = await fingerprint(admin).finally(() => admin.end());
+    if (JSON.stringify(live) !== JSON.stringify(golden.seedFingerprint))
+      throw new PreflightError(
+        'the demo database does not match seedFingerprint: run `pnpm demo:seed` (default seed, scale 1) and retry',
+      );
+  }
 
   return { golden, items, notYetSpecified, refuse, followups, fewshot, live, pick };
 }

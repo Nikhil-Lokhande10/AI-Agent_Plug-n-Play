@@ -302,7 +302,7 @@ export async function runEval(opts: EvalOptions): Promise<EvalRun> {
         provider: model.provider,
         model: model.model,
         baseUrlHost: opts.provider === 'scripted' ? '-' : new URL(llm.baseUrl).host,
-        fingerprint: live.map((f) => `${f.t}:${f.n}:${f.h.slice(0, 8)}`).join(' '),
+        fingerprint: live ? live.map((f) => `${f.t}:${f.n}:${f.h.slice(0, 8)}`).join(' ') : '-',
         sourceId: primarySourceId,
         confidential: primarySourceCfg?.confidential ?? false,
         semanticLayerVersion: loaded.layer.version,

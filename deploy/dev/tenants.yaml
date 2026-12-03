@@ -24,3 +24,11 @@ tenants:
       dataTenantKey: "0b7f1a2e-0003-4000-8000-000000000003",
       locale: en-IN,
     }
+  - {
+      slug: rentco,
+      id: 0b7f1a2e-0004-4000-8000-000000000004,
+      name: "RentCo Video",
+      source: pagila,
+      dataTenantKey: null,
+      locale: en-US,
+    }

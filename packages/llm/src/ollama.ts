@@ -36,7 +36,12 @@ export class OllamaModel implements ChatModel {
       messages: [{ role: 'system', content: req.system }, ...req.messages],
       stream: false,
       format: req.jsonSchema.schema,
-      options: { temperature: req.temperature, num_predict: req.maxOutputTokens, num_ctx: 8192, seed: 7 },
+      options: {
+        temperature: req.temperature,
+        num_predict: req.maxOutputTokens,
+        num_ctx: Number(process.env.WINGMAN_OLLAMA_NUM_CTX ?? 8192),
+        seed: 7,
+      },
     };
     const res = (await postJson({
       fetch: this.#fetch,

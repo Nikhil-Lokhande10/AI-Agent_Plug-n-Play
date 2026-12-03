@@ -11,10 +11,12 @@ export interface Metrics {
   wrong: number;
   accuracy: number;
   coverage: number;
+  wrongAnswerRate: number;
   refusalPrecision: number | null;
   followupAccuracy: number | null;
   retrievalRecall: number | null;
   retrievalRetryRate: number;
+  fullCatalogRetries: number;
   p50TotalMs: number;
   p95TotalMs: number;
   p50PlanMs: number;
@@ -32,7 +34,7 @@ const isWrong = (r: ItemResult) => r.status === 'wrong_shape' || r.status === 'w
 
 /** 02 §5.6: accuracy = correct ÷ (correct + wrong); coverage = (correct + wrong) ÷ in-scope items. */
 export function metrics(results: ItemResult[]): Metrics {
-  const inScope = results.filter((r) => r.set === 'demo-ops');
+  const inScope = results.filter((r) => r.set !== 'refuse' && r.set !== 'followups');
   const refuse = results.filter((r) => r.set === 'refuse');
   const follow = results.filter((r) => r.set === 'followups');
   const correct = inScope.filter((r) => r.status === 'correct').length;
@@ -51,16 +53,19 @@ export function metrics(results: ItemResult[]): Metrics {
     const ds = new Set(r.run.retrieved.dimensions);
     return (req.metrics ?? []).every((m) => ms.has(m)) && (req.dimensions ?? []).every((d) => ds.has(d));
   }).length;
+  const fullCatalogRetries = results.filter((r) => r.run.retrievalRetry).length;
   return {
     items: inScope.length,
     correct,
     wrong,
     accuracy: ratio(correct, correct + wrong),
     coverage: ratio(correct + wrong, inScope.length),
+    wrongAnswerRate: ratio(wrong, inScope.length),
     refusalPrecision: refuse.length ? ratio(refuse.filter((r) => r.status === 'passed').length, refuse.length) : null,
     followupAccuracy: follow.length ? ratio(fCorrect, fCorrect + fWrong) : null,
     retrievalRecall: withRetrieved.length ? ratio(recallHits, withRetrieved.length) : null,
-    retrievalRetryRate: ratio(results.filter((r) => r.run.retrievalRetry).length, results.length),
+    retrievalRetryRate: ratio(fullCatalogRetries, results.length),
+    fullCatalogRetries,
     p50TotalMs: percentile(
       results.map((r) => r.run.totalMs),
       50,
@@ -211,7 +216,7 @@ export function writeReports(run: EvalRun, outDir: string): { json: string; md: 
     `${JSON.stringify({ date: now, commit, meta: run.meta, metrics: m, results: jsonResults }, null, 2)}\n`,
   );
 
-  const inScope = run.results.filter((r) => r.set === 'demo-ops');
+  const inScope = run.results.filter((r) => r.set !== 'refuse' && r.set !== 'followups');
   const failures = run.results.filter((r) => !['correct', 'passed'].includes(r.status));
   const md = [
     `# Eval report — ${run.meta.provider} / ${run.meta.model}`,
@@ -223,9 +228,9 @@ export function writeReports(run: EvalRun, outDir: string): { json: string; md: 
     '',
     '## Summary',
     '',
-    '| accuracy | coverage | refusal precision | follow-up accuracy | retrieval recall@K | retry rate | p50 / p95 total | p50 / p95 plan | p50 / p95 prompt tokens | model calls / item | repairs / item | stability |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|',
-    `| ${pct(m.accuracy)} (${m.correct}/${m.correct + m.wrong}) | ${pct(m.coverage)} | ${pct(m.refusalPrecision)} | ${pct(m.followupAccuracy)} | ${pct(m.retrievalRecall)} | ${pct(m.retrievalRetryRate)} | ${m.p50TotalMs} / ${m.p95TotalMs} ms | ${m.p50PlanMs} / ${m.p95PlanMs} ms | ${m.p50PromptTokens} / ${m.p95PromptTokens} | ${m.callsPerItem.toFixed(2)} | ${m.repairsPerItem.toFixed(2)} | ${pct(m.stability)} |`,
+    '| accuracy | coverage | wrong-answer rate | refusal precision | follow-up accuracy | retrieval recall@K | retry rate | full-catalog retries | p50 / p95 total | p50 / p95 plan | p50 / p95 prompt tokens | model calls / item | repairs / item | stability |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    `| ${pct(m.accuracy)} (${m.correct}/${m.correct + m.wrong}) | ${pct(m.coverage)} | ${pct(m.wrongAnswerRate)} | ${pct(m.refusalPrecision)} | ${pct(m.followupAccuracy)} | ${pct(m.retrievalRecall)} | ${pct(m.retrievalRetryRate)} | ${m.fullCatalogRetries} | ${m.p50TotalMs} / ${m.p95TotalMs} ms | ${m.p50PlanMs} / ${m.p95PlanMs} ms | ${m.p50PromptTokens} / ${m.p95PromptTokens} | ${m.callsPerItem.toFixed(2)} | ${m.repairsPerItem.toFixed(2)} | ${pct(m.stability)} |`,
     '',
     ...breakdown('split', inScope, (r) => r.split),
     ...breakdown('category', inScope, (r) => r.category),

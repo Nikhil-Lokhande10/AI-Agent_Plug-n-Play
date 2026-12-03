@@ -212,6 +212,7 @@ const evalCmd = program
   .option('--set <path>', 'golden set (repeatable)', (v: string, acc: string[]) => [...acc, v], [] as string[])
   .option('--refuse <path>', 'should-refuse set', 'evals/refuse.yaml')
   .option('--followups <path>', 'follow-up set', 'evals/followups.yaml')
+  .option('--fewshot <path>', 'few-shot file (pass "none" for none)')
   .option('--provider <name>', 'scripted | ollama | openai_compat | anthropic', 'scripted')
   .option('--model <name>', 'model name for real providers')
   .option('--base-url <url>', 'LLM base URL')

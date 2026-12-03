@@ -505,6 +505,12 @@ export function draftLayer(
     const map: Record<string, ClassifiedColumn> = {};
     const exSet = new Set<string>();
     for (const col of t.columns) {
+      if (!/^[A-Za-z_][A-Za-z0-9_$]*$/.test(col.name)) {
+        map[col.name] = { classification: 'excluded', reasons: ['unsupported column identifier characters'] };
+        excludedColumnsCount++;
+        exSet.add(col.name);
+        continue;
+      }
       const cls = classifyColumn(col, tblProf?.columns[col.name]);
       map[col.name] = cls;
       if (cls.classification === 'excluded') {

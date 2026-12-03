@@ -1,0 +1,12 @@
+# Pagila trial source (docs/build/12 §3.2). Connection URL is read from env only.
+id: pagila
+name: "Pagila video rental (trial)"
+dialect: postgresql
+connection: { urlEnv: WINGMAN_PAGILA_DB_URL }
+semanticLayer: deploy/dev/semantic/pagila.yaml
+fewshot: null
+confidential: false
+trial: true
+allowRemoteModels: false
+limits: { statementTimeoutMs: 5000, rowCap: 1000, maxCost: null }
+retrieval: { maxMetrics: 15, maxDimensions: 15, fullCatalogBelow: 40 }

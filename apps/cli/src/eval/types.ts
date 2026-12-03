@@ -6,7 +6,7 @@ export interface EvalOptions {
   sets: string[];
   refuse: string | null;
   followups: string | null;
-  fewshot: string;
+  fewshot: string | null;
   provider: 'scripted' | 'ollama' | 'openai_compat' | 'anthropic';
   model?: string;
   baseUrl?: string;

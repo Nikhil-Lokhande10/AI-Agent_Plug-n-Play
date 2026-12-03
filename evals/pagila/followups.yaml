@@ -1,0 +1,265 @@
+version: 1
+items:
+  - id: pf01
+    split: dev
+    tenant: rentco
+    reviewed: true
+    turns:
+      - question: How much business did we do last month?
+        expected:
+          outcome: clarified
+          output:
+            kind: clarify
+            clarification:
+              question: Which metric?
+              options:
+                - Revenue
+                - Payment count
+                - Rentals
+      - question: "1"
+        expected:
+          outcome: answered
+          ordered: false
+          request:
+            metrics:
+              - revenue
+            timeRange:
+              type: relative
+              token: last_month
+          sql: SELECT SUM(amount) FROM public.payment WHERE payment_date >= '2007-09-01 00:00:00' AND payment_date < '2007-10-01 00:00:00'
+  - id: pf02
+    split: dev
+    tenant: rentco
+    reviewed: true
+    turns:
+      - question: Revenue this fiscal year
+        expected:
+          outcome: answered
+          request:
+            metrics:
+              - revenue
+            timeRange:
+              type: relative
+              token: this_fiscal_year
+      - question: and versus last year?
+        expected:
+          outcome: answered
+          ordered: false
+          request:
+            metrics:
+              - revenue
+            timeRange:
+              type: relative
+              token: this_fiscal_year
+            compare:
+              type: same_period_last_year
+          sql: SELECT SUM(amount) FILTER (WHERE payment_date >= '2007-07-01 00:00:00' AND payment_date < '2007-10-03 00:00:00'), SUM(amount) FILTER (WHERE payment_date >= '2006-07-01 00:00:00' AND payment_date < '2006-10-03 00:00:00'), NULL::numeric FROM public.payment WHERE (payment_date >= '2007-07-01 00:00:00' AND payment_date < '2007-10-03 00:00:00') OR (payment_date >= '2006-07-01 00:00:00' AND payment_date < '2006-10-03 00:00:00')
+  - id: pf03
+    split: holdout
+    tenant: rentco
+    reviewed: true
+    turns:
+      - question: Revenue by customer city in March 2007
+        expected:
+          outcome: answered
+          request:
+            metrics:
+              - revenue
+            dimensions:
+              - customer_city
+            timeRange:
+              type: absolute
+              from: 2007-03-01
+              to: 2007-03-31
+      - question: now by store city
+        expected:
+          outcome: answered
+          ordered: false
+          request:
+            metrics:
+              - revenue
+            dimensions:
+              - store_city
+            timeRange:
+              type: absolute
+              from: 2007-03-01
+              to: 2007-03-31
+          sql: SELECT sc.city, SUM(p.amount) FROM public.payment p JOIN legacy.rental r ON p.rental_id = r.rental_id JOIN public.inventory i ON r.inventory_id = i.inventory_id JOIN public.store s ON i.store_id = s.store_id JOIN public.address sa ON s.address_id = sa.address_id JOIN public.city sc ON sa.city_id = sc.city_id WHERE p.payment_date >= '2007-03-01 00:00:00' AND p.payment_date < '2007-04-01 00:00:00' GROUP BY 1
+  - id: pf04
+    split: dev
+    tenant: rentco
+    reviewed: true
+    turns:
+      - question: Revenue by category last quarter
+        expected:
+          outcome: answered
+          request:
+            metrics:
+              - revenue
+            dimensions:
+              - category_name
+            timeRange:
+              type: relative
+              token: last_quarter
+      - question: only Action and Drama
+        expected:
+          outcome: answered
+          ordered: false
+          request:
+            metrics:
+              - revenue
+            dimensions:
+              - category_name
+            filters:
+              - dimension: category_name
+                op: in
+                values:
+                  - Action
+                  - Drama
+            timeRange:
+              type: relative
+              token: last_quarter
+          sql: SELECT cat.name, SUM(p.amount) FROM public.payment p JOIN legacy.rental r ON p.rental_id = r.rental_id JOIN public.inventory i ON r.inventory_id = i.inventory_id JOIN public.film f ON i.film_id = f.film_id JOIN public.film_category fc ON f.film_id = fc.film_id JOIN public.category cat ON fc.category_id = cat.category_id WHERE p.payment_date >= '2007-07-01 00:00:00' AND p.payment_date < '2007-10-01 00:00:00' AND cat.name IN ('Action', 'Drama') GROUP BY 1
+  - id: pf05
+    split: holdout
+    tenant: rentco
+    reviewed: true
+    turns:
+      - question: Payment count last month
+        expected:
+          outcome: answered
+          request:
+            metrics:
+              - payment_count
+            timeRange:
+              type: relative
+              token: last_month
+      - question: compare with the month before
+        expected:
+          outcome: answered
+          ordered: false
+          request:
+            metrics:
+              - payment_count
+            timeRange:
+              type: relative
+              token: last_month
+            compare:
+              type: previous_period
+          sql: SELECT COUNT(*) FILTER (WHERE payment_date >= '2007-09-01 00:00:00' AND payment_date < '2007-10-01 00:00:00')::bigint, COUNT(*) FILTER (WHERE payment_date >= '2007-08-01 00:00:00' AND payment_date < '2007-09-01 00:00:00')::bigint, ((COUNT(*) FILTER (WHERE payment_date >= '2007-09-01 00:00:00' AND payment_date < '2007-10-01 00:00:00') - COUNT(*) FILTER (WHERE payment_date >= '2007-08-01 00:00:00' AND payment_date < '2007-09-01 00:00:00'))::numeric * 100.0 / NULLIF(COUNT(*) FILTER (WHERE payment_date >= '2007-08-01 00:00:00' AND payment_date < '2007-09-01 00:00:00'), 0)) FROM public.payment WHERE payment_date >= '2007-08-01 00:00:00' AND payment_date < '2007-10-01 00:00:00'
+  - id: pf06
+    split: dev
+    tenant: rentco
+    reviewed: true
+    turns:
+      - question: Revenue in Q1 2007 by film rating
+        expected:
+          outcome: answered
+          request:
+            metrics:
+              - revenue
+            dimensions:
+              - film_rating
+            timeRange:
+              type: absolute
+              from: 2007-01-01
+              to: 2007-03-31
+      - question: show it week by week
+        expected:
+          outcome: answered
+          ordered: false
+          request:
+            metrics:
+              - revenue
+            dimensions:
+              - film_rating
+            timeGrain: week
+            timeRange:
+              type: absolute
+              from: 2007-01-01
+              to: 2007-03-31
+          sql: SELECT f.rating, (date_trunc('week', p.payment_date + interval '1 days') - interval '1 days')::date, SUM(p.amount) FROM public.payment p JOIN legacy.rental r ON p.rental_id = r.rental_id JOIN public.inventory i ON r.inventory_id = i.inventory_id JOIN public.film f ON i.film_id = f.film_id WHERE p.payment_date >= '2007-01-01 00:00:00' AND p.payment_date < '2007-04-01 00:00:00' GROUP BY 1, 2
+  - id: pf07
+    split: dev
+    tenant: rentco
+    reviewed: true
+    turns:
+      - question: Top 5 categories by film count
+        expected:
+          outcome: answered
+          request:
+            metrics:
+              - film_count
+            dimensions:
+              - category_name
+            orderBy:
+              by: metric
+              name: film_count
+              direction: desc
+            limit: 5
+      - question: make it average rental rate instead
+        expected:
+          outcome: answered
+          ordered: true
+          request:
+            metrics:
+              - avg_rental_rate
+            dimensions:
+              - category_name
+            orderBy:
+              by: metric
+              name: avg_rental_rate
+              direction: desc
+            limit: 5
+          sql: SELECT cat.name, AVG(f.rental_rate) FROM public.film f JOIN public.film_category fc ON f.film_id = fc.film_id JOIN public.category cat ON fc.category_id = cat.category_id GROUP BY 1 ORDER BY 2 DESC NULLS LAST LIMIT 5
+  - id: pf08
+    split: holdout
+    tenant: rentco
+    reviewed: true
+    turns:
+      - question: Rentals by customer status
+        expected:
+          outcome: answered
+          request:
+            metrics:
+              - rental_count
+            dimensions:
+              - customer_active
+      - question: filter to Active customers only
+        expected:
+          outcome: answered
+          ordered: false
+          request:
+            metrics:
+              - rental_count
+            dimensions:
+              - customer_active
+            filters:
+              - dimension: customer_active
+                op: eq
+                values:
+                  - "1"
+          sql: SELECT c.active, COUNT(*) FROM legacy.rental r JOIN public.customer c ON r.customer_id = c.customer_id WHERE c.active = 1 GROUP BY 1
+  - id: pf09
+    split: dev
+    tenant: rentco
+    reviewed: true
+    turns:
+      - question: Unreturned rentals by store country
+        expected:
+          outcome: answered
+          request:
+            metrics:
+              - unreturned_rentals
+            dimensions:
+              - store_country
+      - question: what about store city?
+        expected:
+          outcome: answered
+          ordered: false
+          request:
+            metrics:
+              - unreturned_rentals
+            dimensions:
+              - store_city
+          sql: SELECT sc.city, COUNT(*) FROM legacy.rental r JOIN public.inventory i ON r.inventory_id = i.inventory_id JOIN public.store s ON i.store_id = s.store_id JOIN public.address sa ON s.address_id = sa.address_id JOIN public.city sc ON sa.city_id = sc.city_id WHERE r.return_date IS NULL GROUP BY 1

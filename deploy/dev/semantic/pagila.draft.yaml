@@ -1,0 +1,1510 @@
+schemaVersion: 2
+id: pagila
+version: 2026-12-02.1
+label: Pagila
+description: ""
+dialect: postgresql
+status: draft
+approvedBy: null
+approvedAt: null
+contentHash: null
+calendar:
+  # NEEDS DECISION: which zone do your users think in? (database TimeZone: UTC)
+  timezone: UTC
+  # NEEDS DECISION: confirm weekStart (monday..sunday)
+  weekStart: monday
+  # NEEDS DECISION: confirm fiscal year start month (1..12)
+  fiscalYearStartMonth: 1
+  fiscalYearLabel: start_end
+# NEEDS DECISION: confirm single-tenant mode vs shared_rls
+tenancy:
+  mode: single
+entities:
+  # evidence: rows 16044; time rental_date (timestamp without time zone, nulls 0%)
+  # NEEDS DECISION: table has no primary key; pick primaryKey before adding numeric metrics
+  # NEEDS DECISION: multiple time candidates (rental_date, return_date); confirm "rental_date"
+  # NEEDS DECISION: timestamp without time zone on rental_date — choose timestamp_local vs timestamp_utc (default: none; server TimeZone: UTC)
+  legacy_rental:
+    table:
+      schema: legacy
+      name: rental
+    alias: lr
+    label: Legacy Rental
+    description: ""
+    primaryKey:
+      - rental_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time:
+      column: rental_date
+      type: timestamp_local
+    status: draft
+  # evidence: rows 200; pk (actor_id)
+  actor:
+    table:
+      schema: public
+      name: actor
+    alias: a
+    label: Actor
+    description: ""
+    primaryKey:
+      - actor_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 200
+  # NEEDS DECISION: table has no primary key; pick primaryKey before adding numeric metrics
+  actor_info:
+    table:
+      schema: public
+      name: actor_info
+    alias: ai
+    label: Actor Information
+    description: ""
+    primaryKey:
+      - actor_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 603; pk (address_id)
+  address:
+    table:
+      schema: public
+      name: address
+    alias: a2
+    label: Address
+    description: ""
+    primaryKey:
+      - address_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 16; pk (category_id)
+  category:
+    table:
+      schema: public
+      name: category
+    alias: c
+    label: Category
+    description: ""
+    primaryKey:
+      - category_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 600; pk (city_id)
+  city:
+    table:
+      schema: public
+      name: city
+    alias: c2
+    label: City
+    description: ""
+    primaryKey:
+      - city_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 109; pk (country_id)
+  country:
+    table:
+      schema: public
+      name: country
+    alias: c3
+    label: Country
+    description: ""
+    primaryKey:
+      - country_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 599; pk (customer_id); time create_date (date, nulls 0%)
+  customer:
+    table:
+      schema: public
+      name: customer
+    alias: c4
+    label: Customer
+    description: ""
+    primaryKey:
+      - customer_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time:
+      column: create_date
+      type: date
+    status: draft
+  # evidence: rows 599
+  # NEEDS DECISION: table has no primary key; pick primaryKey before adding numeric metrics
+  customer_list:
+    table:
+      schema: public
+      name: customer_list
+    alias: cl
+    label: Customer List
+    description: ""
+    primaryKey:
+      - id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 595
+  # NEEDS DECISION: table has no primary key; pick primaryKey before adding numeric metrics
+  family_films:
+    table:
+      schema: public
+      name: family_films
+    alias: ff
+    label: Family Films
+    description: ""
+    primaryKey:
+      - title
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 1000; pk (film_id)
+  film:
+    table:
+      schema: public
+      name: film
+    alias: f
+    label: Film
+    description: ""
+    primaryKey:
+      - film_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 5462; pk (actor_id, film_id)
+  film_actor:
+    table:
+      schema: public
+      name: film_actor
+    alias: fa
+    label: Film Actor
+    description: ""
+    primaryKey:
+      - actor_id
+      - film_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 1000; pk (film_id, category_id)
+  film_category:
+    table:
+      schema: public
+      name: film_category
+    alias: fc
+    label: Film Category
+    description: ""
+    primaryKey:
+      - film_id
+      - category_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 1000
+  # NEEDS DECISION: table has no primary key; pick primaryKey before adding numeric metrics
+  film_list:
+    table:
+      schema: public
+      name: film_list
+    alias: fl
+    label: Film List
+    description: ""
+    primaryKey:
+      - fid
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 16044; time rental_date (date, nulls 0%)
+  # NEEDS DECISION: table has no primary key; pick primaryKey before adding numeric metrics
+  films_per_customer_rental:
+    table:
+      schema: public
+      name: films_per_customer_rental
+    alias: fpcr
+    label: Films Period Customer Rental
+    description: ""
+    primaryKey:
+      - rental_date
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time:
+      column: rental_date
+      type: date
+    status: draft
+  # evidence: rows 4581; pk (inventory_id)
+  inventory:
+    table:
+      schema: public
+      name: inventory
+    alias: i
+    label: Inventory
+    description: ""
+    primaryKey:
+      - inventory_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 6; pk (language_id)
+  language:
+    table:
+      schema: public
+      name: language
+    alias: l
+    label: Language
+    description: ""
+    primaryKey:
+      - language_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 16044; time payment_date (timestamp without time zone, nulls 0%)
+  # NEEDS DECISION: table has no primary key; pick primaryKey before adding numeric metrics
+  # NEEDS DECISION: timestamp without time zone on payment_date — choose timestamp_local vs timestamp_utc (default: none; server TimeZone: UTC)
+  payment:
+    table:
+      schema: public
+      name: payment
+    alias: p
+    label: Payment
+    description: ""
+    primaryKey:
+      - payment_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time:
+      column: payment_date
+      type: timestamp_local
+    status: draft
+  # evidence: rows 16044; pk (rental_id)
+  # NEEDS DECISION: inherited time via "customer"; confirm or set time: null
+  public_rental:
+    table:
+      schema: public
+      name: rental
+    alias: pr
+    label: Public Rental
+    description: ""
+    primaryKey:
+      - rental_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time:
+      via: customer
+    status: draft
+  # evidence: rows 10896
+  # NEEDS DECISION: table has no primary key; pick primaryKey before adding numeric metrics
+  rental_report:
+    table:
+      schema: public
+      name: rental_report
+    alias: rr
+    label: Rental Report
+    description: ""
+    primaryKey:
+      - report
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 16
+  # NEEDS DECISION: table has no primary key; pick primaryKey before adding numeric metrics
+  sales_by_film_category:
+    table:
+      schema: public
+      name: sales_by_film_category
+    alias: sbfc
+    label: Sales By Film Category
+    description: Note that total sales will add up to >100% because some titles belong to more than one category
+    primaryKey:
+      - category
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 2
+  # NEEDS DECISION: table has no primary key; pick primaryKey before adding numeric metrics
+  sales_by_store:
+    table:
+      schema: public
+      name: sales_by_store
+    alias: sbs
+    label: Sales By Store
+    description: ""
+    primaryKey:
+      - store
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 80
+  # NEEDS DECISION: table has no primary key; pick primaryKey before adding numeric metrics
+  sales_top5_by_film_category:
+    table:
+      schema: public
+      name: sales_top5_by_film_category
+    alias: stbfc
+    label: Sales Top5 By Film Category
+    description: ""
+    primaryKey:
+      - category
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 2; pk (staff_id)
+  staff:
+    table:
+      schema: public
+      name: staff
+    alias: s
+    label: Staff
+    description: ""
+    primaryKey:
+      - staff_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 2
+  # NEEDS DECISION: table has no primary key; pick primaryKey before adding numeric metrics
+  staff_list:
+    table:
+      schema: public
+      name: staff_list
+    alias: sl
+    label: Staff List
+    description: ""
+    primaryKey:
+      - id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+  # evidence: rows 2; pk (store_id)
+  store:
+    table:
+      schema: public
+      name: store
+    alias: s2
+    label: Store
+    description: ""
+    primaryKey:
+      - store_id
+    tenantScope: null
+    tenantColumn: null
+    baseFilters: []
+    time: null
+    status: draft
+joins:
+  # evidence: fk address_city_id_fkey; nulls 0%
+  # NEEDS DECISION: ambiguous join path involving "city"; create role entities
+  - name: address_city
+    from: address
+    to: city
+    on:
+      - fromColumn: city_id
+        toColumn: city_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+  # evidence: fk city_country_id_fkey; nulls 0%
+  # NEEDS DECISION: ambiguous join path involving "country"; create role entities
+  - name: city_country
+    from: city
+    to: country
+    on:
+      - fromColumn: country_id
+        toColumn: country_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+  # evidence: fk customer_address_id_fkey; nulls 0%
+  # NEEDS DECISION: ambiguous join path involving "address"; create role entities
+  - name: customer_address
+    from: customer
+    to: address
+    on:
+      - fromColumn: address_id
+        toColumn: address_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+  # evidence: fk customer_store_id_fkey; nulls 0%
+  # NEEDS DECISION: ambiguous join path involving "store"; create role entities
+  - name: customer_store
+    from: customer
+    to: store
+    on:
+      - fromColumn: store_id
+        toColumn: store_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+  # evidence: fk film_language_id_fkey; nulls 0%
+  # NEEDS DECISION: ambiguous join path involving "language"; create role entities
+  - name: film_language_language_id
+    from: film
+    to: language
+    on:
+      - fromColumn: language_id
+        toColumn: language_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+  # evidence: fk film_original_language_id_fkey; nulls 100%
+  # NEEDS DECISION: ambiguous join path involving "language"; create role entities
+  - name: film_language_original_language_id
+    from: film
+    to: language
+    on:
+      - fromColumn: original_language_id
+        toColumn: language_id
+    kind: many_to_one
+    nullable: true
+    verifyUnique: false
+    status: draft
+  # evidence: fk film_actor_actor_id_fkey; nulls 0%
+  - name: film_actor_actor
+    from: film_actor
+    to: actor
+    on:
+      - fromColumn: actor_id
+        toColumn: actor_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+  # evidence: fk film_actor_film_id_fkey; nulls 0%
+  - name: film_actor_film
+    from: film_actor
+    to: film
+    on:
+      - fromColumn: film_id
+        toColumn: film_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+  # evidence: fk film_category_category_id_fkey; nulls 0%
+  - name: film_category_category
+    from: film_category
+    to: category
+    on:
+      - fromColumn: category_id
+        toColumn: category_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+  # evidence: fk film_category_film_id_fkey; nulls 0%
+  - name: film_category_film
+    from: film_category
+    to: film
+    on:
+      - fromColumn: film_id
+        toColumn: film_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+  # evidence: fk inventory_film_id_fkey; nulls 0%
+  - name: inventory_film
+    from: inventory
+    to: film
+    on:
+      - fromColumn: film_id
+        toColumn: film_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+  # evidence: fk inventory_store_id_fkey; nulls 0%
+  # NEEDS DECISION: ambiguous join path involving "store"; create role entities
+  - name: inventory_store
+    from: inventory
+    to: store
+    on:
+      - fromColumn: store_id
+        toColumn: store_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+  # evidence: fk rental_customer_id_fkey; nulls 0%
+  - name: public_rental_customer
+    from: public_rental
+    to: customer
+    on:
+      - fromColumn: customer_id
+        toColumn: customer_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+  # evidence: fk rental_inventory_id_fkey; nulls 0%
+  - name: public_rental_inventory
+    from: public_rental
+    to: inventory
+    on:
+      - fromColumn: inventory_id
+        toColumn: inventory_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+  # evidence: fk rental_staff_id_fkey; nulls 0%
+  # NEEDS DECISION: ambiguous join path involving "staff"; create role entities
+  - name: public_rental_staff
+    from: public_rental
+    to: staff
+    on:
+      - fromColumn: staff_id
+        toColumn: staff_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+  # evidence: fk staff_address_id_fkey; nulls 0%
+  # NEEDS DECISION: ambiguous join path involving "address"; create role entities
+  - name: staff_address
+    from: staff
+    to: address
+    on:
+      - fromColumn: address_id
+        toColumn: address_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+  # evidence: fk staff_store_id_fkey; nulls 0%
+  # NEEDS DECISION: ambiguous join path involving "store"; create role entities
+  - name: staff_store
+    from: staff
+    to: store
+    on:
+      - fromColumn: store_id
+        toColumn: store_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+  # evidence: fk store_address_id_fkey; nulls 0%
+  # NEEDS DECISION: ambiguous join path involving "address"; create role entities
+  - name: store_address
+    from: store
+    to: address
+    on:
+      - fromColumn: address_id
+        toColumn: address_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+  # evidence: fk store_manager_staff_id_fkey; nulls 0%
+  # NEEDS DECISION: ambiguous join path involving "staff"; create role entities
+  - name: store_staff
+    from: store
+    to: staff
+    on:
+      - fromColumn: manager_staff_id
+        toColumn: staff_id
+    kind: many_to_one
+    nullable: false
+    verifyUnique: false
+    status: draft
+metrics:
+  # evidence: entity legacy_rental count(*)
+  legacy_rental_count:
+    type: aggregate
+    entity: legacy_rental
+    agg: count
+    expr: null
+    label: Legacy Rental count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: true
+    status: draft
+  # evidence: entity actor count(*)
+  actor_count:
+    type: aggregate
+    entity: actor
+    agg: count
+    expr: null
+    label: Actor count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity actor_info count(*)
+  actor_info_count:
+    type: aggregate
+    entity: actor_info
+    agg: count
+    expr: null
+    label: Actor Information count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity address count(*)
+  address_count:
+    type: aggregate
+    entity: address
+    agg: count
+    expr: null
+    label: Address count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity category count(*)
+  category_count:
+    type: aggregate
+    entity: category
+    agg: count
+    expr: null
+    label: Category count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity city count(*)
+  city_count:
+    type: aggregate
+    entity: city
+    agg: count
+    expr: null
+    label: City count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity country count(*)
+  country_count:
+    type: aggregate
+    entity: country
+    agg: count
+    expr: null
+    label: Country count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity customer count(*)
+  customer_count:
+    type: aggregate
+    entity: customer
+    agg: count
+    expr: null
+    label: Customer count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: true
+    status: draft
+  # evidence: entity customer_list count(*)
+  customer_list_count:
+    type: aggregate
+    entity: customer_list
+    agg: count
+    expr: null
+    label: Customer List count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity family_films count(*)
+  family_films_count:
+    type: aggregate
+    entity: family_films
+    agg: count
+    expr: null
+    label: Family Films count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity film count(*)
+  film_count:
+    type: aggregate
+    entity: film
+    agg: count
+    expr: null
+    label: Film count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: film.rental_duration (smallint, nulls 0%); numeric range profiled
+  avg_rental_duration:
+    type: aggregate
+    entity: film
+    agg: avg
+    expr:
+      column: rental_duration
+    label: Average Rental Duration
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: film.rental_rate (numeric(4,2), nulls 0%); numeric range profiled
+  avg_rental_rate:
+    type: aggregate
+    entity: film
+    agg: avg
+    expr:
+      column: rental_rate
+    label: Average Rental Rate
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 2
+    timeBased: false
+    status: draft
+  # evidence: film.length (smallint, nulls 0%); numeric range profiled
+  # NEEDS DECISION: confirm aggregation for "length" (sum vs avg)
+  length:
+    type: aggregate
+    entity: film
+    agg: sum
+    expr:
+      column: length
+    label: Length
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: film.replacement_cost (numeric(5,2), nulls 0%); numeric range profiled
+  # NEEDS DECISION: which currency for "replacement_cost"?
+  replacement_cost:
+    type: aggregate
+    entity: film
+    agg: sum
+    expr:
+      column: replacement_cost
+    label: Replacement Cost
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 2
+    timeBased: false
+    status: draft
+  # evidence: film.rentals_to_breakeven (smallint, nulls 0%); numeric range profiled
+  # NEEDS DECISION: confirm aggregation for "rentals_to_breakeven" (sum vs avg)
+  rentals_to_breakeven:
+    type: aggregate
+    entity: film
+    agg: sum
+    expr:
+      column: rentals_to_breakeven
+    label: Rentals To Breakeven
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: film.revenue_projection (numeric(5,2), nulls 0%); numeric range profiled
+  # NEEDS DECISION: which currency for "revenue_projection"?
+  revenue_projection:
+    type: aggregate
+    entity: film
+    agg: sum
+    expr:
+      column: revenue_projection
+    label: Revenue Projection
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 2
+    timeBased: false
+    status: draft
+  # evidence: entity film_actor count(*)
+  film_actor_count:
+    type: aggregate
+    entity: film_actor
+    agg: count
+    expr: null
+    label: Film Actor count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity film_category count(*)
+  film_category_count:
+    type: aggregate
+    entity: film_category
+    agg: count
+    expr: null
+    label: Film Category count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity film_list count(*)
+  film_list_count:
+    type: aggregate
+    entity: film_list
+    agg: count
+    expr: null
+    label: Film List count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity films_per_customer_rental count(*)
+  films_per_customer_rental_count:
+    type: aggregate
+    entity: films_per_customer_rental
+    agg: count
+    expr: null
+    label: Films Period Customer Rental count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: true
+    status: draft
+  # evidence: entity inventory count(*)
+  inventory_count:
+    type: aggregate
+    entity: inventory
+    agg: count
+    expr: null
+    label: Inventory count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity language count(*)
+  language_count:
+    type: aggregate
+    entity: language
+    agg: count
+    expr: null
+    label: Language count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity payment count(*)
+  payment_count:
+    type: aggregate
+    entity: payment
+    agg: count
+    expr: null
+    label: Payment count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: true
+    status: draft
+  # evidence: entity public_rental count(*)
+  public_rental_count:
+    type: aggregate
+    entity: public_rental
+    agg: count
+    expr: null
+    label: Public Rental count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: true
+    status: draft
+  # evidence: entity rental_report count(*)
+  rental_report_count:
+    type: aggregate
+    entity: rental_report
+    agg: count
+    expr: null
+    label: Rental Report count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity sales_by_film_category count(*)
+  sales_by_film_category_count:
+    type: aggregate
+    entity: sales_by_film_category
+    agg: count
+    expr: null
+    label: Sales By Film Category count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity sales_by_store count(*)
+  sales_by_store_count:
+    type: aggregate
+    entity: sales_by_store
+    agg: count
+    expr: null
+    label: Sales By Store count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity sales_top5_by_film_category count(*)
+  sales_top5_by_film_category_count:
+    type: aggregate
+    entity: sales_top5_by_film_category
+    agg: count
+    expr: null
+    label: Sales Top5 By Film Category count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity staff count(*)
+  staff_count:
+    type: aggregate
+    entity: staff
+    agg: count
+    expr: null
+    label: Staff count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity staff_list count(*)
+  staff_list_count:
+    type: aggregate
+    entity: staff_list
+    agg: count
+    expr: null
+    label: Staff List count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+  # evidence: entity store count(*)
+  store_count:
+    type: aggregate
+    entity: store
+    agg: count
+    expr: null
+    label: Store count
+    description: ""
+    synonyms: []
+    unit: null
+    decimals: 0
+    timeBased: false
+    status: draft
+dimensions:
+  # evidence: sensitive columns (first_name, last_name)
+  actor_name:
+    entity: actor
+    columns:
+      - first_name
+      - last_name
+    separator: " "
+    dataType: string
+    label: Actor Name
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 0
+    phrase: "{value}"
+    status: draft
+  # evidence: sensitive columns (first_name, last_name)
+  actor_info_name:
+    entity: actor_info
+    columns:
+      - first_name
+      - last_name
+    separator: " "
+    dataType: string
+    label: Actor Information Name
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 0
+    phrase: "{value}"
+    status: draft
+  # evidence: class sensitive (name matches sensitive keyword "address"); distinct 1; nulls 1%
+  address2:
+    entity: address
+    column: address2
+    dataType: string
+    label: Address2
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class sensitive (name matches sensitive keyword "name"); distinct 16; nulls 0%
+  category_name:
+    entity: category
+    column: name
+    dataType: string
+    label: Category Name
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class open (low-cardinality non-sensitive column); distinct 109; nulls 0%
+  # NEEDS DECISION: open candidate — confirm values may appear in prompts by setting sensitive: false
+  country_country:
+    entity: country
+    column: country
+    dataType: string
+    label: Country Country
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: sensitive columns (first_name, last_name)
+  customer_name:
+    entity: customer
+    columns:
+      - first_name
+      - last_name
+    separator: " "
+    dataType: string
+    label: Customer Name
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 0
+    phrase: "{value}"
+    status: draft
+  # evidence: class open (low-cardinality non-sensitive column); distinct 2; nulls 0%
+  # NEEDS DECISION: confirm sensitive: false for boolean/enum/code dimension
+  activebool:
+    entity: customer
+    column: activebool
+    dataType: boolean
+    label: Activebool
+    description: ""
+    synonyms: []
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class open (low-cardinality non-sensitive column); distinct 2; nulls 0%
+  # NEEDS DECISION: what does each integer code mean? Update valueLabels
+  # NEEDS DECISION: confirm sensitive: false for boolean/enum/code dimension
+  customer_active:
+    entity: customer
+    column: active
+    dataType: integer
+    label: Customer Active
+    description: ""
+    synonyms: []
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    valueLabels:
+      "0": Code 0
+    status: draft
+  # evidence: class sensitive (name matches sensitive keyword "name"); distinct 599; nulls 0%
+  customer_list_name:
+    entity: customer_list
+    column: name
+    dataType: string
+    label: Customer List Name
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class open (low-cardinality non-sensitive column); distinct 108; nulls 0%
+  # NEEDS DECISION: open candidate — confirm values may appear in prompts by setting sensitive: false
+  customer_list_country:
+    entity: customer_list
+    column: country
+    dataType: string
+    label: Customer List Country
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class open (low-cardinality non-sensitive column); distinct 3; nulls 0%; enum (G, PG, PG-13, R, NC-17)
+  # NEEDS DECISION: confirm sensitive: false for boolean/enum/code dimension
+  family_films_rating:
+    entity: family_films
+    column: rating
+    dataType: string
+    label: Family Films Rating
+    description: ""
+    synonyms: []
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    valueLabels:
+      G: G
+      PG: Pg
+      PG-13: Pg 13
+      R: R
+      NC-17: Nc 17
+    status: draft
+  # evidence: class open (low-cardinality non-sensitive column); distinct 5; nulls 0%; enum (G, PG, PG-13, R, NC-17)
+  # NEEDS DECISION: confirm sensitive: false for boolean/enum/code dimension
+  film_rating:
+    entity: film
+    column: rating
+    dataType: string
+    label: Film Rating
+    description: ""
+    synonyms: []
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    valueLabels:
+      G: G
+      PG: Pg
+      PG-13: Pg 13
+      R: R
+      NC-17: Nc 17
+    status: draft
+  # evidence: class open (low-cardinality non-sensitive column); distinct 16; nulls 0%
+  # NEEDS DECISION: open candidate — confirm values may appear in prompts by setting sensitive: false
+  film_list_category:
+    entity: film_list
+    column: category
+    dataType: string
+    label: Film List Category
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class open (low-cardinality non-sensitive column); distinct 5; nulls 0%; enum (G, PG, PG-13, R, NC-17)
+  # NEEDS DECISION: confirm sensitive: false for boolean/enum/code dimension
+  film_list_rating:
+    entity: film_list
+    column: rating
+    dataType: string
+    label: Film List Rating
+    description: ""
+    synonyms: []
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    valueLabels:
+      G: G
+      PG: Pg
+      PG-13: Pg 13
+      R: R
+      NC-17: Nc 17
+    status: draft
+  # evidence: class open (low-cardinality non-sensitive column); distinct 5; nulls 0%; enum (G, PG, PG-13, R, NC-17)
+  # NEEDS DECISION: confirm sensitive: false for boolean/enum/code dimension
+  mpaa:
+    entity: films_per_customer_rental
+    column: mpaa
+    dataType: string
+    label: Mpaa
+    description: ""
+    synonyms: []
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    valueLabels:
+      G: G
+      PG: Pg
+      PG-13: Pg 13
+      R: R
+      NC-17: Nc 17
+    status: draft
+  # evidence: class sensitive (name matches sensitive keyword "name"); distinct 6; nulls 0%
+  language_name:
+    entity: language
+    column: name
+    dataType: string
+    label: Language Name
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class open (low-cardinality non-sensitive column); distinct 16; nulls 0%
+  # NEEDS DECISION: open candidate — confirm values may appear in prompts by setting sensitive: false
+  sales_by_film_category_category:
+    entity: sales_by_film_category
+    column: category
+    dataType: string
+    label: Sales By Film Category Category
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class open (low-cardinality non-sensitive column); distinct 2; nulls 0%
+  # NEEDS DECISION: open candidate — confirm values may appear in prompts by setting sensitive: false
+  store:
+    entity: sales_by_store
+    column: store
+    dataType: string
+    label: Store
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class open (low-cardinality non-sensitive column); distinct 2; nulls 0%
+  # NEEDS DECISION: open candidate — confirm values may appear in prompts by setting sensitive: false
+  manager:
+    entity: sales_by_store
+    column: manager
+    dataType: string
+    label: Manager
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class open (low-cardinality non-sensitive column); distinct 16; nulls 0%
+  # NEEDS DECISION: open candidate — confirm values may appear in prompts by setting sensitive: false
+  sales_top5_by_film_category_category:
+    entity: sales_top5_by_film_category
+    column: category
+    dataType: string
+    label: Sales Top5 By Film Category Category
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class open (low-cardinality non-sensitive column); distinct 80; nulls 0%
+  # NEEDS DECISION: open candidate — confirm values may appear in prompts by setting sensitive: false
+  sales_top5_by_film_category_title:
+    entity: sales_top5_by_film_category
+    column: title
+    dataType: string
+    label: Sales Top5 By Film Category Title
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: sensitive columns (first_name, last_name)
+  staff_name:
+    entity: staff
+    columns:
+      - first_name
+      - last_name
+    separator: " "
+    dataType: string
+    label: Staff Name
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 0
+    phrase: "{value}"
+    status: draft
+  # evidence: class sensitive (name matches sensitive keyword "email"); distinct 2; nulls 0%
+  staff_email:
+    entity: staff
+    column: email
+    dataType: string
+    label: Staff Email
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class open (low-cardinality non-sensitive column); distinct 1; nulls 0%
+  # NEEDS DECISION: confirm sensitive: false for boolean/enum/code dimension
+  staff_active:
+    entity: staff
+    column: active
+    dataType: boolean
+    label: Staff Active
+    description: ""
+    synonyms: []
+    sensitive: false
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class sensitive (name matches sensitive keyword "username"); distinct 2; nulls 0%
+  username:
+    entity: staff
+    column: username
+    dataType: string
+    label: Username
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class sensitive (name matches sensitive keyword "name"); distinct 2; nulls 0%
+  staff_list_name:
+    entity: staff_list
+    column: name
+    dataType: string
+    label: Staff List Name
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class sensitive (name matches sensitive keyword "address"); distinct 2; nulls 0%
+  staff_list_address:
+    entity: staff_list
+    column: address
+    dataType: string
+    label: Staff List Address
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class sensitive (name matches sensitive keyword "phone"); distinct 2; nulls 0%
+  phone:
+    entity: staff_list
+    column: phone
+    dataType: string
+    label: Phone
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class open (low-cardinality non-sensitive column); distinct 2; nulls 0%
+  # NEEDS DECISION: open candidate — confirm values may appear in prompts by setting sensitive: false
+  staff_list_city:
+    entity: staff_list
+    column: city
+    dataType: string
+    label: Staff List City
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+  # evidence: class open (low-cardinality non-sensitive column); distinct 2; nulls 0%
+  # NEEDS DECISION: open candidate — confirm values may appear in prompts by setting sensitive: false
+  staff_list_country:
+    entity: staff_list
+    column: country
+    dataType: string
+    label: Staff List Country
+    description: ""
+    synonyms: []
+    sensitive: true
+    maxValuesInPrompt: 50
+    phrase: "{value}"
+    status: draft
+# NEEDS DECISION: replace with your users' real questions
+examples:
+  - Total legacy rental count
+  - legacy rental count last month
+  - Top 5 legacy rental count by activebool

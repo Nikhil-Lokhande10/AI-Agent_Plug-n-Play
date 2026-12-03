@@ -28,6 +28,9 @@ const DIM_CAST: Record<Dimension['dataType'], string> = {
   boolean: 'boolean',
   date: 'date',
 };
+/** Enums and fixed-width PG char(N)/bpchar columns must cast to ::text so trailing spaces don't break bound comparisons. */
+const needsTextCast = (t?: string): boolean =>
+  t === 'enum' || t === 'character' || t === 'bpchar' || Boolean(t?.startsWith('character('));
 
 /** Identifier quoting for callers outside a dialect (tests, scripts). */
 export const quoteIdent = (s: string): string => `"${s.replace(/"/g, '""')}"`;
@@ -94,7 +97,7 @@ export function compile(
         dim.columns.map((c) => col(e, c)),
       );
     const c = col(e, dim.column as string);
-    return loaded.columnTypes?.get(`${dim.entity}.${dim.column}`) === 'enum' ? `${c}::text` : c;
+    return needsTextCast(loaded.columnTypes?.get(`${dim.entity}.${dim.column}`)) ? `${c}::text` : c;
   };
   const base = ent(v.baseEntity);
   const tc = timeColumn(loaded, v.baseEntity);
@@ -383,7 +386,7 @@ export function compileAllowedValues(
   if (dim.columns) {
     params.push(dim.separator ?? ' ');
     c = d.concat(d.param(1, 'text'), cols);
-  } else if (loaded.columnTypes?.get(`${dim.entity}.${dim.column}`) === 'enum') c = `${c}::text`;
+  } else if (needsTextCast(loaded.columnTypes?.get(`${dim.entity}.${dim.column}`))) c = `${c}::text`;
   const where = cols.map((x) => `${x} IS NOT NULL`);
   if (layer.tenancy.mode === 'shared_rls' && e.tenantScope === 'tenant' && e.tenantColumn)
     where.unshift(d.tenantPredicate(col(e.tenantColumn), layer.tenancy.setting, layer.tenancy.keyType));

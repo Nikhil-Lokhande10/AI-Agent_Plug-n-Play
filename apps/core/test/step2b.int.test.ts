@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TENANTS } from '@wingman/demo';
@@ -49,7 +49,13 @@ beforeAll(async () => {
   srcRaw.fewshot = null;
   srcRaw.retrieval = { maxMetrics: 2, maxDimensions: 2, fullCatalogBelow: 0 };
   writeFileSync(join(dir, 'sources', 'demo-ops.yaml'), stringify(srcRaw));
-  copyFileSync(join(root, 'deploy', 'dev', 'tenants.yaml'), join(dir, 'tenants.yaml'));
+  const tenantsRaw = parse(readFileSync(join(root, 'deploy', 'dev', 'tenants.yaml'), 'utf8')) as {
+    tenants: Array<{ source: string }>;
+  };
+  writeFileSync(
+    join(dir, 'tenants.yaml'),
+    stringify({ tenants: tenantsRaw.tenants.filter((t) => t.source === 'demo-ops') }),
+  );
 
   const cfg = loadConfig({
     WINGMAN_CORE_DB_URL: db.url('wingman_core_owner', 'wingman_core'),

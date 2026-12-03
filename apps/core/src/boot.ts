@@ -50,6 +50,7 @@ export async function createCore(
     const deployment = loadDeployment(config.deployDir, config.home);
     const activeProvider = opts.model?.provider ?? config.llm.provider;
     for (const sc of deployment.sources.values()) {
+      if (sc.trial && !config.env[sc.connection.urlEnv]) continue;
       assertModelAllowed({
         provider: activeProvider,
         baseUrl: config.llm.baseUrl,
@@ -62,10 +63,24 @@ export async function createCore(
     await migrateCore(db);
     if (config.devMode) await upsertTenants(db, deployment.tenants);
     const registry = await loadRegistry(config.packs, config.home, { charts: {} });
+    const retrievalOverride =
+      config.devMode && config.env.WINGMAN_RETRIEVAL_OVERRIDE
+        ? (JSON.parse(config.env.WINGMAN_RETRIEVAL_OVERRIDE) as {
+            maxMetrics?: number;
+            maxDimensions?: number;
+            fullCatalogBelow?: number;
+          })
+        : null;
 
     for (const sc of deployment.sources.values()) {
       const url = config.env[sc.connection.urlEnv];
-      if (!url) throw new WingmanError('CONFIG_INVALID', `source "${sc.id}" needs ${sc.connection.urlEnv}`);
+      if (!url) {
+        if (sc.trial) {
+          logger.info({ source: sc.id, env: sc.connection.urlEnv }, 'source.trial_skipped');
+          continue;
+        }
+        throw new WingmanError('CONFIG_INVALID', `source "${sc.id}" needs ${sc.connection.urlEnv}`);
+      }
       const broker = new Broker({
         url,
         sourceName: sc.id,
@@ -132,7 +147,7 @@ export async function createCore(
         semanticLayerPath: sc.layerPath,
         mode: 'strict',
         maxRows: Math.min(sc.limits.rowCap, config.rowCap),
-        retrieval: sc.retrieval,
+        retrieval: retrievalOverride ? { ...sc.retrieval, ...retrievalOverride } : sc.retrieval,
         ...(sc.fewshotPath ? { fewShotPath: sc.fewshotPath } : {}),
       });
       source.status = source.disabledJoins.size > 0 ? 'degraded' : 'ok';
