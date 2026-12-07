@@ -27,6 +27,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Python for the identity-bridge reference test (packages/identity/bridge/python)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py"
+          "$RUNNER_TEMP/py/bin/pip" install --quiet PyJWT==2.10.1 cryptography==46.0.1
+          echo "WINGMAN_TEST_PYTHON=$RUNNER_TEMP/py/bin/python" >> "$GITHUB_ENV"
       - name: Pre-pull the Testcontainers image
         run: docker pull postgres:18-alpine
       - run: pnpm -w build

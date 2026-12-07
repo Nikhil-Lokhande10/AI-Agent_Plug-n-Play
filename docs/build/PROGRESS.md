@@ -464,4 +464,5 @@ Hardware: RTX 4050 Laptop 6 GB, Ollama 0.40.18 in Docker, `num_ctx` 4096. Pagila
 
 | Package | Version | Licence | Why | Where |
 |---|---|---|---|---|
-| jose | 6.3.0 (no dependencies; `npm view` 2026-12-07) | MIT | Verify the host's signed identity assertions (JWS/JWT, EdDSA and ES256) for T3.04; also used by the Node identity-bridge reference code. Listed in REUSABLE-SOURCES §4 | `packages/identity` |
+| jose | 6.3.0 (no dependencies; `npm view` 2026-12-07) | MIT | Verify the host's signed identity assertions (JWS/JWT, EdDSA and ES256) for T3.04; also used by the Node identity-bridge reference code. Listed in REUSABLE-SOURCES §4 | `packages/identity` (runtime); `apps/core` (dev only: tests sign assertions) |
+| PyJWT, cryptography (Python, CI only) | 2.10.1, 46.0.1 (the versions on the dev machine) | MIT; Apache-2.0 or BSD | Test-only: CI installs them in a venv so `packages/identity/test/bridge.test.ts` checks the Python identity-bridge reference code. Not a product dependency | `.github/workflows/ci.yml` |

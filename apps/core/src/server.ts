@@ -1,3 +1,4 @@
+import type { Assertion } from '@wingman/identity';
 import type { ChatModel } from '@wingman/llm';
 import { problem, toProblem, WingmanError } from '@wingman/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -5,10 +6,13 @@ import type { IdentityResolver } from './identity/index.js';
 import type { LoopDeps } from './loop/loop.js';
 import { devRoutes } from './routes/dev.js';
 import { runtimeRoutes } from './routes/runtime.js';
+import { sessionRoutes } from './routes/sessions.js';
 import type { TenantBinding } from './sources.js';
 
 export interface AppDeps extends LoopDeps {
   identity: IdentityResolver;
+  /** Set when production identity is configured (T3.04): enables the session routes. */
+  verifyAssertion?: (token: string) => Promise<Assertion>;
   devMode: boolean;
   tenants?: TenantBinding[];
   llmProbe: () => Promise<'reachable' | 'unreachable' | 'not_checked'>;
@@ -58,6 +62,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
 
   runtimeRoutes(app, deps);
+  if (deps.verifyAssertion) sessionRoutes(app, { ...deps, verify: deps.verifyAssertion });
   if (deps.devMode) devRoutes(app, deps);
   return app;
 }

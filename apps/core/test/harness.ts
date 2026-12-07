@@ -2,6 +2,7 @@ import { Writable } from 'node:stream';
 import { startTestDatabase, type TestDatabase } from '@wingman/demo/testing';
 import { type ChatRequest, ScriptedModel, scriptKey } from '@wingman/llm';
 import { padOutput } from '@wingman/semantic';
+import type { Clock } from '@wingman/shared';
 import { type Core, createCore, loadConfig, previousJson } from '../src/index.js';
 
 export type Script = Map<string, unknown>;
@@ -20,6 +21,7 @@ export interface Harness {
 /** A core on a Testcontainers database with the scripted planner and captured logs (trace level). */
 export async function startHarness(
   script: Script | ((r: ChatRequest) => unknown) = new Map(),
+  opts: { env?: Record<string, string>; clock?: Clock } = {},
 ): Promise<Harness & { stop(): Promise<void> }> {
   const db = await startTestDatabase();
   let captured = '';
@@ -37,7 +39,9 @@ export async function startHarness(
     WINGMAN_LLM_PROVIDER: 'scripted',
     WINGMAN_FIXED_NOW: '2026-11-15T10:00:00+05:30',
     WINGMAN_LOG_LEVEL: 'trace',
+    ...opts.env,
   });
+  if (opts.clock) config.clock = opts.clock;
   const model = new ScriptedModel(script);
   const core = await createCore(config, { model, logDestination: sink });
   return {
