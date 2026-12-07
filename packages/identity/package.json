@@ -1,0 +1,22 @@
+{
+  "name": "@wingman/identity",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --config ../../vitest.config.ts --coverage.enabled --coverage.thresholds.lines=90"
+  },
+  "dependencies": {
+    "@wingman/shared": "workspace:*",
+    "jose": "6.3.0"
+  }
+}
