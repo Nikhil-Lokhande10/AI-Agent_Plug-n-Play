@@ -1,0 +1,117 @@
+{
+  "manifestVersion": 1,
+  "id": "pdrl.calc",
+  "name": "Calculations",
+  "version": "0.1.0",
+  "publisher": "PDRL",
+  "description": "Computes arithmetic, growth, percentiles, unit conversions and dataset pivots, groupings and joins deterministically; the model only says what to compute.",
+  "engines": {
+    "core": ">=0.1.0 <1.0.0"
+  },
+  "sku": "edition:data-assistant",
+  "roles": [],
+  "tools": [
+    {
+      "name": "calculate",
+      "description": "Evaluate a calculation tree over numbers from the user's question: arithmetic, percentages, percent change, compound growth rate, rounding and unit conversion.",
+      "risk": "read",
+      "inputSchema": {
+        "$ref": "schemas/calculate.json"
+      },
+      "outputSchema": {
+        "$ref": "schemas/tool-result.json"
+      },
+      "cache": {
+        "mode": "pure",
+        "sideEffects": false
+      },
+      "resultBlocks": ["text", "kpi", "refusal"],
+      "modelHint": "calc-planning"
+    },
+    {
+      "name": "column_stats",
+      "description": "One statistic of a number column of a dataset: count, sum, mean, median, percentile, min, max, spread, growth or compound annual growth between the first and last period.",
+      "risk": "read",
+      "inputSchema": {
+        "$ref": "schemas/column-stats.json"
+      },
+      "outputSchema": {
+        "$ref": "schemas/tool-result.json"
+      },
+      "cache": {
+        "mode": "pure",
+        "sideEffects": false
+      },
+      "resultBlocks": ["text", "kpi", "refusal"],
+      "modelHint": "calc-planning"
+    },
+    {
+      "name": "aggregate",
+      "description": "Group a dataset by up to three columns and total, average, count or find the lowest or highest of up to five number columns.",
+      "risk": "read",
+      "inputSchema": {
+        "$ref": "schemas/aggregate.json"
+      },
+      "outputSchema": {
+        "$ref": "schemas/tool-result.json"
+      },
+      "cache": {
+        "mode": "pure",
+        "sideEffects": false
+      },
+      "resultBlocks": ["text", "table", "refusal"],
+      "modelHint": "calc-planning"
+    },
+    {
+      "name": "pivot",
+      "description": "Reshape a dataset so one column's values become columns, aggregating a number column into each cell (at most 20 new columns).",
+      "risk": "read",
+      "inputSchema": {
+        "$ref": "schemas/pivot.json"
+      },
+      "outputSchema": {
+        "$ref": "schemas/tool-result.json"
+      },
+      "cache": {
+        "mode": "pure",
+        "sideEffects": false
+      },
+      "resultBlocks": ["text", "table", "refusal"],
+      "modelHint": "calc-planning"
+    },
+    {
+      "name": "join",
+      "description": "Join two datasets on columns they share, keeping every row of the first table or only matching rows.",
+      "risk": "read",
+      "inputSchema": {
+        "$ref": "schemas/join.json"
+      },
+      "outputSchema": {
+        "$ref": "schemas/tool-result.json"
+      },
+      "cache": {
+        "mode": "pure",
+        "sideEffects": false
+      },
+      "resultBlocks": ["text", "table", "refusal"],
+      "modelHint": "calc-planning"
+    }
+  ],
+  "permissions": {
+    "connections": [],
+    "egress": [],
+    "executor": true
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "skills": [],
+  "selfTest": "selfTest",
+  "evals": {
+    "sets": ["evals/calc-golden.yaml"],
+    "minAccuracy": 0.9,
+    "minCoverage": 0.9
+  }
+}

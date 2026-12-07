@@ -1,0 +1,670 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["status", "blocks", "auditDetails"],
+  "properties": {
+    "status": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "ok"
+        },
+        {
+          "type": "string",
+          "const": "clarify"
+        },
+        {
+          "type": "string",
+          "const": "refused"
+        },
+        {
+          "type": "string",
+          "const": "error"
+        }
+      ]
+    },
+    "blocks": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "required": ["type", "text"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "text"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["type", "label", "value", "unit", "formatted"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "kpi"
+              },
+              "label": {
+                "type": "string"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "unit": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "formatted": {
+                "type": "string"
+              },
+              "delta": {
+                "type": "object",
+                "required": ["previous", "change", "changeKind", "previousLabel"],
+                "properties": {
+                  "previous": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "change": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "changeKind": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "percent"
+                      },
+                      {
+                        "type": "string",
+                        "const": "points"
+                      }
+                    ]
+                  },
+                  "previousLabel": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["type", "datasetId", "columns", "rows", "rowCount", "truncated"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "table"
+              },
+              "datasetId": {
+                "type": "string"
+              },
+              "columns": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["key", "label", "kind", "dataType", "unit", "decimals"],
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "dimension"
+                        },
+                        {
+                          "type": "string",
+                          "const": "period"
+                        },
+                        {
+                          "type": "string",
+                          "const": "measure"
+                        }
+                      ]
+                    },
+                    "dataType": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "string"
+                        },
+                        {
+                          "type": "string",
+                          "const": "number"
+                        },
+                        {
+                          "type": "string",
+                          "const": "date"
+                        }
+                      ]
+                    },
+                    "unit": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decimals": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "valueLabels": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^.*$": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "changeKind": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "percent"
+                        },
+                        {
+                          "type": "string",
+                          "const": "points"
+                        }
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "rowCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "truncated": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["type", "datasetId", "library", "spec"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "chart"
+              },
+              "datasetId": {
+                "type": "string"
+              },
+              "library": {
+                "type": "string",
+                "const": "vega-lite"
+              },
+              "spec": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["type", "dialect", "sql", "params", "explanation"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "sql"
+              },
+              "dialect": {
+                "type": "string",
+                "const": "postgresql"
+              },
+              "sql": {
+                "type": "string"
+              },
+              "params": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["position", "value", "note"],
+                  "properties": {
+                    "position": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "value": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "explanation": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["type", "asOf", "source", "sourceId", "layerId", "semanticLayerVersion", "metrics", "notes"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "provenance"
+              },
+              "asOf": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "sourceId": {
+                "type": "string"
+              },
+              "layerId": {
+                "type": "string"
+              },
+              "semanticLayerVersion": {
+                "type": "string"
+              },
+              "metrics": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "notes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "retrieval": {
+                "type": "object",
+                "required": ["metrics", "dimensions", "truncated"],
+                "properties": {
+                  "metrics": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "dimensions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "truncated": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["type", "question", "options"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "clarification"
+              },
+              "question": {
+                "type": "string"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["type", "reason"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "refusal"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["type", "problem"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "error"
+              },
+              "problem": {
+                "type": "object",
+                "required": ["type", "title", "status", "code"],
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "integer"
+                  },
+                  "code": {
+                    "enum": [
+                      "CONFIG_INVALID",
+                      "UNAUTHENTICATED",
+                      "TENANT_UNKNOWN",
+                      "INPUT_INVALID",
+                      "NOT_FOUND",
+                      "PLANNER_FAILED",
+                      "PLANNER_TIMEOUT",
+                      "REQUEST_INVALID",
+                      "METRIC_UNKNOWN",
+                      "DIMENSION_UNREACHABLE",
+                      "VALUE_UNKNOWN",
+                      "QUERY_TIMEOUT",
+                      "QUERY_TOO_EXPENSIVE",
+                      "QUERY_FAILED",
+                      "SOURCE_UNAVAILABLE",
+                      "ROLE_UNSAFE",
+                      "PACK_INVALID",
+                      "PACK_LOAD_FAILED",
+                      "TOOL_OUTPUT_INVALID",
+                      "AUDIT_WRITE_FAILED",
+                      "LIMIT_EXCEEDED",
+                      "REMOTE_MODEL_FORBIDDEN",
+                      "INTERNAL"
+                    ]
+                  },
+                  "detail": {
+                    "type": "string"
+                  },
+                  "instance": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "dataset": {
+      "type": "object",
+      "required": ["id", "columns", "rows", "rowCount", "truncated", "meta"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^ds_"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key", "label", "kind", "dataType", "unit", "decimals"],
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "dimension"
+                  },
+                  {
+                    "type": "string",
+                    "const": "period"
+                  },
+                  {
+                    "type": "string",
+                    "const": "measure"
+                  }
+                ]
+              },
+              "dataType": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "string"
+                  },
+                  {
+                    "type": "string",
+                    "const": "number"
+                  },
+                  {
+                    "type": "string",
+                    "const": "date"
+                  }
+                ]
+              },
+              "unit": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "decimals": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "valueLabels": {
+                "type": "object",
+                "patternProperties": {
+                  "^.*$": {
+                    "type": "string"
+                  }
+                }
+              },
+              "changeKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "percent"
+                  },
+                  {
+                    "type": "string",
+                    "const": "points"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "rowCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "meta": {
+          "type": "object",
+          "required": ["grain", "orderBy"],
+          "properties": {
+            "grain": {
+              "anyOf": [
+                {
+                  "enum": ["day", "week", "month", "quarter", "year", "fiscal_quarter", "fiscal_year"]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "orderBy": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "required": ["by", "name", "direction"],
+                  "properties": {
+                    "by": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "metric"
+                        },
+                        {
+                          "type": "string",
+                          "const": "dimension"
+                        }
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "direction": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "asc"
+                        },
+                        {
+                          "type": "string",
+                          "const": "desc"
+                        }
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "auditDetails": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}

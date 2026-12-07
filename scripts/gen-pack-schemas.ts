@@ -9,3 +9,12 @@ const write = (p: string, s: unknown) => writeFileSync(join(root, p), `${JSON.st
 write('packs/sql/schemas/tool-result.json', toJsonSchema(ToolResultSchema));
 write('packs/charts/schemas/tool-result.json', toJsonSchema(ToolResultSchema));
 write('packs/charts/schemas/dataset.json', toJsonSchema(DatasetSchema));
+
+// Calc pack (T3.02): tool inputs from the pack's own TypeBox schemas.
+const calc = await import('../packs/calc/src/schemas.js');
+write('packs/calc/schemas/tool-result.json', toJsonSchema(ToolResultSchema));
+write('packs/calc/schemas/calculate.json', toJsonSchema(calc.CalculateInputSchema));
+write('packs/calc/schemas/column-stats.json', toJsonSchema(calc.ColumnStatsInputSchema));
+write('packs/calc/schemas/aggregate.json', toJsonSchema(calc.AggregateInputSchema));
+write('packs/calc/schemas/pivot.json', toJsonSchema(calc.PivotInputSchema));
+write('packs/calc/schemas/join.json', toJsonSchema(calc.JoinInputSchema));

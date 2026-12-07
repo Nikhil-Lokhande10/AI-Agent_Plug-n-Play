@@ -23,7 +23,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | T3.04 identity and sessions | Claude | review | `claude/T3.04-identity` | review before merge; contract `docs/contracts/identity-v1.md` |
 | T3.05 policy engine | Claude | review | `claude/T3.05-policy` | review before merge; stacked on `claude/T3.04-identity`; contract `docs/contracts/policy-v1.md` |
 | T3.01 executor | Claude | done | `claude/T3.01-executor` | `apps/executor`, contract `docs/contracts/executor-v1.md`, ADR-126; not yet called by the core (T3.02 is the first consumer) |
-| T3.02 calc pack | Claude | todo | | |
+| T3.02 calc pack | Claude | done | `claude/T3.02-calc-pack` | `packs/calc` (`pdrl.calc`), contract `docs/contracts/calc-v1.md`; routed by the core once T4.01/T3.10 land |
 | T3.09 assistant mode | Claude | todo | | |
 | T3.10 tool selector + embeddings | Claude | todo | | |
 | T3.11 plan cache and review queue | Claude | todo | | |

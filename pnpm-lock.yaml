@@ -319,6 +319,25 @@ importers:
         specifier: 1.2.1
         version: 1.2.1
 
+  packs/calc:
+    dependencies:
+      '@wingman/pack-kit':
+        specifier: workspace:*
+        version: link:../../packages/pack-kit
+      '@wingman/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      typebox:
+        specifier: 1.4.7
+        version: 1.4.7
+    devDependencies:
+      '@wingman/executor':
+        specifier: workspace:*
+        version: link:../../apps/executor
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
+
   packs/charts:
     dependencies:
       '@wingman/pack-kit':

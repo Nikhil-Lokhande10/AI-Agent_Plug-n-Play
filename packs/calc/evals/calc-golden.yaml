@@ -1,0 +1,68 @@
+# Calc pack golden set (T3.02). Each item: a question, the tool call a planner should produce, and the
+# expected result. Today the test grades the tool on the expected call; once the multi-step loop (T4.01)
+# routes questions here, the same items grade a real planner. Numbers come from the question or from the
+# named fixture dataset (packs/calc/test/fixtures.ts), never from a model.
+version: 1
+reviewed: false
+items:
+  - id: c01
+    question: "What is 18% of 240,000?"
+    tool: calculate
+    input: { expression: { fn: percent_of, args: [{ num: 18 }, { num: 240000 }] } }
+    expect: { value: 43200 }
+  - id: c02
+    question: "Sales went from 80 to 100. What is the percentage change?"
+    tool: calculate
+    input: { expression: { fn: percent_change, args: [{ num: 80 }, { num: 100 }] } }
+    expect: { value: 25 }
+  - id: c03
+    question: "If revenue doubles from 100 to 200 over 5 years, what is the compound annual growth rate, to 2 decimals?"
+    tool: calculate
+    input:
+      { expression: { fn: round, args: [{ fn: cagr, args: [{ num: 100 }, { num: 200 }, { num: 5 }] }, { num: 2 }] } }
+    expect: { value: 14.87 }
+  - id: c04
+    question: "How many acres is 2.5 ha?"
+    tool: calculate
+    input: { expression: { convert: { num: 2.5 }, from: ha, to: acre } }
+    expect: { value: 6.177634, tolerance: 0.000001 }
+  - id: c05
+    question: "Convert 90 minutes to hours"
+    tool: calculate
+    input: { expression: { convert: { num: 90 }, from: min, to: h } }
+    expect: { value: 1.5 }
+  - id: c06
+    question: "What is 1 divided by 0?"
+    tool: calculate
+    input: { expression: { fn: div, args: [{ num: 1 }, { num: 0 }] } }
+    expect: { refused: true }
+  - id: c07
+    question: "What is the median revenue in this table?"
+    tool: column_stats
+    input: { dataset: sales, column: revenue, stat: median, p: null }
+    expect: { value: 1000 }
+  - id: c08
+    question: "What is the 90th percentile of revenue?"
+    tool: column_stats
+    input: { dataset: sales, column: revenue, stat: percentile, p: 90 }
+    expect: { value: 1344, tolerance: 0.000001 }
+  - id: c09
+    question: "How much did orders grow from the first month to the last?"
+    tool: column_stats
+    input: { dataset: sales, column: orders, stat: growth, p: null }
+    expect: { refused: true } # two stores per month: ask for one total per month first
+  - id: c10
+    question: "Total revenue by store"
+    tool: aggregate
+    input: { dataset: sales, groupBy: [store], measures: [{ column: revenue, agg: sum }] }
+    expect: { rows: [[North, 3640], [South, 1150]] }
+  - id: c11
+    question: "Show revenue with months as rows and stores as columns"
+    tool: pivot
+    input: { dataset: sales, rows: month, columns: store, values: revenue, agg: sum }
+    expect: { rows: [["2025-01-01", 1000, 500], ["2025-07-01", 1200, 650], ["2026-01-01", 1440, null]] }
+  - id: c12
+    question: "Add each store's region to the table"
+    tool: join
+    input: { left: sales, right: stores, on: [store], how: inner }
+    expect: { rowCount: 6 }

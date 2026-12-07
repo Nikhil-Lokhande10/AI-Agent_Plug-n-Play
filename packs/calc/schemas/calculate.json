@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["expression"],
+  "properties": {
+    "expression": {
+      "$ref": "#/$defs/expr"
+    }
+  },
+  "$defs": {
+    "expr": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["num"],
+          "properties": {
+            "num": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["fn", "args"],
+          "properties": {
+            "fn": {
+              "enum": [
+                "add",
+                "sub",
+                "mul",
+                "div",
+                "pow",
+                "neg",
+                "abs",
+                "sqrt",
+                "round",
+                "min",
+                "max",
+                "percent_of",
+                "percent_change",
+                "cagr"
+              ]
+            },
+            "args": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10,
+              "items": {
+                "$ref": "#/$defs/expr"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["convert", "from", "to"],
+          "properties": {
+            "convert": {
+              "$ref": "#/$defs/expr"
+            },
+            "from": {
+              "enum": [
+                "mm",
+                "cm",
+                "m",
+                "km",
+                "in",
+                "ft",
+                "yd",
+                "mi",
+                "m2",
+                "km2",
+                "ha",
+                "acre",
+                "ft2",
+                "ml",
+                "l",
+                "m3",
+                "gal_us",
+                "g",
+                "kg",
+                "quintal",
+                "t",
+                "lb",
+                "s",
+                "min",
+                "h",
+                "day"
+              ]
+            },
+            "to": {
+              "enum": [
+                "mm",
+                "cm",
+                "m",
+                "km",
+                "in",
+                "ft",
+                "yd",
+                "mi",
+                "m2",
+                "km2",
+                "ha",
+                "acre",
+                "ft2",
+                "ml",
+                "l",
+                "m3",
+                "gal_us",
+                "g",
+                "kg",
+                "quintal",
+                "t",
+                "lb",
+                "s",
+                "min",
+                "h",
+                "day"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -54,3 +54,13 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 - Windows dev finding: named pipes have no half-close, so the client writes and waits (it no longer `end()`s), and the "request ended early" test runs on Linux only.
 - Image `apps/executor/Dockerfile` (multi-stage, `pnpm deploy`, uid 10001, only `dist` + production deps); allowlist `.dockerignore` at the root so no confidential file can enter any build context; compose service `executor` (profile) with `network_mode: none`, `read_only`, `cap_drop: ALL`, `no-new-privileges`, pids and memory limits, socket volume.
 - Tests: `executor.test.ts` (9: queries, caps, bad input, sandbox escapes incl. file/URL reads and COPY/ATTACH/INSTALL/SET, interrupt, memory, socket protocol, oversize and garbage frames, secret detection; 89% lines), `container.int.test.ts` (2: the real image under the hardening flags — uid, zero capabilities, NoNewPrivs, read-only, no DNS/TCP, only `lo`, no secrets, DuckDB works, `/etc/passwd` unreadable; refuses a secret in the environment). The image build adds about 1.5 min to a cold `pnpm test`.
+
+## 2026-12-07 — Wave 1: T3.02 calc pack (`claude/T3.02-calc-pack`)
+
+- Contract commit first (pack-kit): `permissions.executor` in manifests, `ExecutorHandle` in `ToolContext`, `packContext` strips it unless permitted, conformance checks it. No new dependency.
+- `packs/calc` (`pdrl.calc`), five pure read tools: `calculate` (JSON expression tree: arithmetic, percentages, percent change, CAGR, rounding, unit conversion in five kinds), `column_stats` (count … stddev, percentile, growth/CAGR over periods), `aggregate`, `pivot`, `join` (in the executor, positional names only).
+- **Deviation:** the plan's "restricted math.js evaluator" became a schema-validated JSON expression tree, so model output never becomes code (CLAUDE.md rule 1) and no dependency is added. Recorded in `docs/contracts/calc-v1.md`.
+- Found by the tests: growth over a dataset with several rows per period (two stores per month) compared unrelated rows; it is now refused with "ask for one total per period first" (rule 16). Any cut-off dataset is refused too.
+- `scripts/gen-pack-schemas.ts` generates the calc input schemas.
+- Tests: `calc.test.ts` (12: evaluator, refusals, locale formatting, statistics, aggregate/pivot/join through the real executor engine, hostile keys and values never in SQL), `conformance.test.ts` (2 + 12 golden items from `packs/calc/evals/calc-golden.yaml`, audit details carry no values). 98% lines.
+- Not wired into the core loop yet (needs pack routing: T4.01/T3.10).
