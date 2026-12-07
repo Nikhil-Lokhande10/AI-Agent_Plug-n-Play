@@ -9,7 +9,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | C — logs, worktree | Claude | done | `claude/W0-logs` | `log-claude.md`; Antigravity created its own log |
 | GitHub Actions CI | Claude | done | `claude/W0-ci` | `.github/workflows/ci.yml`, ubuntu-latest + Testcontainers |
 | T2.15b ADR-114, 115, 116, 118 | Claude | done | `claude/T2.15b-adrs` | |
-| C — chat runtime API v1 contract | Claude | doing | `claude/W0-runtime-api-contract` | Antigravity builds the chat app against it |
+| C — chat runtime API v1 contract | Claude | done | `claude/W0-runtime-api-contract` | `docs/contracts/runtime-api-v1.md` + fixtures in `docs/contracts/runtime-v1/`; Antigravity builds the chat app against it with a mock (§7) |
 | T2.15a cross-dataset model comparison (+ Phi-4-mini) | Antigravity | done | `ag/T2.15a-model-comparison` | 4 models × 3 repeats on demo-ops v2 & Pagila + 12 §6 latency exp |
 | T2.15b ADR-117, 119–124 | Antigravity | done | `ag/T2.15b-adrs` | Merged to `main` |
 | T2.15c onboarding guide | Antigravity | done | `ag/T2.15c-onboarding-guide` | Verified Pagila lint, source check & scripted eval 100% |

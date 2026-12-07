@@ -15,3 +15,11 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 - `.github/workflows/ci.yml`: one `gate` job on ubuntu-latest (Node from `.nvmrc`, pnpm cache, `pnpm install --frozen-lockfile`, pre-pull `postgres:18-alpine`, then build, typecheck, lint, test). The first GitHub run is the real check; the result is recorded in the next entry.
 - ADR-114 (layer v2), ADR-115 (tenancy and bindings, with the path to multi-source tenants), ADR-116 (Dialect; MySQL `single` mode only, SQL Server `single` first), ADR-118 (calendar, fiscal year, locale). ADR-116 records a known gap: broker transaction strings and role-check queries are still inline in `packages/broker`, to move behind the interface with the second dialect.
 - The three branches are stacked docs/CI-only commits; the gate ran once on the tip: build, typecheck, lint (0 errors, 10 accepted warnings), **406 tests green**.
+
+## 2026-12-07 — Wave 0: chat runtime API v1 contract (`claude/W0-runtime-api-contract`)
+
+- First GitHub Actions run on `f808ff6`: **success** (CI is live).
+- `packages/shared/src/runtime-api.ts`: TypeBox schemas for every `/runtime/v1` request, response and SSE event. New events: `step` (plan/tool activity for the tool panel) and `run.cancelled`. New problem code `NOT_FOUND` (404); pack schemas regenerated (`pnpm gen:schemas`, then Biome-formatted as before).
+- `docs/contracts/runtime-api-v1.md`: 12 endpoints (me, starters, list/search, create, history, rename, soft delete, messages over SSE with regenerate/edit via `replacesRunId`, run status for reconnect, cancel within 2 s, feedback put/delete), event rules, rendering notes, UI error handling, what works today, and how to build the mock (MSW).
+- `docs/contracts/runtime-v1/*.json`: 13 fixtures; `packages/shared/test/runtime-api.test.ts` validates each against its schema and checks each stream has one terminal event.
+- **Decisions for review** (contract §6): run blocks (including table rows) are stored in the core DB for history, scoped by tenant and user; history never re-runs queries; search covers titles and stored question text only; auth is bearer-token only (no cookies, so no CSRF), because the widget iframe cannot rely on third-party cookies.
