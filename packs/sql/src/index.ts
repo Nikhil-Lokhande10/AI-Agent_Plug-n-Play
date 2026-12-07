@@ -15,12 +15,12 @@ import {
 import { sha256 } from '@wingman/shared';
 import manifestJson from '../in.pdrl.agent/manifest.json' with { type: 'json' };
 import plannerSchema from '../schemas/planner-output.json' with { type: 'json' };
-import { catalogText } from './catalog-text.js';
+import { catalogText, contextText } from './catalog-text.js';
 import { allowedValuesFor, effectiveLayer, getLayer, loadFewShots, requireBroker, type SqlConfig } from './layer.js';
 import { queryMetric } from './query-metric.js';
 
 export { answerSentence, filterPhrase, formatValue } from './answer.js';
-export { catalogText } from './catalog-text.js';
+export { catalogText, contextText } from './catalog-text.js';
 export { getLayer, loadFewShots, type SqlConfig } from './layer.js';
 export { CANNOT_MAP } from './query-metric.js';
 
@@ -104,10 +104,11 @@ export const plannerContribution: NonNullable<PackModule['plannerContribution']>
   return {
     toolName: 'query_metric',
     outputSchema: plannerSchema,
-    catalogText: await catalogText(loaded, broker, ctx.clock, retrieval),
+    contextText: contextText(loaded, ctx.clock),
+    catalogText: await catalogText(loaded, broker, retrieval),
     fewShots,
     retrieval,
-    ...(retrieval.truncated ? { fullCatalogText: () => catalogText(loaded, broker, ctx.clock) } : {}),
+    ...(retrieval.truncated ? { fullCatalogText: () => catalogText(loaded, broker) } : {}),
     async validate(output): Promise<PlanCheck> {
       const o = output as PlannerOutput;
       const problems = consistencyProblems(o);

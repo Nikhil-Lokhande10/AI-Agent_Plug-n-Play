@@ -70,6 +70,9 @@ export type PlanCheck =
 export interface PlannerContribution {
   toolName: string;
   outputSchema: object;
+  /** Stable per tenant and day (date, calendar, dataset): goes in the system prompt, before the few-shots. */
+  contextText: string;
+  /** The metrics and dimensions offered for this question (may be a retrieved subset): goes after the few-shots. */
   catalogText: string;
   fewShots: { user: string; assistant: string }[];
   retrieval?: { metrics: string[]; dimensions: string[]; truncated: boolean };

@@ -24,6 +24,13 @@ describe('scriptKey and parsePlannerTurn', () => {
       question: 'only repairs',
       previous: prev,
     });
+    const cat = 'CATALOG\nMETRICS (x)\n- a\n\nDIMENSIONS (y)\n- b';
+    expect(parsePlannerTurn(`${cat}\n\nQUESTION: how many?`)).toEqual({ question: 'how many?', previous: null });
+    expect(parsePlannerTurn(`${cat}\n\nPREVIOUS REQUEST: ${prev}\nQUESTION: only repairs`)).toEqual({
+      question: 'only repairs',
+      previous: prev,
+    });
+    expect(parsePlannerTurn(cat)).toBeNull();
     expect(parsePlannerTurn('hello')).toBeNull();
     expect(parsePlannerTurn(`PREVIOUS REQUEST: ${prev}`)).toBeNull();
   });

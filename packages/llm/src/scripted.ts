@@ -11,6 +11,7 @@ export interface PlannerTurn {
 const QUESTION = 'QUESTION: ';
 const PREVIOUS = 'PREVIOUS REQUEST: ';
 const REPAIR = 'Your output had these problems:';
+const CATALOG = 'CATALOG\n';
 
 export class ScriptMissingError extends WingmanError {
   constructor() {
@@ -24,8 +25,15 @@ export function scriptKey(questionText: string, previousRequestJson: string | nu
   return sha256(`${questionText}\n${previousRequestJson ?? ''}`);
 }
 
-/** Parse `QUESTION: <text>` or `PREVIOUS REQUEST: <json>\nQUESTION: <text>`; null for any other form. */
+/**
+ * Parse `QUESTION: <text>` or `PREVIOUS REQUEST: <json>\nQUESTION: <text>`, optionally after a leading
+ * `CATALOG\n…\n\n` block (11 §7.2); null for any other form.
+ */
 export function parsePlannerTurn(content: string): PlannerTurn | null {
+  if (content.startsWith(CATALOG)) {
+    const ends = [`\n\n${PREVIOUS}`, `\n\n${QUESTION}`].map((m) => content.indexOf(m)).filter((i) => i >= 0);
+    return ends.length === 0 ? null : parsePlannerTurn(content.slice(Math.min(...ends) + 2));
+  }
   if (content.startsWith(QUESTION)) return { question: content.slice(QUESTION.length), previous: null };
   if (!content.startsWith(PREVIOUS)) return null;
   const nl = content.indexOf('\n');

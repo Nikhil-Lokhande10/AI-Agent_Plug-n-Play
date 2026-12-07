@@ -30,7 +30,7 @@ export interface PlanResult {
   planMs: number;
 }
 
-export const systemPrompt = (catalogText: string) => PROMPT.replace('{{CATALOG}}', catalogText);
+export const systemPrompt = (contextText: string) => PROMPT.replace('{{CONTEXT}}', contextText);
 
 /** Canonical JSON (RFC 8785) of the previous request: stable however the database stored it. */
 export const previousJson = (previous: unknown): string => canonicalize(previous) as string;
@@ -69,6 +69,13 @@ export function userTurn(question: string, previous: unknown | null): string {
     : `PREVIOUS REQUEST: ${previousJson(previous)}\nQUESTION: ${question}`;
 }
 
+/**
+ * 11 §7.2: the per-question catalog comes after the system text and the few-shots, so that prefix stays
+ * identical across a tenant's questions and the model server can reuse its cached prompt.
+ */
+export const questionTurn = (catalog: string, question: string, previous: unknown | null): string =>
+  `CATALOG\n${catalog}\n\n${userTurn(question, previous)}`;
+
 const ajv = createAjv();
 
 /** 01 §12.3: one planning call, then at most two repairs (≤ 3 model calls). */
@@ -91,7 +98,8 @@ export async function plan(opts: {
     opts.previous !== null && contribution.promptSafe
       ? contribution.promptSafe(opts.previous)
       : { request: opts.previous, restore: (o: unknown) => o };
-  messages.push({ role: 'user', content: userTurn(opts.question, safe.request) });
+  const qi =
+    messages.push({ role: 'user', content: questionTurn(contribution.catalogText, opts.question, safe.request) }) - 1;
   const started = monotonicMs();
   const r: PlanResult = {
     outcome: { kind: 'refused', reason: CANNOT_MAP },
@@ -103,7 +111,6 @@ export async function plan(opts: {
     outputTokens: 0,
     planMs: 0,
   };
-  let activeCatalog = contribution.catalogText;
   let retriedFull = false;
 
   while (r.calls < MAX_CALLS) {
@@ -111,7 +118,7 @@ export async function plan(opts: {
     if (timeoutMs <= 0) throw new WingmanError('PLANNER_TIMEOUT', 'the run took too long');
     r.calls++;
     const res = await model.complete({
-      system: systemPrompt(activeCatalog),
+      system: systemPrompt(contribution.contextText),
       messages,
       jsonSchema: { name: 'planner_output', schema: contribution.outputSchema },
       temperature: 0,
@@ -143,7 +150,8 @@ export async function plan(opts: {
       ) {
         retriedFull = true;
         r.retrievalRetry = true;
-        activeCatalog = await contribution.fullCatalogText();
+        const full = await contribution.fullCatalogText();
+        messages[qi] = { role: 'user', content: questionTurn(full, opts.question, safe.request) };
         logger.info({ attempt: r.calls }, 'planner.retrieval_retry');
         continue;
       } else return done(d);

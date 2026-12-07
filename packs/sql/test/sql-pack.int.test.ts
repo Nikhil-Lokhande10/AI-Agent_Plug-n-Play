@@ -120,7 +120,9 @@ describe('planner contribution', () => {
   it('lists tenant values for non-sensitive dimensions only, never pilot names or notes', async () => {
     const c = await sqlPack.plannerContribution!(ctx);
     expect(c.toolName).toBe('query_metric');
-    expect(c.catalogText).toContain('TODAY: Sunday 15 Nov 2026 (timezone Asia/Kolkata).');
+    expect(c.contextText).toContain('TODAY: Sunday 15 Nov 2026 (timezone Asia/Kolkata).');
+    expect(c.contextText).not.toContain('METRICS');
+    expect(c.catalogText.startsWith('METRICS')).toBe(true);
     expect(c.catalogText).toContain(
       '- district | District where the flight took place | area, location, region | Ahmednagar, Jalgaon, Nashik',
     );

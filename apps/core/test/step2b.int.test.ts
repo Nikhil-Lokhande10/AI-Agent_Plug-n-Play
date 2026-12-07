@@ -22,7 +22,7 @@ function makeModel() {
     if (q === 'How did we perform overall?') {
       // Simulate cannot_answer when the catalog is truncated (missing maintenance_cost_inr),
       // then succeed when retried with the full catalog.
-      if (!req.system.includes('maintenance_cost_inr')) {
+      if (!req.messages.at(-1)!.content.includes('maintenance_cost_inr')) {
         return out({ kind: 'cannot_answer', reason: 'not in subset' });
       }
       return out({
@@ -89,8 +89,11 @@ describe('Step 2B: full-catalog retry (11 §7.5) and per-tenant few-shot isolati
     expect(done.llm.calls).toBe(2);
     expect(done.llm.retrievalRetry).toBe(true);
     // First call saw truncated catalog without maintenance_cost_inr; second saw full catalog
-    expect(calls[before]!.system).not.toContain('maintenance_cost_inr');
-    expect(calls[before + 1]!.system).toContain('maintenance_cost_inr');
+    expect(calls[before]!.messages.at(-1)!.content).not.toContain('maintenance_cost_inr');
+    expect(calls[before + 1]!.messages.at(-1)!.content).toContain('maintenance_cost_inr');
+    // 11 §7.2: the system prompt and the few-shots are identical on both calls; only the catalog changed.
+    expect(calls[before + 1]!.system).toBe(calls[before]!.system);
+    expect(calls[before + 1]!.messages.slice(0, -1)).toEqual(calls[before]!.messages.slice(0, -1));
   });
 
   it('per-tenant synthesized few-shots never cross tenants (krishi vs sahyadri)', async () => {

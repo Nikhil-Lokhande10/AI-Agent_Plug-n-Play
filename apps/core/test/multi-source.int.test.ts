@@ -109,7 +109,7 @@ const plans = {
   },
 } as Record<string, Record<string, object>>;
 const script = (r: ChatRequest) => {
-  const which = r.system.includes('order_count') ? 'solo' : 'demo';
+  const which = r.messages.at(-1)!.content.includes('order_count') ? 'solo' : 'demo';
   const q = plans[which]![findPlannerTurn(r.messages)?.question ?? ''];
   return q === undefined ? undefined : out({ kind: 'query', query: q as never });
 };
