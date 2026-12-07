@@ -33,10 +33,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     return reply.code(p.status).type('application/problem+json').send(p);
   });
   app.setNotFoundHandler((_req, reply) =>
-    reply
-      .code(404)
-      .type('application/problem+json')
-      .send(problem('INPUT_INVALID', 'not found', 404)),
+    reply.code(404).type('application/problem+json').send(problem('NOT_FOUND', 'not found')),
   );
   app.addHook('onSend', async (_req, reply) => {
     reply.header('x-content-type-options', 'nosniff');

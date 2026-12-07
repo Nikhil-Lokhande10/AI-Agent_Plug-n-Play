@@ -21,8 +21,10 @@ export const conversations = wingman.table('conversations', {
     .notNull()
     .references(() => tenants.id),
   userRef: text('user_ref').notNull(),
+  title: text('title'),
   createdAt: ts('created_at').notNull(),
   updatedAt: ts('updated_at').notNull(),
+  deletedAt: ts('deleted_at'),
 });
 
 export const contextRecords = wingman.table('context_records', {
@@ -58,8 +60,27 @@ export const runs = wingman.table('runs', {
   explainCost: doublePrecision('explain_cost'),
   timings: jsonb('timings'),
   llm: jsonb('llm'),
+  /** The blocks streamed for this run, for history (docs/contracts/runtime-api-v1.md §6). */
+  blocks: jsonb('blocks').notNull().default([]),
+  /** The conversation context before this run, restored when the run is regenerated or edited. */
+  contextBefore: jsonb('context_before'),
+  replacedBy: uuid('replaced_by'),
   createdAt: ts('created_at').notNull(),
   finishedAt: ts('finished_at'),
+});
+
+export const runFeedback = wingman.table('run_feedback', {
+  runId: uuid('run_id')
+    .primaryKey()
+    .references(() => runs.id),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => tenants.id),
+  userRef: text('user_ref').notNull(),
+  rating: text('rating').notNull(),
+  comment: text('comment'),
+  createdAt: ts('created_at').notNull(),
+  updatedAt: ts('updated_at').notNull(),
 });
 
 export const auditLog = wingman.table('audit_log', {

@@ -8,8 +8,9 @@ import {
   type Logger,
   monotonicMs,
   newId,
-  type Problem,
+  type Outcome,
   type ResultBlock,
+  type RuntimeEvent,
   sha256,
   type ToolResult,
   toProblem,
@@ -24,12 +25,12 @@ import type { Identity } from '../identity/index.js';
 import { type RegisteredPack, type Registry, selectTools } from '../registry/index.js';
 import { plan, planFromAnswer } from './planner.js';
 
-export type SseEvent =
-  | { event: 'run.started'; data: { runId: string; conversationId: string } }
-  | { event: 'block'; data: { runId: string; block: ResultBlock } }
-  | { event: 'run.completed'; data: { runId: string; outcome: Outcome; timings: Timings; llm: LlmUsage } }
-  | { event: 'run.failed'; data: { runId: string; problem: Problem } };
-type Outcome = 'answered' | 'clarified' | 'refused' | 'failed';
+/** The SSE events of docs/contracts/runtime-api-v1.md §3. */
+export type SseEvent = RuntimeEvent;
+type StepData = Extract<SseEvent, { event: 'step' }>['data'];
+
+/** Thrown inside the loop when the user cancels the run (contract §2.10). */
+class Cancelled extends Error {}
 interface Timings {
   planMs: number;
   queryMs: number;
@@ -59,9 +60,9 @@ export interface LoopDeps {
   llmConfig?: { baseUrl: string; localHosts: string[] };
 }
 
-/** 01 §13: one message in, a stream of result blocks out. */
+/** 01 §13: one message in, a stream of result blocks out. `cancel` stops the run (contract §2.10). */
 export async function* handleMessage(
-  input: { conversationId: string; text: string },
+  input: { conversationId: string; text: string; cancel?: AbortSignal },
   identity: Identity,
   deps: LoopDeps,
 ): AsyncGenerator<SseEvent> {
@@ -84,13 +85,32 @@ export async function* handleMessage(
   };
   const audit: Record<string, unknown> = { questionDigest: sha256(text), plannerKind: null, llmCalls: 0 };
   let runCreated = false;
+  const sent: ResultBlock[] = [];
+  const open = new Map<string, { data: StepData; t0: number }>();
+  let stepCount = 0;
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), deps.runTimeoutMs ?? 60_000);
+  const timer = setTimeout(() => abort.abort('timeout'), deps.runTimeoutMs ?? 60_000);
+  const onCancel = () => abort.abort('cancel');
+  if (input.cancel?.aborted) onCancel();
+  else input.cancel?.addEventListener('abort', onCancel, { once: true });
+  const isCancelled = () => abort.signal.aborted && abort.signal.reason === 'cancel';
+  // Whatever the loop is waiting for, a cancel ends the wait at once; the model call and the
+  // query see the same signal and stop on their own.
+  const stopped = new Promise<never>((_, reject) => {
+    const fire = () => {
+      if (isCancelled()) reject(new Cancelled());
+    };
+    if (abort.signal.aborted) fire();
+    else abort.signal.addEventListener('abort', fire, { once: true });
+  });
+  stopped.catch(() => {});
+  const guard = <T>(p: Promise<T>): Promise<T> => Promise.race([p, stopped]);
 
   try {
     if (text.length < 1 || text.length > 500)
       throw new WingmanError('INPUT_INVALID', 'the question must be 1–500 characters');
     const nowIso = deps.clock.now().toString();
+    const ctxRec = await loadContext(deps.db, input.conversationId, identity.tenant.id);
     await deps.db.insert(schema.runs).values({
       id: runId,
       conversationId: input.conversationId,
@@ -99,6 +119,7 @@ export async function* handleMessage(
       questionDigest: audit.questionDigest as string,
       questionText: deps.storeQuestionText ? text : null,
       status: 'running',
+      contextBefore: ctxRec,
       createdAt: nowIso,
     });
     runCreated = true;
@@ -123,7 +144,6 @@ export async function* handleMessage(
       layerId: source.loaded.layer.id,
       layerVersion: source.loaded.layer.version,
     });
-    const ctxRec = await loadContext(deps.db, input.conversationId, identity.tenant.id);
     const turn = interpret(text, ctxRec, deps.clock);
     log.debug({ tools: selectTools(text, deps.registry).length }, 'tools.selected');
     const disabled = source.disabledJoins.get(identity.tenant.id);
@@ -143,27 +163,32 @@ export async function* handleMessage(
       signal: abort.signal,
     });
 
-    const contribution = await dsPack.module.plannerContribution!({
-      ...toolCtx(dsPack),
-      question: turn.question,
-      previous: turn.previous,
-    });
+    const contribution = await guard(
+      dsPack.module.plannerContribution!({ ...toolCtx(dsPack), question: turn.question, previous: turn.previous }),
+    );
     if (contribution.retrieval) audit.retrieval = contribution.retrieval;
-    const p =
-      turn.answer !== undefined
-        ? await planFromAnswer(contribution, turn.answer)
-        : await plan({
-            model,
-            contribution,
-            question: turn.question,
-            previous: turn.previous,
-            signal: abort.signal,
-            deadline: started + (deps.runTimeoutMs ?? 60_000),
-            logger: log,
-          }).catch((e) => {
-            if (abort.signal.aborted) throw new WingmanError('PLANNER_TIMEOUT', 'the run took too long');
-            throw e;
-          });
+    let p: Awaited<ReturnType<typeof plan>>;
+    if (turn.answer !== undefined) p = await planFromAnswer(contribution, turn.answer);
+    else {
+      const id = startStep('plan', 'planner');
+      yield { event: 'step', data: open.get(id)!.data };
+      p = await guard(
+        plan({
+          model,
+          contribution,
+          question: turn.question,
+          previous: turn.previous,
+          signal: abort.signal,
+          deadline: started + (deps.runTimeoutMs ?? 60_000),
+          logger: log,
+        }).catch((e) => {
+          if (abort.signal.aborted && !isCancelled())
+            throw new WingmanError('PLANNER_TIMEOUT', 'the run took too long');
+          throw e;
+        }),
+      );
+      yield endStep(id, 'ok');
+    }
     Object.assign(llm, {
       calls: p.calls,
       inputTokens: p.inputTokens,
@@ -209,7 +234,10 @@ export async function* handleMessage(
       await saveContext(deps.db, input.conversationId, identity.tenant.id, keep, deps.clock);
       outcome = 'refused';
     } else if (p.outcome.kind === 'help') {
-      result = await invokeTool(dsPack, 'list_metrics', {}, toolCtx(dsPack));
+      const id = startStep('tool', 'list_metrics');
+      yield { event: 'step', data: open.get(id)!.data };
+      result = await guard(invokeTool(dsPack, 'list_metrics', {}, toolCtx(dsPack)));
+      yield endStep(id, 'ok');
       for (const b of result.blocks)
         yield block(
           b.type === 'provenance' && contribution.retrieval ? { ...b, retrieval: contribution.retrieval } : b,
@@ -217,7 +245,10 @@ export async function* handleMessage(
       outcome = 'answered';
     } else {
       const input2 = { kind: 'query', query: p.outcome.request, clarification: null, reason: null };
-      result = await invokeTool(dsPack, 'query_metric', input2, toolCtx(dsPack));
+      const id = startStep('tool', 'query_metric');
+      yield { event: 'step', data: open.get(id)!.data };
+      result = await guard(invokeTool(dsPack, 'query_metric', input2, toolCtx(dsPack)));
+      yield endStep(id, 'ok');
       const details = result.auditDetails as Record<string, unknown>;
       timings.queryMs = Number(details.queryMs ?? 0);
       Object.assign(audit, details);
@@ -230,7 +261,10 @@ export async function* handleMessage(
         deps.datasets.set(identity.tenant.id, input.conversationId, result.dataset.id, result.dataset);
         const viz = deps.registry.visualizer;
         if (viz && result.dataset.rowCount >= 2) {
-          const chart = await invokeTool(viz, 'recommend_chart', result.dataset, toolCtx(viz));
+          const cid = startStep('tool', 'recommend_chart');
+          yield { event: 'step', data: open.get(cid)!.data };
+          const chart = await guard(invokeTool(viz, 'recommend_chart', result.dataset, toolCtx(viz)));
+          yield endStep(cid, 'ok');
           for (const b of chart.blocks) yield block(b);
         }
         await saveContext(
@@ -255,6 +289,15 @@ export async function* handleMessage(
     await finish(outcome, p.output, p.outcome.kind === 'query' ? p.outcome.request : null);
     yield { event: 'run.completed', data: { runId, outcome, timings, llm } };
   } catch (e) {
+    if (isCancelled()) {
+      for (const id of [...open.keys()]) yield endStep(id, 'cancelled');
+      timings.totalMs = Math.round(monotonicMs() - started);
+      if (runCreated)
+        await finish('cancelled', null, null).catch((ae) => log.error({ code: toProblem(ae).code }, 'audit.failed'));
+      yield { event: 'run.cancelled', data: { runId } };
+      return;
+    }
+    for (const id of [...open.keys()]) yield endStep(id, 'error');
     const errCost = (e as { explainCost?: number }).explainCost;
     if (typeof errCost === 'number') audit.explainCost = errCost;
     const problem = toProblem(e);
@@ -266,18 +309,33 @@ export async function* handleMessage(
     yield { event: 'run.failed', data: { runId, problem } };
   } finally {
     clearTimeout(timer);
+    input.cancel?.removeEventListener('abort', onCancel);
   }
 
   function block(b: ResultBlock): SseEvent {
+    sent.push(b);
     return { event: 'block', data: { runId, block: b } };
   }
 
-  async function finish(outcome: Outcome, plannerOutput: unknown, validated: unknown) {
+  function startStep(kind: StepData['kind'], name: string): string {
+    const stepId = `s${++stepCount}`;
+    open.set(stepId, { data: { runId, stepId, kind, name, status: 'started', durationMs: null }, t0: monotonicMs() });
+    return stepId;
+  }
+
+  function endStep(stepId: string, status: 'ok' | 'error' | 'cancelled'): SseEvent {
+    const s = open.get(stepId)!;
+    open.delete(stepId);
+    return { event: 'step', data: { ...s.data, status, durationMs: Math.round(monotonicMs() - s.t0) } };
+  }
+
+  async function finish(outcome: Outcome | 'cancelled', plannerOutput: unknown, validated: unknown) {
     await deps.db
       .update(schema.runs)
       .set({
-        status: outcome === 'failed' ? 'failed' : 'done',
-        outcome,
+        status: outcome === 'failed' ? 'failed' : outcome === 'cancelled' ? 'cancelled' : 'done',
+        outcome: outcome === 'cancelled' ? null : outcome,
+        blocks: sent,
         plannerOutput: plannerOutput as object | null,
         validatedRequest: validated as object | null,
         sqlDigest: (audit.sqlDigest as string | undefined) ?? null,

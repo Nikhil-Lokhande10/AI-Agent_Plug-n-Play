@@ -96,8 +96,25 @@ afterAll(() => h?.stop());
 describe('core loop with the scripted planner (02 §7.2)', () => {
   it('q001 streams run.started, text, kpi, sql, provenance, run.completed', async () => {
     const f = await ask(h, await newConversation(h), 'How many flights did we complete last month?');
-    expect(f.map((x) => x.event)).toEqual(['run.started', 'block', 'block', 'block', 'block', 'run.completed']);
-    expect(f.map((x) => x.id)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(f.map((x) => x.event)).toEqual([
+      'run.started',
+      'step',
+      'step',
+      'step',
+      'step',
+      'block',
+      'block',
+      'block',
+      'block',
+      'run.completed',
+    ]);
+    expect(f.map((x) => x.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(f.filter((x) => x.event === 'step').map((x) => [x.data.name, x.data.status])).toEqual([
+      ['planner', 'started'],
+      ['planner', 'ok'],
+      ['query_metric', 'started'],
+      ['query_metric', 'ok'],
+    ]);
     expect(blocks(f).map((b) => b.type)).toEqual(['text', 'kpi', 'sql', 'provenance']);
     expect(blocks(f)[3]).toMatchObject({ asOf: '2026-11-15T10:00:00+05:30', source: 'demo-ops' });
     expect(f.at(-1)?.data).toMatchObject({ outcome: 'answered', llm: { calls: 1, provider: 'scripted' } });
@@ -240,9 +257,9 @@ describe('HTTP API (02 §7.6)', () => {
       [await post(url, H(), { text: 'x' }), 406, 'INPUT_INVALID'],
       [await post(url, sse, { text: 'x'.repeat(5000) }), 413, 'INPUT_INVALID'],
       [await post(url, { ...sse, 'x-dev-tenant': 'nobody' }, { text: 'x' }), 401, 'TENANT_UNKNOWN'],
-      [await post(url, { ...sse, 'x-dev-tenant': 'sahyadri' }, { text: 'x' }), 404, 'INPUT_INVALID'],
+      [await post(url, { ...sse, 'x-dev-tenant': 'sahyadri' }, { text: 'x' }), 404, 'NOT_FOUND'],
       [await post(url, sse, { text: '   ' }), 400, 'INPUT_INVALID'],
-      [await post(url, { ...sse, 'x-dev-user': 'someone-else' }, { text: 'x' }), 404, 'INPUT_INVALID'],
+      [await post(url, { ...sse, 'x-dev-user': 'someone-else' }, { text: 'x' }), 404, 'NOT_FOUND'],
       [await post(url, { ...sse, 'x-dev-user': '' }, { text: 'x' }), 401, 'UNAUTHENTICATED'],
     ] as const;
     for (const [r, status, code] of cases) {

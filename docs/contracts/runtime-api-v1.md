@@ -4,7 +4,7 @@ Contract for the chat app (`apps/web`, T3.06–T3.08) and the widget (T3.12). Ow
 
 - **Schemas:** `packages/shared/src/runtime-api.ts` (TypeBox; exported from `@wingman/shared`). Blocks and problems: `packages/shared/src/blocks.ts`, `errors.ts`.
 - **Fixtures:** `docs/contracts/runtime-v1/*.json`. Every fixture is validated against its schema by `packages/shared/test/runtime-api.test.ts`, so a fixture that drifts from the schema fails `pnpm test`. Build the UI and its mock against these.
-- **Status:** contract merged in Wave 0. The server side lands in Wave 1 task "C — T3.06/07/08 server APIs". Until then the existing Milestone 1 endpoints (create conversation, send message) work as described in §5; everything else is mock-only.
+- **Status:** contract merged in Wave 0; the server side is implemented (Wave 1, `claude/T3.06-runtime-server-apis`) and tested end to end in `apps/core/test/runtime-api.int.test.ts`. See §5 for the one known gap.
 
 The chat app should import **types only**: `import type { Turn, RuntimeEvent } from '@wingman/shared'`. Types erase at build time, so nothing from the server package reaches the browser bundle.
 
@@ -139,21 +139,18 @@ Exactly one terminal event per stream; the server closes the stream after it. If
 | `QUERY_TOO_EXPENSIVE` | 422 | Show `detail` (it suggests a shorter period or a filter) |
 | anything else | | Generic error card with `title` |
 
-## 5. What works today, before the Wave 1 server work
+## 5. Implementation status
 
-| Endpoint | Today |
-|---|---|
-| `POST /conversations`, `POST /conversations/:id/messages` | Work as above, except: no `step` events; `replacesRunId` is rejected; an unknown conversation returns `404` with code `INPUT_INVALID` (becomes `NOT_FOUND`) |
-| Everything else | Mock only |
+All twelve endpoints work as described. One known gap: on cancel, the run stops, the stream ends with `run.cancelled` and the conversation is free again within 2 s, and the model request is aborted; a database statement that is already running is **not** cancelled yet and finishes in the background (bounded by the source's statement timeout). Cancelling the statement itself is a broker change and goes through review before merge.
 
-The dev playground (`/dev/playground`) is a working reference client for the stream.
+The dev playground (`/dev/playground`) is a working reference client for the stream; it ignores `step` events and does not offer stop.
 
 ## 6. Server-side decisions behind this contract (for review)
 
 1. **Answers are stored.** History needs the blocks, so the server stores each run's blocks (including table rows) in the core database, scoped by tenant and user like the conversation. This is the product's own data store inside the customer's perimeter, not a log and not a model prompt (CLAUDE.md rules 3 and 14 are unaffected). Retention and purge of soft-deleted conversations come with T6.02 (retention setting).
 2. **No answer re-execution on reload.** History shows the answer as it was, with its provenance "as of" time; it never silently re-runs a query.
 3. **Search** runs as a parameterised `ILIKE` with `%`, `_` and `\` escaped, filtered by tenant and user, over titles and stored question text only, never over answer blocks.
-4. **Cancel** uses an `AbortSignal` through the loop: the model client aborts its HTTP request, and the broker cancels the running statement on its connection.
+4. **Cancel** uses an `AbortSignal` through the loop: whatever the loop is waiting for is abandoned at once, and the model client aborts its HTTP request. Broker-side statement cancellation is still to come (§5).
 
 ## 7. Building the mock
 

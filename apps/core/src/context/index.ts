@@ -55,6 +55,31 @@ export async function saveContext(
     .onConflictDoUpdate({ target: schema.contextRecords.conversationId, set: values });
 }
 
+/** Put back a context snapshot taken before a run (regenerate / edit); null means there was none. */
+export async function restoreContext(db: CoreDb, conversationId: string, tenantId: string, snapshot: unknown) {
+  const where = and(
+    eq(schema.contextRecords.conversationId, conversationId),
+    eq(schema.contextRecords.tenantId, tenantId),
+  );
+  if (snapshot === null || snapshot === undefined) {
+    await db.delete(schema.contextRecords).where(where);
+    return;
+  }
+  const s = snapshot as ContextRecord;
+  const values = {
+    conversationId,
+    tenantId,
+    lastRequest: s.lastRequest,
+    lastDatasetId: s.lastDatasetId,
+    pendingClarification: s.pending,
+    updatedAt: s.updatedAt,
+  };
+  await db
+    .insert(schema.contextRecords)
+    .values(values)
+    .onConflictDoUpdate({ target: schema.contextRecords.conversationId, set: values });
+}
+
 /** 01 §14: what the planner should see for this message. */
 export function interpret(
   text: string,

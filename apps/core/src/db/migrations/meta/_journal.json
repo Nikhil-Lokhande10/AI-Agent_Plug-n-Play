@@ -22,6 +22,13 @@
       "when": 1796234400000,
       "tag": "0002_explain_cost",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796625600000,
+      "tag": "0003_chat_runtime",
+      "breakpoints": true
     }
   ]
 }
