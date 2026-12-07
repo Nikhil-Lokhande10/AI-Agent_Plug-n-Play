@@ -1,6 +1,7 @@
 import { appendAudit } from '@wingman/audit';
 import type { ChatModel } from '@wingman/llm';
 import { invokeTool, type ToolContext } from '@wingman/pack-kit';
+import { type Decision, decideMetrics, decideTool, type Policy } from '@wingman/policy';
 import {
   assertModelAllowed,
   type Clock,
@@ -29,6 +30,8 @@ import { plan, planFromAnswer } from './planner.js';
 export type SseEvent = RuntimeEvent;
 type StepData = Extract<SseEvent, { event: 'step' }>['data'];
 
+const NO_ACCESS = "You don't have access to this. Ask your administrator if you need it.";
+
 /** Thrown inside the loop when the user cancels the run (contract §2.10). */
 class Cancelled extends Error {}
 interface Timings {
@@ -56,6 +59,8 @@ export interface LoopDeps {
   logger: Logger;
   datasets: DatasetCache<Dataset>;
   storeQuestionText: boolean;
+  /** T3.05: who may use which pack, tool and metric. */
+  policy: Policy;
   runTimeoutMs?: number;
   llmConfig?: { baseUrl: string; localHosts: string[] };
 }
@@ -85,6 +90,13 @@ export async function* handleMessage(
   };
   const audit: Record<string, unknown> = { questionDigest: sha256(text), plannerKind: null, llmCalls: 0 };
   let runCreated = false;
+  const decisions: Decision[] = [];
+  /** Record a policy decision for the audit entry (T3.05) and say whether it allows. */
+  const permit = (d: Decision): boolean => {
+    decisions.push(d);
+    log.info({ subject: d.subject, allow: d.allow, role: d.role }, 'policy.decision');
+    return d.allow;
+  };
   const sent: ResultBlock[] = [];
   const open = new Map<string, { data: StepData; t0: number }>();
   let stepCount = 0;
@@ -163,6 +175,14 @@ export async function* handleMessage(
       signal: abort.signal,
     });
 
+    // T3.05, default deny: without the data pack's query tool nothing about this data is planned.
+    if (!permit(decideTool(deps.policy, identity.roles, dsPack.manifest.id, 'query_metric'))) {
+      yield block({ type: 'refusal', reason: NO_ACCESS });
+      timings.totalMs = Math.round(monotonicMs() - started);
+      await finish('refused', null, null);
+      yield { event: 'run.completed', data: { runId, outcome: 'refused', timings, llm } };
+      return;
+    }
     const contribution = await guard(
       dsPack.module.plannerContribution!({ ...toolCtx(dsPack), question: turn.question, previous: turn.previous }),
     );
@@ -216,7 +236,24 @@ export async function* handleMessage(
       },
     });
 
-    if (p.outcome.kind === 'clarify') {
+    let denied: string | null = null;
+    if (
+      p.outcome.kind === 'help' &&
+      !permit(decideTool(deps.policy, identity.roles, dsPack.manifest.id, 'list_metrics'))
+    )
+      denied = NO_ACCESS;
+    if (p.outcome.kind === 'query') {
+      const metrics = (p.outcome.request as { metrics: string[] }).metrics;
+      const d = decideMetrics(deps.policy, identity.roles, source.config.id, metrics);
+      if (!permit(d))
+        denied = `You don't have access to ${(d.denied ?? metrics).join(', ')}. Ask your administrator if you need it.`;
+    }
+
+    if (denied !== null) {
+      yield block({ type: 'refusal', reason: denied });
+      await saveContext(deps.db, input.conversationId, identity.tenant.id, keep, deps.clock);
+      outcome = 'refused';
+    } else if (p.outcome.kind === 'clarify') {
       yield block({ type: 'clarification', ...p.outcome.clarification });
       await saveContext(
         deps.db,
@@ -260,7 +297,11 @@ export async function* handleMessage(
       if (result.status === 'ok' && result.dataset) {
         deps.datasets.set(identity.tenant.id, input.conversationId, result.dataset.id, result.dataset);
         const viz = deps.registry.visualizer;
-        if (viz && result.dataset.rowCount >= 2) {
+        if (
+          viz &&
+          result.dataset.rowCount >= 2 &&
+          permit(decideTool(deps.policy, identity.roles, viz.manifest.id, 'recommend_chart'))
+        ) {
           const cid = startStep('tool', 'recommend_chart');
           yield { event: 'step', data: open.get(cid)!.data };
           const chart = await guard(invokeTool(viz, 'recommend_chart', result.dataset, toolCtx(viz)));
@@ -372,7 +413,11 @@ export async function* handleMessage(
           provider: llm.provider,
           llmCalls: llm.calls,
           assertionId: identity.assertionId,
-          policy: 'allow',
+          policy: {
+            version: deps.policy.policyVersion,
+            decision: decisions.every((d) => d.allow) ? 'allow' : 'deny',
+            decisions,
+          },
         },
       },
       deps.clock,

@@ -23,13 +23,16 @@ export interface IdentityResolver {
 
 const SLUG = /^[a-z][a-z0-9-]{0,62}$/;
 const USER = /^[A-Za-z0-9._@-]{1,128}$/;
+const ROLE = /^[a-z][a-z0-9_.:-]{0,63}$/;
+/** The dev resolver's role when X-Dev-Roles is absent; deploy/dev/policy.yaml grants it everything. */
+export const DEV_DEFAULT_ROLE = 'member';
 const header = (h: Record<string, string | string[] | undefined>, k: string) => {
   const v = h[k];
   return Array.isArray(v) ? v[0] : v;
 };
 
 /**
- * 01 §17: reads X-Dev-Tenant / X-Dev-User. loadConfig refuses to start unless dev mode is on,
+ * 01 §17: reads X-Dev-Tenant / X-Dev-User, and X-Dev-Roles (comma-separated; default `member`). loadConfig refuses to start unless dev mode is on,
  * NODE_ENV is not production and the server binds to loopback.
  */
 export class DevIdentityResolver implements IdentityResolver {
@@ -38,6 +41,8 @@ export class DevIdentityResolver implements IdentityResolver {
   async resolve(headers: Record<string, string | string[] | undefined>): Promise<Identity> {
     const slug = header(headers, 'x-dev-tenant');
     const user = header(headers, 'x-dev-user');
+    const roles = (header(headers, 'x-dev-roles') ?? DEV_DEFAULT_ROLE).split(',').map((r) => r.trim());
+    if (!roles.every((r) => ROLE.test(r))) throw new WingmanError('UNAUTHENTICATED', 'X-Dev-Roles is invalid');
     if (!slug || !user || !USER.test(user))
       throw new WingmanError('UNAUTHENTICATED', 'X-Dev-Tenant and X-Dev-User are required');
     if (!SLUG.test(slug)) throw new WingmanError('TENANT_UNKNOWN', 'unknown tenant');
@@ -46,7 +51,7 @@ export class DevIdentityResolver implements IdentityResolver {
     return {
       tenant: { id: t.id, slug: t.slug, dataKey: t.dataTenantKey, sourceId: t.sourceId, locale: t.locale },
       user: { ref: user },
-      roles: [],
+      roles,
       assertionId: null,
     };
   }

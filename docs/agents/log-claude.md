@@ -73,3 +73,11 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 - Contract: `docs/contracts/identity-v1.md`; runtime contract §1 and endpoints 13–14 updated; fixture `session.created.json`.
 - Tests: `packages/identity/test/verify.test.ts` (6, 100% lines), `bridge.test.ts` (2), `apps/core/test/sessions.int.test.ts` (8: exchange, dev headers ignored, replay, unknown tenant, nothing echoed or logged, idle and absolute expiry with a movable clock, logout, ownership + audit, config refusals).
 - Pushed as a branch for Antigravity's review (BOARD "Reviews wanted"); not merged to `main`.
+
+## 2026-12-07 — Wave 1: T3.05 policy engine (`claude/T3.05-policy`, on top of T3.04, review before merge)
+
+- New package `packages/policy` (no new external dependency): TypeBox schema with closed records, `parsePolicy`, `policyProblems` (unknown pack/tool/source/metric), `decideTool`, `decideMetrics` (default deny, roles combine, own-property lookups — the test caught `constructor` reaching `Object.prototype`, fixed before commit). 100% line coverage.
+- Core: `deploy/<env>/policy.yaml` (or `local/policy.yaml`) required at boot and checked against the registry and each source's layer; `deploy/dev/policy.yaml` grants role `member` everything; the dev resolver reads `X-Dev-Roles` (default `member`).
+- Loop: query tool checked before planning (deny → refusal, no model call); metrics checked after planning (including clarification answers); `list_metrics` for help; `recommend_chart` (deny drops the chart only). `run.finished` audit `policy` is now `{ version, decision, decisions[] }` with a reason per decision.
+- Tests: `packages/policy/test/policy.test.ts` (3), `apps/core/test/policy.int.test.ts` (5: allow with audited reasons; no-grant role refused before any model call; metric, help and chart grants; bad `X-Dev-Roles`; boot refuses typos and a missing policy). Changed because the contract changed: the four tests that build temporary deploy dirs now write a policy (`writeOpenPolicy` in `harness.ts`).
+- Contract: `docs/contracts/policy-v1.md`. Follow-up noted there: hide disallowed metrics from the planner's catalog.

@@ -1,0 +1,9 @@
+# Who may use which pack, tool and metric (T3.05, docs/contracts/policy-v1.md). Default deny: anything
+# no role of the user grants is refused. Roles come from the host's assertion (or X-Dev-Roles in dev).
+policyVersion: "2026-12-07.1"
+roles:
+  member:
+    tools: ["pdrl.sql/*", "pdrl.charts/*"]
+    metrics:
+      demo-ops: "*"
+      pagila: "*"

@@ -10,7 +10,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { stringify } from 'yaml';
 import { type Core, createCore, loadConfig } from '../src/index.js';
-import { ask, blocks, type Harness, newConversation, out } from './harness.js';
+import { ask, blocks, type Harness, newConversation, out, writeOpenPolicy } from './harness.js';
 
 const root = join(import.meta.dirname, '..', '..', '..');
 
@@ -185,6 +185,8 @@ beforeAll(async () => {
   shopUrl = db.url('postgres', 'vu_shop').replace('postgres://postgres:', 'postgres://vu_reader:');
 
   dir = mkdtempSync(join(tmpdir(), 'wingman-step2a-'));
+
+  writeOpenPolicy(dir, ['demo-ops', 'vu-shop']);
   mkdirSync(join(dir, 'sources'), { recursive: true });
   mkdirSync(join(dir, 'semantic'), { recursive: true });
   copyFileSync(join(root, 'deploy', 'dev', 'sources', 'demo-ops.yaml'), join(dir, 'sources', 'demo-ops.yaml'));

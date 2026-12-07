@@ -105,6 +105,9 @@ importers:
       '@wingman/pack-sql':
         specifier: workspace:*
         version: link:../../packs/sql
+      '@wingman/policy':
+        specifier: workspace:*
+        version: link:../../packages/policy
       '@wingman/semantic':
         specifier: workspace:*
         version: link:../../packages/semantic
@@ -286,6 +289,15 @@ importers:
         version: link:../demo
 
   packages/pack-kit:
+    dependencies:
+      '@wingman/shared':
+        specifier: workspace:*
+        version: link:../shared
+      typebox:
+        specifier: 1.4.7
+        version: 1.4.7
+
+  packages/policy:
     dependencies:
       '@wingman/shared':
         specifier: workspace:*

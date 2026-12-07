@@ -9,7 +9,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { stringify } from 'yaml';
 import { type Core, createCore, loadConfig } from '../src/index.js';
-import { ask, blocks, type Harness, newConversation, out } from './harness.js';
+import { ask, blocks, type Harness, newConversation, out, writeOpenPolicy } from './harness.js';
 
 // 11 §11.2 multi-source, §11.3 end to end, §11.4 isolation: the demo (shared_rls) source and a tiny
 // single-tenant source in a second database of the same server, each with its own tenants.
@@ -142,6 +142,8 @@ beforeAll(async () => {
   await shop.end();
 
   deployDir = mkdtempSync(join(tmpdir(), 'wingman-multi-'));
+
+  writeOpenPolicy(deployDir, ['demo-ops', 'solo-shop']);
   mkdirSync(join(deployDir, 'sources'));
   copyFileSync(join(root, 'deploy', 'dev', 'sources', 'demo-ops.yaml'), join(deployDir, 'sources', 'demo-ops.yaml'));
   writeFileSync(join(deployDir, 'solo-shop.yaml'), stringify(soloLayer()));

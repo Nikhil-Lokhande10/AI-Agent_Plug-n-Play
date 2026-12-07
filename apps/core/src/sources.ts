@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
+import { type Policy, parsePolicy } from '@wingman/policy';
 import { parseLayerShape, type SemanticLayer } from '@wingman/semantic';
 import { ajvMessages, createAjv, WingmanError } from '@wingman/shared';
 import Type, { type Static } from 'typebox';
@@ -87,7 +88,7 @@ const yamlFiles = (dir: string) =>
 export function loadDeployment(
   deployDir: string,
   home: string,
-): { sources: Map<string, SourceConfig>; tenants: TenantBinding[] } {
+): { sources: Map<string, SourceConfig>; tenants: TenantBinding[]; policy: Policy } {
   const path = (p: string) => (isAbsolute(p) ? p : join(home, p));
   const sources = new Map<string, SourceConfig>();
   for (const file of [...yamlFiles(join(deployDir, 'sources')), ...yamlFiles(join(deployDir, 'local', 'sources'))]) {
@@ -113,7 +114,11 @@ export function loadDeployment(
     tenants.push(...(raw as Static<typeof TenantsSchema>).tenants);
   }
   validateBindings(sources, tenants);
-  return { sources, tenants };
+  // T3.05: `local/policy.yaml` (git-ignored, for confidential sources) replaces `policy.yaml`. No policy, no start.
+  const policyFile = [join(deployDir, 'local', 'policy.yaml'), join(deployDir, 'policy.yaml')].find(existsSync);
+  if (!policyFile) bad(`${join(deployDir, 'policy.yaml')} is missing: without a policy every request is denied`);
+  const policy = parsePolicy(parse(readFileSync(policyFile as string, 'utf8')));
+  return { sources, tenants, policy };
 }
 
 export function validateBindings(sources: Map<string, { layer: SemanticLayer }>, tenants: TenantBinding[]): void {
