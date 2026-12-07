@@ -247,19 +247,29 @@ export function draftLayer(
   };
 
   // 2. Tenancy inference
-  const eligibleTables = catalog.tables.filter((t) => t.privileges.select && t.kind !== 'm');
-  let detectedTenantCol: string | null = opts.tenantColumn ?? null;
+  const eligibleTables = catalog.tables.filter(
+    (t) =>
+      t.privileges.select &&
+      t.kind !== 'm' &&
+      /^[A-Za-z_][A-Za-z0-9_$]*$/.test(t.schema) &&
+      /^[A-Za-z_][A-Za-z0-9_$]*$/.test(t.name),
+  );
+  let detectedTenantCols: string[] = opts.tenantColumn
+    ? opts.tenantColumn
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
   let tenancy: Tenancy = { mode: 'single' };
 
-  if (detectedTenantCol) {
-    const withCol = eligibleTables.filter((t) => t.columns.some((c) => c.name === detectedTenantCol));
-    const sampleCol = withCol[0]?.columns.find((c) => c.name === detectedTenantCol);
+  if (detectedTenantCols.length > 0) {
+    const sampleCol = eligibleTables.flatMap((t) => t.columns).find((c) => detectedTenantCols.includes(c.name));
     tenancy = {
       mode: 'shared_rls',
       setting: 'app.tenant',
       keyType: sampleCol ? keyTypeFromSql(sampleCol.dataType) : 'uuid',
     };
-    comments.tenancyDecision = `NEEDS DECISION: confirm shared_rls tenancy on column "${detectedTenantCol}" (setting: app.tenant)`;
+    comments.tenancyDecision = `NEEDS DECISION: confirm shared_rls tenancy on column "${detectedTenantCols.join(', ')}" (setting: app.tenant)`;
   } else {
     // Guess shared_rls only if one column name appears in >= 60% of tables AND is an FK to the same table in >= 60% of those.
     const counts = new Map<string, { tables: IntrospectedTable[]; targets: Map<string, number> }>();
@@ -288,7 +298,7 @@ export function draftLayer(
       }
     }
     if (guessed) {
-      detectedTenantCol = guessed.col;
+      detectedTenantCols = [guessed.col];
       tenancy = { mode: 'shared_rls', setting: 'app.tenant', keyType: keyTypeFromSql(guessed.dataType) };
       comments.tenancyDecision = `NEEDS DECISION: guessed shared_rls on column "${guessed.col}"; confirm tenancy`;
     } else {
@@ -297,15 +307,16 @@ export function draftLayer(
     }
   }
 
-  // Detect the tenant lookup table (if shared_rls and tables FK-reference a single table via detectedTenantCol).
+  // Detect the tenant lookup table (if shared_rls and tables FK-reference a single table via detectedTenantCols).
+  const tenantColSet = new Set(detectedTenantCols);
   let tenantTableKey: string | null = null;
-  if (tenancy.mode === 'shared_rls' && detectedTenantCol) {
+  if (tenancy.mode === 'shared_rls' && tenantColSet.size > 0) {
     const targetVotes = new Map<string, number>();
     let totalTenantFks = 0;
     for (const t of eligibleTables) {
       for (const fk of t.foreignKeys) {
-        if (fk.columns.length === 1 && fk.columns[0]?.fromColumn === detectedTenantCol) {
-          const tk = `${fk.columns[0].toSchema}.${fk.columns[0].toTable}`;
+        if (fk.columns.length === 1 && tenantColSet.has(fk.columns[0]?.fromColumn ?? '')) {
+          const tk = `${fk.columns[0]!.toSchema}.${fk.columns[0]!.toTable}`;
           targetVotes.set(tk, (targetVotes.get(tk) ?? 0) + 1);
           totalTenantFks++;
         }
@@ -314,7 +325,9 @@ export function draftLayer(
     for (const [tk, votes] of targetVotes) {
       if (totalTenantFks > 0 && votes / totalTenantFks >= 0.5) {
         tenantTableKey = tk;
-        comments.headerNotes.push(`Tenant table: ${tk} (referenced by ${detectedTenantCol}; omitted as a join target)`);
+        comments.headerNotes.push(
+          `Tenant table: ${tk} (referenced by ${detectedTenantCols.join('/')}; omitted as a join target)`,
+        );
         break;
       }
     }
@@ -342,10 +355,15 @@ export function draftLayer(
 
     const hasPk = t.primaryKey.length > 0;
     if (!hasPk) noPkEntities.add(entityName);
-    const hasTenantCol = detectedTenantCol ? t.columns.some((c) => c.name === detectedTenantCol) : false;
+    const matchedTenantCol =
+      tenancy.mode === 'shared_rls'
+        ? (detectedTenantCols.find((tc) =>
+            t.columns.some((c) => c.name === tc && keyTypeFromSql(c.dataType) === tenancy.keyType),
+          ) ?? null)
+        : null;
     const tenantScope: Entity['tenantScope'] =
-      tenancy.mode === 'shared_rls' ? (hasTenantCol ? 'tenant' : 'global') : null;
-    const tenantColumn = tenantScope === 'tenant' ? detectedTenantCol : null;
+      tenancy.mode === 'shared_rls' ? (matchedTenantCol ? 'tenant' : 'global') : null;
+    const tenantColumn = tenantScope === 'tenant' ? matchedTenantCol : null;
 
     const tblProf = profile.tables[tk];
     const ev: string[] = [];
@@ -409,7 +427,7 @@ export function draftLayer(
     for (const fk of t.foreignKeys) {
       const targetTableKey = `${fk.columns[0]!.toSchema}.${fk.columns[0]!.toTable}`;
       if (targetTableKey === tenantTableKey) continue;
-      if (fk.columns.some((p) => p.fromColumn === detectedTenantCol)) continue;
+      if (fk.columns.some((p) => tenantColSet.has(p.fromColumn))) continue;
       const toEntity = entityByTableKey.get(targetTableKey);
       if (!toEntity || toEntity === fromEntity) continue;
       const pairKey = `${fromEntity}->${toEntity}`;
@@ -421,7 +439,7 @@ export function draftLayer(
     for (const fk of t.foreignKeys) {
       const targetTableKey = `${fk.columns[0]!.toSchema}.${fk.columns[0]!.toTable}`;
       if (targetTableKey === tenantTableKey) continue;
-      if (fk.columns.some((p) => p.fromColumn === detectedTenantCol)) continue;
+      if (fk.columns.some((p) => tenantColSet.has(p.fromColumn))) continue;
       const toEntity = entityByTableKey.get(targetTableKey);
       if (!toEntity || toEntity === fromEntity) continue;
 
@@ -531,7 +549,7 @@ export function draftLayer(
     const tblProf = profile.tables[tk];
     const keyCols = new Set([
       ...t.primaryKey,
-      ...(detectedTenantCol ? [detectedTenantCol] : []),
+      ...detectedTenantCols,
       ...t.foreignKeys.flatMap((fk) => fk.columns.map((c) => c.fromColumn)),
     ]);
     for (const col of t.columns) {
@@ -552,7 +570,7 @@ export function draftLayer(
     const entityLabel = entities[entityName]!.label;
     const keyCols = new Set([
       ...t.primaryKey,
-      ...(detectedTenantCol ? [detectedTenantCol] : []),
+      ...detectedTenantCols,
       ...t.foreignKeys.flatMap((fk) => fk.columns.map((c) => c.fromColumn)),
     ]);
 
@@ -668,7 +686,7 @@ export function draftLayer(
     const timeBased = entity.time !== null;
     const keyCols = new Set([
       ...t.primaryKey,
-      ...(detectedTenantCol ? [detectedTenantCol] : []),
+      ...detectedTenantCols,
       ...t.foreignKeys.flatMap((fk) => fk.columns.map((c) => c.fromColumn)),
     ]);
 

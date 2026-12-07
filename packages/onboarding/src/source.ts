@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { Broker } from '@wingman/broker';
 import {
   compileVerifyUnique,
@@ -90,7 +90,10 @@ export function addSourceConfig(opts: SourceAddOptions): { path: string; yamlTex
     throw new WingmanError('CONFIG_INVALID', `urlEnv "${opts.urlEnv}" must match ^[A-Z][A-Z0-9_]*$`);
   const confidential = Boolean(opts.confidential);
   const target = sourceConfigPath(opts.deployDir, opts.id, confidential);
-  const layerRel = confidential ? `deploy/dev/local/semantic/${opts.id}.yaml` : `deploy/dev/semantic/${opts.id}.yaml`;
+  const layerRel = relative(opts.home, layerOutputPath(opts.deployDir, opts.id, confidential, false)).replace(
+    /\\/g,
+    '/',
+  );
   const doc = {
     id: opts.id,
     name: opts.name ?? opts.id,
@@ -449,6 +452,15 @@ export async function introspectDatabase(pool: pg.Pool, opts: IntrospectOptions 
 
     for (const rel of relRes.rows) {
       const k = `${rel.schema}.${rel.name}`;
+      if (!IDENT.test(rel.schema) || !IDENT.test(rel.name)) {
+        excluded.push({
+          schema: rel.schema,
+          name: rel.name,
+          kind: rel.kind,
+          reason: 'non-standard SQL identifier (wrap in a view)',
+        });
+        continue;
+      }
       const forcedInclude = includeGlobs.length > 0 && matchesAny(includeGlobs, rel.schema, rel.name);
       if (excludeGlobs.length > 0 && matchesAny(excludeGlobs, rel.schema, rel.name) && !forcedInclude) {
         excluded.push({ schema: rel.schema, name: rel.name, kind: rel.kind, reason: 'excluded by --exclude' });

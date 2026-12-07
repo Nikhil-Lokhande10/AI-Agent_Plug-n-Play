@@ -5,10 +5,10 @@
 - **Date:** 2026-12-03
 - **Base commit:** `3248bf5` (+ uncommitted Step 5 changes committed right after this report)
 - **Source ID:** `pagila` (pinned `xzilla/pagila` commit `fc7a86771a7ff213597139942f1f57c36125d37d`, PostgreSQL License)
-- **Semantic layer version:** `2026-12-02.1` ([pagila.yaml](file:///d:/PDRL/ai%20agent/deploy/dev/semantic/pagila.yaml))
+- **Semantic layer version:** `2026-12-02.1` ([pagila.yaml](../../../deploy/dev/semantic/pagila.yaml))
 - **Tenant bound:** `rentco` (`single` tenancy mode, `en-US` locale, `America/New_York` time zone, Sunday week start, July–June fiscal year `FY{endYear}`)
 - **Eval clock:** `2007-10-02T10:00:00-04:00` (day after `MAX(payment_date) = 2007-10-01`)
-- **Eval sets:** [pagila.yaml](file:///d:/PDRL/ai%20agent/evals/pagila/pagila.yaml) (64 in-scope: 39 dev, 25 holdout), [refuse.yaml](file:///d:/PDRL/ai%20agent/evals/pagila/refuse.yaml) (14), [followups.yaml](file:///d:/PDRL/ai%20agent/evals/pagila/followups.yaml) (9), `--fewshot none`
+- **Eval sets:** [pagila.yaml](../../../evals/pagila/pagila.yaml) (64 in-scope: 39 dev, 25 holdout), [refuse.yaml](../../../evals/pagila/refuse.yaml) (14), [followups.yaml](../../../evals/pagila/followups.yaml) (9), `--fewshot none`
 - **Hardware & runtime:** Intel i7-13700HX, 16 GB RAM, NVIDIA RTX 4050 Laptop GPU (6141 MiB VRAM), Ollama `0.40.18` in Docker (`--gpus all`, native WSL2 volume `wingman-ollama-models`, `WINGMAN_OLLAMA_NUM_CTX=4096`), `concurrency: 1`
 
 ## 2. Summary Tables
@@ -44,7 +44,7 @@ Note: Pagila has 10 metrics and 11 dimensions, below the default `fullCatalogBel
 
 ## 3. Onboarding Effort
 
-See [effort.md](file:///d:/PDRL/ai%20agent/docs/trials/pagila/effort.md) for the complete line-by-line `layer diff` table.
+See [effort.md](./effort.md) for the complete line-by-line `layer diff` table.
 
 | Kind | Drafted | Kept | Edited | Removed | Added | Approved |
 |---|---:|---:|---:|---:|---:|---:|
@@ -84,7 +84,7 @@ Counts below reflect candidates encountered when reviewing Pagila's schema (`pub
 
 - **`public.rental` uses `rental_period tsrange` (PG 18 Pagila):** No separate `rental_date` / `return_date` timestamp columns on `public.rental`. Bound entity `rental` to `legacy.rental` view, which exposes `rental_date` and `return_date` cleanly.
 - **Partitioned `public.payment` (`payment_p2006_11`…):** Declarative partitioning across 8 child tables (`2006-11-25` to `2007-10-01`, 16,044 rows total). Parent omits PK constraint in DDL; layer declares composite `primaryKey: [payment_id, payment_date]`.
-- **`public.language.name` is `character(20)` (`bpchar`):** Trailing space padding broke `l."name" = $1::text` during scripted eval `p041` (`'English             '` returned by `SELECT DISTINCT` vs space-stripped `l."name"::text`). Fixed in [compile.ts](file:///d:/PDRL/ai%20agent/packages/semantic/src/compile.ts) via `needsTextCast()` (`::text` for `enum`, `character`, `bpchar`) plus unit regression test in [compile.test.ts](file:///d:/PDRL/ai%20agent/packages/semantic/test/compile.test.ts).
+- **`public.language.name` is `character(20)` (`bpchar`):** Trailing space padding broke `l."name" = $1::text` during scripted eval `p041` (`'English             '` returned by `SELECT DISTINCT` vs space-stripped `l."name"::text`). Fixed in [compile.ts](../../../packages/semantic/src/compile.ts) via `needsTextCast()` (`::text` for `enum`, `character`, `bpchar`) plus unit regression test in [compile.test.ts](../../../packages/semantic/test/compile.test.ts).
 - **Sparse/all-NULL columns & enums:** `film.original_language_id` and `store` addresses' `postal_code` are NULL on Pagila rows; exercised cleanly by `is_null` / `is_not_null` tests (`p032`, `p033`, `p058`, `p059`). `film.rating` uses PG enum `mpaa_rating`, handled cleanly via `::text` cast + `valueLabels`.
 - **Role-playing geography & `verifyUnique` joins:** Split shared `address`/`city`/`country` into `customer_*` and `store_*` role entities to break the cycle and keep join paths unambiguous; both `payment_rental` and `film_to_film_category` pass runtime `verifyUnique` with 0 duplicates.
 - **Pagila event trigger `welcome_message`:** Disabled on the local trial database per STOP A approval; event trigger detection also flagged cleanly during `source` setup.
@@ -92,11 +92,11 @@ Counts below reflect candidates encountered when reviewing Pagila's schema (`pub
 ## 7. Decisions Made & Deviations
 
 - **Bug fixes made during Step 5 (all generic, zero domain words):**
-  - Fixed `profileDatabase` quoting for legacy view columns with spaces (e.g. `"zip code"`), skipped materialized views (`kind === 'm'`) cleanly, added `SAVEPOINT` around per-table profiling, and fixed `applyRlsScript` dollar-quoting on Windows/PG 18 ([source.ts](file:///d:/PDRL/ai%20agent/packages/onboarding/src/source.ts)).
-  - Added `--fewshot none` CLI handling ([commands.ts](file:///d:/PDRL/ai%20agent/apps/cli/src/commands.ts), [main.ts](file:///d:/PDRL/ai%20agent/apps/cli/src/main.ts)) because PowerShell strips empty `""` arguments.
+  - Fixed `profileDatabase` quoting for legacy view columns with spaces (e.g. `"zip code"`), skipped materialized views (`kind === 'm'`) cleanly, added `SAVEPOINT` around per-table profiling, and fixed `applyRlsScript` dollar-quoting on Windows/PG 18 ([source.ts](../../../packages/onboarding/src/source.ts)).
+  - Added `--fewshot none` CLI handling ([commands.ts](../../../apps/cli/src/commands.ts), [main.ts](../../../apps/cli/src/main.ts)) because PowerShell strips empty `""` arguments.
   - Updated `apps/core/src/boot.ts` to skip `trial: true` sources whose env URL is unset (preserving standalone Testcontainers tests) and added `WINGMAN_RETRIEVAL_OVERRIDE` for reproducible retrieval experiments.
-  - Added `num_ctx: Number(process.env.WINGMAN_OLLAMA_NUM_CTX ?? 8192)` in [ollama.ts](file:///d:/PDRL/ai%20agent/packages/llm/src/ollama.ts) so 6 GB VRAM laptops can run `4096` without touching the default `8192`.
-  - Fixed `character`/`bpchar` trailing-space comparison bug in [compile.ts](file:///d:/PDRL/ai%20agent/packages/semantic/src/compile.ts).
+  - Added `num_ctx: Number(process.env.WINGMAN_OLLAMA_NUM_CTX ?? 8192)` in [ollama.ts](../../../packages/llm/src/ollama.ts) so 6 GB VRAM laptops can run `4096` without touching the default `8192`.
+  - Fixed `character`/`bpchar` trailing-space comparison bug in [compile.ts](../../../packages/semantic/src/compile.ts).
 - **GPU execution environment:** Host Ollama `0.40.19` crashed during CUDA/Vulkan discovery (`0xc0000005`), falling back to `100% CPU`. Running the compose-pinned `ollama/ollama:0.40.18` container with `--gpus all` and a native WSL2 Docker volume (`wingman-ollama-models`) restored GPU inference (`18%/82%` CPU/GPU for `qwen2.5-coder:7b`, `100% GPU` for `gemma3:4b` and `llama3.2:3b`).
 
 ## 8. Recommendation

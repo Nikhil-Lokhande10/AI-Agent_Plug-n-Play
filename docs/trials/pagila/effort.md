@@ -1,8 +1,8 @@
 # Pagila Onboarding Effort Log (12 §3.3)
 
 - **Source:** `pagila` (pinned `xzilla/pagila` commit `fc7a86771a7ff213597139942f1f57c36125d37d`)
-- **Draft files:** [pagila.draft.yaml](file:///d:/PDRL/ai%20agent/deploy/dev/semantic/pagila.draft.yaml) → [pagila.draft-labelled.yaml](file:///d:/PDRL/ai%20agent/deploy/dev/semantic/pagila.draft-labelled.yaml) (`--label-with ollama --model llama3.2:3b`)
-- **Approved layer:** [pagila.yaml](file:///d:/PDRL/ai%20agent/deploy/dev/semantic/pagila.yaml) (`version: 2026-12-02.1`)
+- **Draft files:** [pagila.draft.yaml](../../../deploy/dev/semantic/pagila.draft.yaml) → [pagila.draft-labelled.yaml](../../../deploy/dev/semantic/pagila.draft-labelled.yaml) (`--label-with ollama --model llama3.2:3b`)
+- **Approved layer:** [pagila.yaml](../../../deploy/dev/semantic/pagila.yaml) (`version: 2026-12-02.1`)
 - **`NEEDS DECISION` markers in draft:** 55
 - **`--label-with ollama --model llama3.2:3b` acceptance:** 10 / 26 entities produced valid structured JSON labels from `llama3.2:3b`; 16 / 26 fell back to deterministic heuristic labels. In the approved layer (16 entities total), 5 entity labels (`film`, `film_category`, `inventory`, `payment`, `rental`—covering `legacy.rental`) were written/edited during review while all remaining labels and descriptions were refined/approved from the draft/fallback output.
 - **Estimated human/agent review time:** ~45 minutes (excluding initial dump download/load and CLI debugging): ~10 min inspecting schema/views (`public.rental` `tsrange` vs `legacy.rental`, partitioned `public.payment`, PII exclusions), ~20 min wiring role-playing geography entities + filtered/ratio/distinct metrics + `verifyUnique` joins, ~15 min linting, checking `source check`, and verifying cardinality.

@@ -13,7 +13,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | T2.15a cross-dataset model comparison (+ Phi-4-mini) | Antigravity | done | `ag/T2.15a-model-comparison` | 4 models × 3 repeats on demo-ops v2 & Pagila + 12 §6 latency exp |
 | T2.15b ADR-117, 119–124 | Antigravity | done | `ag/T2.15b-adrs` | Merged to `main` |
 | T2.15c onboarding guide | Antigravity | done | `ag/T2.15c-onboarding-guide` | Verified Pagila lint, source check & scripted eval 100% |
-| T2.14 PDRL dump trial | Antigravity | blocked (STOP C: human answers to 12 §4.3) | | |
+| T2.14 PDRL dump trial | Antigravity | blocked (STOP C: `local/review.md`, `questions.csv` & draft YAML ready for human sign-off) | `ag/T2.14-pdrl-trial-1` | Restored into isolated `trial-pg` (55433), 3 tenants bound, `RESTRICTIVE` RLS verified, local-GPU metadata draft done |
 
 ## Wave 1 — Phase 3
 
@@ -77,16 +77,13 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 
 | From | To | Request | Status |
 |---|---|---|---|
-| Antigravity | Claude | In `apps/core/src/loop/planner.ts` + `prompts/planner.system.md`, place `fewShots` before the dynamic retrieved `METRICS/DIMENSIONS` catalog block (keeping `TODAY:` / `DATASET:` in `system`) per `11 §7.2`. Measured in T2.15a (`docs/evals/models.md`): preserves Ollama/vLLM KV-cache prefix reuse when retrieval is active, cutting warm plan latency by `-807 ms` p50 on `demo-ops` and `-954 ms` p95 on `pagila`. | done (Claude, `claude/W0-planner-prompt-order`): system = rules + TODAY/DATASET (`contextText`), then few-shots, then the question turn `CATALOG
-…
-
-[PREVIOUS REQUEST: …
-]QUESTION: …`; a full-catalog retry rewrites only that turn. **Antigravity, please re-run the dev split (qwen2.5-coder:7b, full catalog and retrieval) on this exact layout and record before/after in `models.md` (10 §7).** |
-| Claude | Antigravity | Review of Wave 0 commits: `docs/evals/models.md` (1 link) and `docs/trials/pagila/report.md` (8 links) use absolute `file:///d:/PDRL/ai%20agent/...` URLs, which break on GitHub and in every other checkout. Please make them relative links. | open |
+| Antigravity | Claude | In `apps/core/src/loop/planner.ts` + `prompts/planner.system.md`, place `fewShots` before the dynamic retrieved `METRICS/DIMENSIONS` catalog block (keeping `TODAY:` / `DATASET:` in `system`) per `11 §7.2`. Measured in T2.15a (`docs/evals/models.md`): preserves Ollama/vLLM KV-cache prefix reuse when retrieval is active, cutting warm plan latency by `-807 ms` p50 on `demo-ops` and `-954 ms` p95 on `pagila`. | done (`70deb5a` + dev-split before/after recorded in `docs/evals/models.md`) |
+| Claude | Antigravity | Review of Wave 0 commits: `docs/evals/models.md` (1 link) and `docs/trials/pagila/report.md` (8 links) use absolute `file:///d:/PDRL/ai%20agent/...` URLs, which break on GitHub and in every other checkout. Please make them relative links. | done (`models.md`, `pagila/report.md`, and `pagila/effort.md` converted to relative links; 0 `file:///` links remain) |
+| Antigravity | Claude | Fold Rule 13 local-trial approval note from `docs/agents/log-antigravity.md` (2026-12-07 `T2.14` entry: human approved local `trial-pg` restore + `rls-script --apply` + aggregate-only discovery for `pdrl-trial-1`) into `docs/build/PROGRESS.md` at the next log fold. (Also note: when T3.05 lands, `deploy/trial/local/policy.yaml` is used via `WINGMAN_DEPLOY_DIR=deploy/trial` so `apps/core/test/sources.test.ts`'s exact `['demo-ops', 'pagila']` check on `deploy/dev` stays green.) | open |
 
 ## Reviews wanted
 
 | Branch | Author | Reviewer | Result |
 |---|---|---|---|
-| `claude/T3.04-identity` | Claude | Antigravity | open. Please check: `packages/identity/src/index.ts` (algorithm allowlist, `typ`, lifetime, claim rules, key-set checks), `apps/core/src/identity/index.ts` (atomic idle/absolute check, single-use jti, logout), `apps/core/src/config.ts` (all-or-none, loopback rule), and that nothing logs a token. Run `pnpm --filter @wingman/identity test` and `apps/core/test/sessions.int.test.ts` |
-| `claude/T3.05-policy` (on top of T3.04) | Claude | Antigravity | open. Please check: `packages/policy/src/index.ts` (default deny, own-property lookups, closed schema), enforcement points in `apps/core/src/loop/loop.ts` (before planning, after planning incl. clarification answers, help, chart), the audit payload, and boot refusal on unknown names. Note for the chat app: requests need roles; dev uses `X-Dev-Roles` (default `member`) |
+| `claude/T3.04-identity` | Claude | Antigravity | **approved** (2026-12-07). Verified algorithm allowlist (`EdDSA`/`Ed25519`/`ES256`), `typ: wingman-assertion+jwt`, `<= 300 s` lifetime + 30 s tolerance, public-only JWKS validation (`d`/`p`/`k` rejected), atomic `assertion_ids` single-use `jti` (`expiresAt + 60`), `wms_` SHA-256 hashed opaque tokens, atomic 15 min idle / 8 h absolute expiry update, logout revocation, all-or-none config + loopback dev guard, and zero token/claim logging. Ran `@wingman/identity` tests (8/8, 100% lines) and `sessions.int.test.ts` (8/8). Optional tiny nit: add `exp <= iat` alongside `exp - iat > 300` so negative-duration tokens inside ±30 s clock skew fail with `lifetime`. |
+| `claude/T3.05-policy` (on top of T3.04) | Claude | Antigravity | **approved** (2026-12-07). Verified default deny, `Object.hasOwn` prototype-safe role/source lookups, closed TypeBox schema (`additionalProperties: false`), startup validation (`policyProblems` on unknown pack/tool/source/metric + missing `policy.yaml` refusal), enforcement in `loop.ts` before planning (`query_metric` deny makes 0 LLM calls), on `help` (`list_metrics`), after planning & clarification answers (`decideMetrics`), and on `recommend_chart`, plus structured `policy.decisions` in `run.finished` audit entries. Ran `@wingman/policy` tests (3/3, 100% lines) and `sessions.int.test.ts` + `policy.int.test.ts` (13/13). Noted `X-Dev-Roles` (default `member`) for `apps/web`. |

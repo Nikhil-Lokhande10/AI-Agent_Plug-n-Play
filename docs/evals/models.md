@@ -73,7 +73,7 @@ Source: `demo-ops` (`shared_rls` across `krishi`, `sahyadri`, `vidarbha`), 74 go
 
 ## Pagila (Trial 1) Cross-Model Results (`--repeat 3`)
 
-Source: `pagila` (`single` tenancy, tenant `rentco`, 64 golden [39 dev / 25 holdout], 14 refuse, 9 follow-ups), clock `2007-10-02T10:00:00-04:00`, semantic layer `2026-12-02.1`. (`pagila.yaml` sets `fewshot: null`, so `packs/sql` synthesizes the 8 deterministic `rentco` few-shots `S1`–`S8` at runtime while `--fewshot none` skips `evals/fewshot.yaml` in CLI preflight.) Full failure & retrieval analysis in [pagila/report.md](file:///d:/PDRL/ai%20agent/docs/trials/pagila/report.md).
+Source: `pagila` (`single` tenancy, tenant `rentco`, 64 golden [39 dev / 25 holdout], 14 refuse, 9 follow-ups), clock `2007-10-02T10:00:00-04:00`, semantic layer `2026-12-02.1`. (`pagila.yaml` sets `fewshot: null`, so `packs/sql` synthesizes the 8 deterministic `rentco` few-shots `S1`–`S8` at runtime while `--fewshot none` skips `evals/fewshot.yaml` in CLI preflight.) Full failure & retrieval analysis in [pagila/report.md](../trials/pagila/report.md).
 
 | model | mode | accuracy (overall · dev / holdout) | coverage | wrong-answer rate (overall · dev / holdout) | refusal precision | follow-ups | retrieval recall@K | p50 / p95 plan | p50 prompt tokens | repairs / item | stability (×3) |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -111,7 +111,20 @@ Measured on `qwen2.5-coder:7b` (`keep_alive: "15m"`, `WINGMAN_OLLAMA_NUM_CTX=409
 
 ### Latency & KV-Cache Findings
 1. **Ollama actively reuses the cached prompt prefix:** On `full-catalog` runs, prompt evaluation drops from `785–1,141 ms` on the initial turn to **`112–118 ms` p50** on subsequent same-tenant turns (**6.7×–10.2× speedup**; `demo-ops` p95 is `739 ms` only when the eval runner switches across its 3 tenants). Roughly **95% of warm plan latency (~2.5–2.65 s)** on the 6 GB laptop GPU is spent generating the ~69–73 output JSON tokens (`~27 tok/s` under `18%/82% CPU/GPU` offload).
-2. **Prefix-first ordering (`11 §7.2`) matters whenever retrieval is active:** Placing `{{CATALOG}}` inside `system` ahead of `fewShots` forces Ollama to re-evaluate the 8 few-shot turns whenever the retrieved subset changes (`738 ms` p50 / `1,081 ms` p95 on `demo-ops`). Moving `fewShots` ahead of the retrieved catalog cuts `demo-ops` warm prompt-eval p50 by **41%** (`738 -> 436 ms`), reduces warm plan p50 by **-807 ms** (`3,918 -> 3,111 ms`), cuts `pagila` warm plan p95 by **-954 ms** (`7,924 -> 6,970 ms` with fewer full-catalog retries), and improves retrieved dev accuracy on both datasets (`84.4% -> 86.7%` on `demo-ops`, `82.9% -> 91.4%` on `pagila`). Filed in `docs/agents/BOARD.md` Requests for `apps/core/src/loop/planner.ts`.
+2. **Prefix-first ordering (`11 §7.2`) matters whenever retrieval is active:** Placing `{{CATALOG}}` inside `system` ahead of `fewShots` forces Ollama to re-evaluate the 8 few-shot turns whenever the retrieved subset changes (`738 ms` p50 / `1,081 ms` p95 on `demo-ops`). Moving `fewShots` ahead of the retrieved catalog cuts `demo-ops` warm prompt-eval p50 by **41%** (`738 -> 436 ms`), reduces warm plan p50 by **-807 ms** (`3,918 -> 3,111 ms`), cuts `pagila` warm plan p95 by **-954 ms** (`7,924 -> 6,970 ms` with fewer full-catalog retries), and improves retrieved dev accuracy on both datasets (`84.4% -> 86.7%` on `demo-ops`, `82.9% -> 91.4%` on `pagila`).
+
+### Post-Merge Verification on `70deb5a` (`11 §7.2` Layout in `apps/core/src/loop/planner.ts`, `10 §7`)
+
+Re-measured on `qwen2.5-coder:7b` (`--split dev`, `--repeat 1`, `WINGMAN_OLLAMA_NUM_CTX=4096`) after commit `70deb5a` moved `CATALOG` into the user turn after `fewShots` (keeping rules + `TODAY:` / `DATASET:` in `system`):
+
+| Dataset (`--split dev`) | Mode | Before (`21318fc`: `catalog` in `system`) Acc / Cov | After (`70deb5a`: `CATALOG` after `fewShots`) Acc / Cov | Refusal Precision (Before → After) | Latency p50 / p95 (Before → After) |
+|---|---|---|---|---|---|
+| `demo-ops` (`n=45`) | Full catalog | 88.9% (40/45) / 100.0% | 84.4% (38/45) / 100.0% | 86.7% → **93.3%** | 3,166 / 3,891 ms → **2,989** / 4,311 ms |
+| `demo-ops` (`n=45`) | Retrieval (`max=8`) | 84.4% (38/45) / 100.0% | **86.7%** (39/45) / 100.0% | 86.7% → **93.3%** | 3,918 / 4,881 ms → **3,260** / 5,601 ms (**-658 ms p50**) |
+| `pagila` (`n=39`) | Full catalog | 88.9% (32/36) / 92.3% | 81.6% (31/38) / **97.4%** | 85.7% → 85.7% | 2,574 / 6,709 ms → 2,719 / 7,383 ms |
+| `pagila` (`n=39`) | Retrieval (`max=8`) | 82.9% (29/35) / 89.7% | **85.7%** (30/35) / 89.7% | 85.7% → 85.7% | 3,075 / 7,924 ms → 3,128 / **7,549 ms** (**-375 ms p95**) |
+
+Under active retrieval (`max=8`), `70deb5a` improves dev accuracy on both datasets (`+2.3` pts on `demo-ops`, `+2.8` pts on `pagila`) and cuts `demo-ops` retrieval p50 by `-658 ms` (`0` cross-tenant options).
 
 ---
 

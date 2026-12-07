@@ -752,4 +752,58 @@ items:
     expect(resFail.stats.failed).toBe(1);
     expect(resFail.draft.yamlText).toContain('# label-with failed');
   });
+
+  test('draftLayer skips non-standard table identifiers, supports comma-separated tenantColumn aliases, and addSourceConfig honours custom deployDir', () => {
+    const cat: IntrospectedCatalog = {
+      ...syntheticCatalog,
+      tables: [
+        syntheticCatalog.tables[2]!, // orders with org_id: uuid
+        {
+          ...syntheticCatalog.tables[4]!,
+          name: 'invoices',
+          columns: [
+            syntheticCatalog.tables[4]!.columns[0]!,
+            {
+              name: 'orgid',
+              sqlType: 'uuid',
+              dataType: 'uuid',
+              typmod: -1,
+              nullable: false,
+              defaultExpr: null,
+              comment: null,
+              enumLabels: null,
+            },
+          ],
+          foreignKeys: [],
+        },
+        {
+          ...syntheticCatalog.tables[4]!,
+          name: 'legacy-events',
+          foreignKeys: [],
+        },
+      ],
+    };
+    const draft = draftLayer(cat, syntheticProfile, { sourceId: 'multi-col', tenantColumn: 'org_id,orgid' });
+    expect(draft.layer.entities['legacy-events']).toBeUndefined();
+    expect(draft.layer.entities.orders?.tenantScope).toBe('tenant');
+    expect(draft.layer.entities.orders?.tenantColumn).toBe('org_id');
+    expect(draft.layer.entities.invoices?.tenantScope).toBe('tenant');
+    expect(draft.layer.entities.invoices?.tenantColumn).toBe('orgid');
+
+    const dir = mkdtempSync(join(tmpdir(), 'wg-src-env-'));
+    try {
+      const res = addSourceConfig({
+        id: 'trial-src',
+        dialect: 'postgresql',
+        urlEnv: 'TRIAL_READER_URL',
+        confidential: true,
+        trial: true,
+        home: dir,
+        deployDir: join(dir, 'deploy', 'trial'),
+      });
+      expect(res.yamlText).toContain('semanticLayer: deploy/trial/local/semantic/trial-src.yaml');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
