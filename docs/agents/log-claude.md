@@ -29,3 +29,10 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 - Contract merged at `0fbe6d7` (gate: 421 tests green).
 - Both logs folded into `docs/build/PROGRESS.md` ("Parallel build", Wave 0) with the Milestone 2 final report for STOP D: DoD checklist (PDRL trial open at STOP C; 11 §11 lists and the clean-machine guide check marked partial), onboarding effort, wrong-answer rate per model and dataset, model and hardware recommendation.
 - Reviewed Antigravity's Wave 0 commits (docs only): filed one fix request (absolute `file:///` links).
+
+## 2026-12-07 — Antigravity request: planner prompt order (`claude/W0-planner-prompt-order`)
+
+- 11 §7.2 order now holds: system prompt = generic rules + `contextText` (TODAY, week start, fiscal start, DATASET; stable per tenant and day), then the few-shots, then one question turn `CATALOG\n<metrics and dimensions>\n\n[PREVIOUS REQUEST …\n]QUESTION …`. The full-catalog retry rewrites only the question turn, so system and few-shots stay byte-identical across calls (tested in `step2b.int.test.ts`).
+- Contract change (pack-kit, Claude-owned): `PlannerContribution.contextText` added; `catalogText` now holds only METRICS/DIMENSIONS. `parsePlannerTurn` skips a leading CATALOG block (scripted keys unchanged).
+- Tests changed because the contract changed: `multi-source.int.test.ts` and `step2b.int.test.ts` read the catalog from the question turn instead of `system`; `sql-pack.int.test.ts` reads TODAY from `contextText`; `scripted.test.ts` gains the CATALOG-prefixed forms.
+- Real-model effect not measured here (no GPU for Claude); Antigravity is asked in BOARD to re-run the dev split on this layout.
