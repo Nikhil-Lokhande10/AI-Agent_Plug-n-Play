@@ -1,0 +1,17 @@
+{
+  "conversations": [
+    {
+      "id": "01938a6e-4c2a-7d10-8a00-000000000001",
+      "title": "Revenue by store last month",
+      "createdAt": "2026-11-15T15:00:00Z",
+      "updatedAt": "2026-11-15T15:02:10Z"
+    },
+    {
+      "id": "01938a6e-4c2a-7d10-8a00-000000000002",
+      "title": null,
+      "createdAt": "2026-11-14T09:00:00Z",
+      "updatedAt": "2026-11-14T09:00:00Z"
+    }
+  ],
+  "nextCursor": "eyJ1IjoiMjAyNi0xMS0xNFQwOTowMDowMFoiLCJpIjoiMDE5MzhhNmUifQ"
+}

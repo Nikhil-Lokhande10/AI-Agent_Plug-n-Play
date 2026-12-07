@@ -1,0 +1,36 @@
+[
+  {
+    "event": "run.started",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000015",
+      "conversationId": "01938a6e-4c2a-7d10-8a00-000000000001"
+    }
+  },
+  {
+    "event": "block",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000015",
+      "block": {
+        "type": "error",
+        "problem": {
+          "type": "https://errors.wingman.local/SOURCE_UNAVAILABLE",
+          "title": "The data source is unavailable",
+          "status": 503,
+          "code": "SOURCE_UNAVAILABLE"
+        }
+      }
+    }
+  },
+  {
+    "event": "run.failed",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000015",
+      "problem": {
+        "type": "https://errors.wingman.local/SOURCE_UNAVAILABLE",
+        "title": "The data source is unavailable",
+        "status": 503,
+        "code": "SOURCE_UNAVAILABLE"
+      }
+    }
+  }
+]

@@ -1,0 +1,41 @@
+[
+  {
+    "event": "run.started",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000012",
+      "conversationId": "01938a6e-4c2a-7d10-8a00-000000000001"
+    }
+  },
+  {
+    "event": "block",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000012",
+      "block": {
+        "type": "clarification",
+        "question": "Which store did you mean?",
+        "options": ["Store 1", "Store 2"]
+      }
+    }
+  },
+  {
+    "event": "run.completed",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000012",
+      "outcome": "clarified",
+      "timings": {
+        "planMs": 2100,
+        "queryMs": 0,
+        "totalMs": 2120
+      },
+      "llm": {
+        "calls": 1,
+        "inputTokens": 1890,
+        "outputTokens": 96,
+        "promptTokens": 1890,
+        "retrievalRetry": false,
+        "provider": "ollama",
+        "model": "example-model"
+      }
+    }
+  }
+]

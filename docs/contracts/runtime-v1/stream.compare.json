@@ -1,0 +1,59 @@
+[
+  {
+    "event": "run.started",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000013",
+      "conversationId": "01938a6e-4c2a-7d10-8a00-000000000001"
+    }
+  },
+  {
+    "event": "block",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000013",
+      "block": {
+        "type": "text",
+        "text": "Revenue in Oct 2026: $12,345.67, up 4.2% from $11,848.05 in Sep 2026."
+      }
+    }
+  },
+  {
+    "event": "block",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000013",
+      "block": {
+        "type": "kpi",
+        "label": "Revenue",
+        "value": 12345.67,
+        "unit": "$",
+        "formatted": "$12,345.67",
+        "delta": {
+          "previous": 11848.05,
+          "change": 4.2,
+          "changeKind": "percent",
+          "previousLabel": "Sep 2026"
+        }
+      }
+    }
+  },
+  {
+    "event": "run.completed",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000013",
+      "outcome": "answered",
+      "timings": {
+        "planMs": 2310,
+        "queryMs": 18,
+        "totalMs": 2391
+      },
+      "llm": {
+        "calls": 1,
+        "inputTokens": 1890,
+        "outputTokens": 96,
+        "promptTokens": 1890,
+        "retrievalRetry": false,
+        "provider": "ollama",
+        "model": "example-model"
+      }
+    }
+  }
+]

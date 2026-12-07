@@ -1,0 +1,7 @@
+{
+  "type": "https://errors.wingman.local/NOT_FOUND",
+  "title": "Not found",
+  "status": 404,
+  "code": "NOT_FOUND",
+  "detail": "unknown conversation"
+}

@@ -1,0 +1,10 @@
+{
+  "tenant": {
+    "slug": "example",
+    "name": "Example Ltd",
+    "locale": "en-US"
+  },
+  "user": {
+    "ref": "user-1"
+  }
+}

@@ -1,0 +1,40 @@
+[
+  {
+    "event": "run.started",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000014",
+      "conversationId": "01938a6e-4c2a-7d10-8a00-000000000001"
+    }
+  },
+  {
+    "event": "block",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000014",
+      "block": {
+        "type": "refusal",
+        "reason": "That isn't in this data. I can answer questions about payments, rentals and films."
+      }
+    }
+  },
+  {
+    "event": "run.completed",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000014",
+      "outcome": "refused",
+      "timings": {
+        "planMs": 1900,
+        "queryMs": 0,
+        "totalMs": 1910
+      },
+      "llm": {
+        "calls": 1,
+        "inputTokens": 1890,
+        "outputTokens": 96,
+        "promptTokens": 1890,
+        "retrievalRetry": false,
+        "provider": "ollama",
+        "model": "example-model"
+      }
+    }
+  }
+]

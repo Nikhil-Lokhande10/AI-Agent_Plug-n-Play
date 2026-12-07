@@ -440,6 +440,7 @@
                       "UNAUTHENTICATED",
                       "TENANT_UNKNOWN",
                       "INPUT_INVALID",
+                      "NOT_FOUND",
                       "PLANNER_FAILED",
                       "PLANNER_TIMEOUT",
                       "REQUEST_INVALID",

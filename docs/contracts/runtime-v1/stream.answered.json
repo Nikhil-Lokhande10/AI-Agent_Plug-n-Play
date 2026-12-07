@@ -1,0 +1,189 @@
+[
+  {
+    "event": "run.started",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000011",
+      "conversationId": "01938a6e-4c2a-7d10-8a00-000000000001"
+    }
+  },
+  {
+    "event": "step",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000011",
+      "stepId": "s1",
+      "kind": "plan",
+      "name": "planner",
+      "status": "started",
+      "durationMs": null
+    }
+  },
+  {
+    "event": "step",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000011",
+      "stepId": "s1",
+      "kind": "plan",
+      "name": "planner",
+      "status": "ok",
+      "durationMs": 2310
+    }
+  },
+  {
+    "event": "step",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000011",
+      "stepId": "s2",
+      "kind": "tool",
+      "name": "query_metric",
+      "status": "started",
+      "durationMs": null
+    }
+  },
+  {
+    "event": "step",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000011",
+      "stepId": "s2",
+      "kind": "tool",
+      "name": "query_metric",
+      "status": "ok",
+      "durationMs": 40
+    }
+  },
+  {
+    "event": "block",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000011",
+      "block": {
+        "type": "text",
+        "text": "Revenue by store, 1–31 Oct 2026. 2 rows. Highest: Store 1 ($12,345.67)."
+      }
+    }
+  },
+  {
+    "event": "block",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000011",
+      "block": {
+        "type": "table",
+        "datasetId": "ds_01938a6e5000",
+        "columns": [
+          {
+            "key": "store",
+            "label": "Store",
+            "kind": "dimension",
+            "dataType": "string",
+            "unit": null,
+            "decimals": null
+          },
+          {
+            "key": "revenue",
+            "label": "Revenue",
+            "kind": "measure",
+            "dataType": "number",
+            "unit": "$",
+            "decimals": 2
+          }
+        ],
+        "rows": [["Store 1", 12345.67], ["Store 2", 11848.05]],
+        "rowCount": 2,
+        "truncated": false
+      }
+    }
+  },
+  {
+    "event": "block",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000011",
+      "block": {
+        "type": "sql",
+        "dialect": "postgresql",
+        "sql": "SELECT s.store_name AS store, sum(p.amount) AS revenue FROM public.payment p JOIN public.store s ON s.store_id = p.store_id WHERE p.payment_date >= $1::timestamptz AND p.payment_date < $2::timestamptz GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT $3::int",
+        "params": [
+          {
+            "position": 1,
+            "value": "2026-10-01T00:00:00-04:00",
+            "note": "from"
+          },
+          {
+            "position": 2,
+            "value": "2026-11-01T00:00:00-04:00",
+            "note": "to (exclusive)"
+          },
+          {
+            "position": 3,
+            "value": "1001",
+            "note": null
+          }
+        ],
+        "explanation": "Adds up payment amounts per store for October 2026."
+      }
+    }
+  },
+  {
+    "event": "block",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000011",
+      "block": {
+        "type": "provenance",
+        "asOf": "2026-11-15T10:00:00-05:00",
+        "source": "example",
+        "sourceId": "example",
+        "layerId": "example",
+        "semanticLayerVersion": "2026-12-02.1",
+        "metrics": ["revenue"],
+        "notes": []
+      }
+    }
+  },
+  {
+    "event": "block",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000011",
+      "block": {
+        "type": "chart",
+        "datasetId": "ds_01938a6e5000",
+        "library": "vega-lite",
+        "spec": {
+          "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+          "data": {
+            "name": "dataset"
+          },
+          "mark": "bar",
+          "encoding": {
+            "y": {
+              "field": "store",
+              "type": "nominal",
+              "sort": "-x"
+            },
+            "x": {
+              "field": "revenue",
+              "type": "quantitative"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "event": "run.completed",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000011",
+      "outcome": "answered",
+      "timings": {
+        "planMs": 2310,
+        "queryMs": 18,
+        "totalMs": 2391
+      },
+      "llm": {
+        "calls": 1,
+        "inputTokens": 1890,
+        "outputTokens": 96,
+        "promptTokens": 1890,
+        "retrievalRetry": false,
+        "provider": "ollama",
+        "model": "example-model"
+      }
+    }
+  }
+]

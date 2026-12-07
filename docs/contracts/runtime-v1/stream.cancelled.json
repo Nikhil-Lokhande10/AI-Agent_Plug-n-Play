@@ -1,0 +1,37 @@
+[
+  {
+    "event": "run.started",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000015",
+      "conversationId": "01938a6e-4c2a-7d10-8a00-000000000001"
+    }
+  },
+  {
+    "event": "step",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000015",
+      "stepId": "s1",
+      "kind": "plan",
+      "name": "planner",
+      "status": "started",
+      "durationMs": null
+    }
+  },
+  {
+    "event": "step",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000015",
+      "stepId": "s1",
+      "kind": "plan",
+      "name": "planner",
+      "status": "cancelled",
+      "durationMs": 800
+    }
+  },
+  {
+    "event": "run.cancelled",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000015"
+    }
+  }
+]
