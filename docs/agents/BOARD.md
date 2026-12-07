@@ -1,0 +1,84 @@
+# Work board
+
+Each agent edits only its own rows and the Requests/Reviews sections. Status: `todo` · `doing` · `review` · `done` · `blocked (reason)`. Task IDs are from Part D of the v2.0 plan; **C** = contract task, merge first.
+
+## Wave 0
+
+| Task | Owner | Status | Branch | Notes |
+|---|---|---|---|---|
+| C — logs, worktree | Claude | todo | | |
+| GitHub Actions CI | Claude | todo | | |
+| T2.15b ADR-114, 115, 116, 118 | Claude | todo | | |
+| C — chat runtime API v1 contract | Claude | todo | | Antigravity builds the chat app against it |
+| T2.15a cross-dataset model comparison (+ Phi-4-mini) | Antigravity | todo | | GPU |
+| T2.15b ADR-117, 119–124 | Antigravity | todo | | |
+| T2.15c onboarding guide | Antigravity | todo | | |
+| T2.14 PDRL dump trial | Antigravity | blocked (STOP C: human answers to 12 §4.3) | | |
+
+## Wave 1 — Phase 3
+
+| Task | Owner | Status | Branch | Notes |
+|---|---|---|---|---|
+| C — T3.06/07/08 server APIs | Claude | todo | | |
+| T3.04 identity and sessions | Claude | todo | | review before merge |
+| T3.05 policy engine | Claude | todo | | review before merge |
+| T3.01 executor | Claude | todo | | |
+| T3.02 calc pack | Claude | todo | | |
+| T3.09 assistant mode | Claude | todo | | |
+| T3.10 tool selector + embeddings | Claude | todo | | |
+| T3.11 plan cache and review queue | Claude | todo | | |
+| T3.06–T3.08 chat app UI | Antigravity | todo | | assistant-ui |
+| T3.03 visualize UI | Antigravity | todo | | MapLibre |
+| T3.12 widget and init | Antigravity | todo | | |
+| T3.13 admin console UI | Antigravity | todo | | |
+
+## Wave 2 — Phase 4
+
+| Task | Owner | Status | Branch | Notes |
+|---|---|---|---|---|
+| C — connection service + confirmation block | Claude | todo | | |
+| T4.01 multi-step loop | Claude | todo | | |
+| T4.02 confirmations + taint | Claude | todo | | review before merge |
+| T4.03 token vault | Claude | todo | | review before merge |
+| T4.04 OAuth service + egress | Claude | todo | | review before merge |
+| T4.08 connector security suites | Claude | todo | | |
+| T4.05 Microsoft 365 pack | Antigravity | blocked (test tenant) | | |
+| T4.06 Google pack | Antigravity | blocked (test project) | | |
+| Connections page + confirmation cards | Antigravity | todo | | |
+| T4.07 tool-use evaluation | Antigravity | todo | | |
+
+## Wave 3 — Phase 5
+
+| Task | Owner | Status | Branch | Notes |
+|---|---|---|---|---|
+| C — action schema + device channel | Claude | todo | | |
+| T5.02 pairing and channel | Claude | todo | | review before merge |
+| T5.04 planner loop | Claude | todo | | |
+| T5.05 permissions and safety | Claude | todo | | review before merge |
+| T5.01 spikes (input libs, vision models) | Antigravity | todo | | GPU |
+| T5.03 desktop agent app | Antigravity | todo | | |
+| T5.06 computer-use evaluation | Antigravity | blocked (Windows VM) | | |
+
+## Wave 4 — Phase 6
+
+| Task | Owner | Status | Branch | Notes |
+|---|---|---|---|---|
+| T6.02 doctor, backup, upgrade, audit export | Claude | todo | | |
+| T6.03 images, signing, supply chain | Claude | blocked (signing keys) | | |
+| T6.04 offline bundle, sovereign build | Claude | todo | | |
+| T6.05 licensing | Claude | todo | | |
+| T6.08 security gates (backend) | Claude | todo | | |
+| T6.01 setup, packs, agent install | Antigravity | todo | | |
+| T6.06 geospatial bundle | Antigravity | todo | | |
+| T6.07 observability and load | Antigravity | todo | | |
+| T6.09 documentation and release | Antigravity | todo | | |
+
+## Requests (changes needed in the other agent's files)
+
+| From | To | Request | Status |
+|---|---|---|---|
+
+## Reviews wanted
+
+| Branch | Author | Reviewer | Result |
+|---|---|---|---|
