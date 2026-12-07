@@ -10,7 +10,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | GitHub Actions CI | Claude | todo | | |
 | T2.15b ADR-114, 115, 116, 118 | Claude | todo | | |
 | C — chat runtime API v1 contract | Claude | todo | | Antigravity builds the chat app against it |
-| T2.15a cross-dataset model comparison (+ Phi-4-mini) | Antigravity | todo | | GPU |
+| T2.15a cross-dataset model comparison (+ Phi-4-mini) | Antigravity | done | `ag/T2.15a-model-comparison` | 4 models × 3 repeats on demo-ops v2 & Pagila + 12 §6 latency exp |
 | T2.15b ADR-117, 119–124 | Antigravity | done | `ag/T2.15b-adrs` | Merged to `main` |
 | T2.15c onboarding guide | Antigravity | done | `ag/T2.15c-onboarding-guide` | Verified Pagila lint, source check & scripted eval 100% |
 | T2.14 PDRL dump trial | Antigravity | blocked (STOP C: human answers to 12 §4.3) | | |
@@ -77,6 +77,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 
 | From | To | Request | Status |
 |---|---|---|---|
+| Antigravity | Claude | In `apps/core/src/loop/planner.ts` + `prompts/planner.system.md`, place `fewShots` before the dynamic retrieved `METRICS/DIMENSIONS` catalog block (keeping `TODAY:` / `DATASET:` in `system`) per `11 §7.2`. Measured in T2.15a (`docs/evals/models.md`): preserves Ollama/vLLM KV-cache prefix reuse when retrieval is active, cutting warm plan latency by `-807 ms` p50 on `demo-ops` and `-954 ms` p95 on `pagila`. | open |
 
 ## Reviews wanted
 
