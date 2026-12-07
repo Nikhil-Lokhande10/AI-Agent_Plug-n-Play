@@ -109,7 +109,9 @@ const plans = {
   },
 } as Record<string, Record<string, object>>;
 const script = (r: ChatRequest) => {
-  const which = r.messages.at(-1)!.content.includes('order_count') ? 'solo' : 'demo';
+  // The catalog is in the question turn (11 §7.2); repair turns may name the other source's metric.
+  const catalog = r.messages.find((m) => m.content.startsWith('CATALOG\n'))?.content ?? '';
+  const which = catalog.includes('order_count') ? 'solo' : 'demo';
   const q = plans[which]![findPlannerTurn(r.messages)?.question ?? ''];
   return q === undefined ? undefined : out({ kind: 'query', query: q as never });
 };

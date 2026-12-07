@@ -122,7 +122,7 @@ describe('core loop with the scripted planner (02 §7.2)', () => {
     const table = b.find((x) => x.type === 'table');
     expect(table.rows.map((r: unknown[]) => r[0]).sort()).toEqual(['Jalgaon', 'Nashik']);
     expect(h.model.calls.at(-1)?.messages.at(-1)?.content).toMatch(
-      /^PREVIOUS REQUEST: \{.*\}\nQUESTION: only Nashik and Jalgaon$/,
+      /^CATALOG\n[^]*\n\nPREVIOUS REQUEST: \{.*\}\nQUESTION: only Nashik and Jalgaon$/,
     );
   });
 

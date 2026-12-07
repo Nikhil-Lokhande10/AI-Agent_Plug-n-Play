@@ -119,7 +119,7 @@ export async function plan(opts: {
     r.calls++;
     const res = await model.complete({
       system: systemPrompt(contribution.contextText),
-      messages,
+      messages: [...messages],
       jsonSchema: { name: 'planner_output', schema: contribution.outputSchema },
       temperature: 0,
       maxOutputTokens: 800,
