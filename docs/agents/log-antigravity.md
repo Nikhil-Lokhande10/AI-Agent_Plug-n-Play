@@ -15,3 +15,12 @@ Each entry records completed Wave tasks, verification gates, decisions, and devi
   - `docs/adr/ADR-123.md` — Confidential sources: storage, reports and model locality
   - `docs/adr/ADR-124.md` — Per-tenant synthesized few-shots
 - **Gate:** `pnpm -w build`, `pnpm -w typecheck`, `pnpm -w lint`, `pnpm -w test`, `scripts/vocab-check.ts` (0 hits), `scripts/check-confidential.ts` (0 violations).
+
+## 2026-12-07 — Wave 0: T2.15c (`ag/T2.15c-onboarding-guide`)
+
+- **Task:** Write `docs/guides/onboard-a-database.md` covering the full customer onboarding workflow (`source add`, `source introspect`, `source profile`, `layer draft` + `--label-with`, `source rls-script`, human review + role-entity/filtered/distinct/ratio recipes, `layer lint/diff/approve`, `source check`, `fewshot synth`, `eval template/import`, `EXPLAIN` cost-guard calibration, observed trial timings, and PostgreSQL/GPU field troubleshooting).
+- **Verification:** Executed the guide's §4 reproduction steps against `pagila`:
+  - `wingman layer lint deploy/dev/semantic/pagila.yaml --source pagila` → `OK (0 errors, 5 OPEN_DIM_CARDINALITY warnings, 0 notes)`
+  - `wingman source check pagila` → `pagila: OK` (`verifyUnique` 0 duplicates on `payment_rental` and `film_to_film_category`)
+  - `wingman eval --set evals/pagila/pagila.yaml --refuse evals/pagila/refuse.yaml --followups evals/pagila/followups.yaml --fewshot none --provider scripted` → `100.0% accuracy (64/64)`, `100.0% coverage`, `100.0% refusal precision`, `100.0% follow-ups`, `0 cross-tenant options`.
+- **Gate:** `pnpm -w build`, `pnpm -w typecheck`, `pnpm -w lint`, `pnpm -w test`, `scripts/vocab-check.ts` (0 hits), `scripts/check-confidential.ts` (0 violations).

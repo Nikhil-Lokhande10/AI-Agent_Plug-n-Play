@@ -12,7 +12,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | C — chat runtime API v1 contract | Claude | todo | | Antigravity builds the chat app against it |
 | T2.15a cross-dataset model comparison (+ Phi-4-mini) | Antigravity | todo | | GPU |
 | T2.15b ADR-117, 119–124 | Antigravity | done | `ag/T2.15b-adrs` | Merged to `main` |
-| T2.15c onboarding guide | Antigravity | todo | | |
+| T2.15c onboarding guide | Antigravity | done | `ag/T2.15c-onboarding-guide` | Verified Pagila lint, source check & scripted eval 100% |
 | T2.14 PDRL dump trial | Antigravity | blocked (STOP C: human answers to 12 §4.3) | | |
 
 ## Wave 1 — Phase 3
