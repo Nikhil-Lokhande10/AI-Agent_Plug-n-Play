@@ -18,3 +18,8 @@ export function fixedClock(iso: string): Clock {
 export function monotonicMs(): number {
   return performance.now();
 }
+
+/** The clock's current instant as a Date, for libraries that take one (e.g. JWT verification). */
+export function clockDate(clock: Clock): Date {
+  return new Date(clock.now().epochMilliseconds);
+}

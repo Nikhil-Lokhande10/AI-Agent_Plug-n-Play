@@ -15,7 +15,7 @@ The chat app should import **types only**: `import type { Turn, RuntimeEvent } f
 | Rule | Detail |
 |---|---|
 | Base path | `/runtime/v1`, same origin as the chat app (the core serves it) |
-| Authentication | **Dev:** headers `X-Dev-Tenant: <slug>` and `X-Dev-User: <ref>` (dev mode on loopback only, 01 §17). **Production (T3.04):** `Authorization: Bearer <session token>`. The token comes from the host-assertion exchange (T3.04) or, in the widget, from the `postMessage` hand-over (T3.12). Keep it in memory, never in `localStorage`. No cookies, so no CSRF handling is needed |
+| Authentication | **Dev:** headers `X-Dev-Tenant: <slug>` and `X-Dev-User: <ref>` (dev mode on loopback only, 01 §17). **Production:** `Authorization: Bearer <session token>` from `POST /runtime/v1/sessions` (`docs/contracts/identity-v1.md`); when production identity is configured, the dev headers are ignored. How the assertion reaches the app or widget is T3.12. Keep the token in memory, never in `localStorage`. No cookies, so no CSRF handling is needed. On `401`, get a fresh assertion and exchange it again |
 | Who sees what | A user sees only their own conversations in their own tenant. Anything else is `404 NOT_FOUND` (never 403, so existence is not revealed) |
 | Bodies | JSON, `content-type: application/json`, ≤ 4 KB. Unknown properties are rejected (`400 INPUT_INVALID`) |
 | Errors | `application/problem+json` (RFC 9457): `{ type, title, status, code, detail? }`. Branch on `code`, never on `title` or `detail` text. Codes: `packages/shared/src/errors.ts` |
@@ -40,6 +40,8 @@ The chat app should import **types only**: `import type { Turn, RuntimeEvent } f
 | 10 | POST | `/runs/:runId/cancel` | `{}` | 202 | — |
 | 11 | PUT | `/runs/:runId/feedback` | `{ rating, comment }` | 204 | `FeedbackSchema` |
 | 12 | DELETE | `/runs/:runId/feedback` | — | 204 | — |
+| 13 | POST | `/sessions` | `{ assertion }` | 201 | `CreateSessionBodySchema` → `SessionResponseSchema` (identity-v1 §4) |
+| 14 | DELETE | `/sessions/current` | — | 204 | — (identity-v1 §4) |
 
 ### 2.1 `GET /me`
 
@@ -175,3 +177,4 @@ The dev playground (`/dev/playground`) is a working reference client for the str
 | `stream.failed.json` | events: an error block, `run.failed` |
 | `stream.cancelled.json` | events: a cancelled plan step, `run.cancelled` |
 | `problem.not-found.json` | `ProblemSchema` |
+| `session.created.json` | `SessionResponseSchema` |

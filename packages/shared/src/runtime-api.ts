@@ -33,6 +33,24 @@ export const FeedbackSchema = Type.Object(
 );
 export type Feedback = Static<typeof FeedbackSchema>;
 
+// ── sessions (T3.04, docs/contracts/identity-v1.md) ─────────────────────
+
+export const CreateSessionBodySchema = Type.Object(
+  { assertion: Type.String({ minLength: 1, maxLength: 4000 }) },
+  strict,
+);
+export type CreateSessionBody = Static<typeof CreateSessionBodySchema>;
+
+export const SessionResponseSchema = Type.Object(
+  {
+    token: Type.String({ pattern: '^wms_[A-Za-z0-9_-]{43}$' }),
+    expiresAt: Instant,
+    idleTimeoutSeconds: Type.Integer({ minimum: 1 }),
+  },
+  strict,
+);
+export type SessionResponse = Static<typeof SessionResponseSchema>;
+
 // ── identity and starters ────────────────────────────────────────────────
 
 export const MeResponseSchema = Type.Object(

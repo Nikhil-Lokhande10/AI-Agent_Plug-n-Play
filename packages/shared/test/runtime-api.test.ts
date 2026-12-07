@@ -11,6 +11,7 @@ import {
   ProblemSchema,
   RuntimeEventSchema,
   SendMessageBodySchema,
+  SessionResponseSchema,
   StartersResponseSchema,
   TurnSchema,
 } from '../src/index.js';
@@ -29,6 +30,7 @@ const bySchema: Record<string, unknown> = {
   'conversation.detail.json': ConversationDetailSchema,
   'run.json': TurnSchema,
   'problem.not-found.json': ProblemSchema,
+  'session.created.json': SessionResponseSchema,
 };
 
 describe('runtime API v1 contract', () => {

@@ -64,3 +64,12 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 - `scripts/gen-pack-schemas.ts` generates the calc input schemas.
 - Tests: `calc.test.ts` (12: evaluator, refusals, locale formatting, statistics, aggregate/pivot/join through the real executor engine, hostile keys and values never in SQL), `conformance.test.ts` (2 + 12 golden items from `packs/calc/evals/calc-golden.yaml`, audit details carry no values). 98% lines.
 - Not wired into the core loop yet (needs pack routing: T4.01/T3.10).
+## 2026-12-07 — Wave 1: T3.04 identity and sessions (`claude/T3.04-identity`, review before merge)
+
+- Main at `6502cb8` (runtime API server side merged; gate 428 tests; CI green on earlier pushes).
+- New package `packages/identity` (dependency `jose` 6.3.0, MIT, own commit + PROGRESS line): `verifierConfig` (issuer, `agent:{projectId}:{environment}` audience, public Ed25519/P-256 keys only, unique kids), `assertionVerifier` (EdDSA/ES256 only, `typ: wingman-assertion+jwt`, iss/aud, `exp − iat ≤ 300 s`, age ≤ 300 s, 30 s tolerance, claim patterns for sub/tenant/roles/jti), `newSessionToken` / `sessionTokenHash` (256-bit `wms_` tokens, SHA-256 stored). `shared` gains `clockDate(clock)` so jose gets the injected time (rule 10).
+- Core: `WINGMAN_ID_ISSUER/AUDIENCE/KEYS` (all or none; with them the loopback-only rule no longer applies); migration `0004_sessions` (`assertion_ids` single-use store, `sessions`); `SessionIdentityResolver` (bearer only, dev headers ignored, one atomic UPDATE checks revoked / 8 h absolute / 15 min idle and moves the idle deadline); `POST /runtime/v1/sessions`, `DELETE /runtime/v1/sessions/current`; audit `session.created` and `assertionId` on `run.finished`. `Identity` gains `roles` and `assertionId` (dev resolver: `[]`, null).
+- Identity-bridge reference code: `packages/identity/bridge/node/bridge.mjs` and `python/bridge.py`, both verified by the core's verifier in tests; CI installs PyJWT 2.10.1 + cryptography 46.0.1 in a venv (test-only, PROGRESS line).
+- Contract: `docs/contracts/identity-v1.md`; runtime contract §1 and endpoints 13–14 updated; fixture `session.created.json`.
+- Tests: `packages/identity/test/verify.test.ts` (6, 100% lines), `bridge.test.ts` (2), `apps/core/test/sessions.int.test.ts` (8: exchange, dev headers ignored, replay, unknown tenant, nothing echoed or logged, idle and absolute expiry with a movable clock, logout, ownership + audit, config refusals).
+- Pushed as a branch for Antigravity's review (BOARD "Reviews wanted"); not merged to `main`.
