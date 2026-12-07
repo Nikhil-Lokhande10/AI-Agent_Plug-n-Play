@@ -42,7 +42,26 @@ services:
       timeout: 3s
       retries: 30
 
+  # T3.01: the executor. No network, no secrets, read-only file system, its own user, no capabilities.
+  # The core reaches it through the socket volume. Keep these flags in step with
+  # apps/executor/test/container.int.test.ts (HARDENING).
+  executor:
+    profiles: [executor]
+    build:
+      context: ../..
+      dockerfile: apps/executor/Dockerfile
+    network_mode: none
+    read_only: true
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true] # Docker's default seccomp profile stays on
+    pids_limit: 64
+    mem_limit: 1g
+    volumes:
+      - executor-socket:/run/wingman
+
 volumes:
   pgdata:
+  executor-socket:
   ollama:
   wingman-trial-data:

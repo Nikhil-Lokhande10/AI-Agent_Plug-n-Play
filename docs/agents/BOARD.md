@@ -22,7 +22,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | C — T3.06/07/08 server APIs | Claude | done | `claude/T3.06-runtime-server-apis` | All 12 endpoints of `docs/contracts/runtime-api-v1.md`; core migration `0003_chat_runtime`. Gap: broker does not cancel a running statement yet (contract §5) |
 | T3.04 identity and sessions | Claude | review | `claude/T3.04-identity` | review before merge; contract `docs/contracts/identity-v1.md` |
 | T3.05 policy engine | Claude | review | `claude/T3.05-policy` | review before merge; stacked on `claude/T3.04-identity`; contract `docs/contracts/policy-v1.md` |
-| T3.01 executor | Claude | todo | | |
+| T3.01 executor | Claude | done | `claude/T3.01-executor` | `apps/executor`, contract `docs/contracts/executor-v1.md`, ADR-126; not yet called by the core (T3.02 is the first consumer) |
 | T3.02 calc pack | Claude | todo | | |
 | T3.09 assistant mode | Claude | todo | | |
 | T3.10 tool selector + embeddings | Claude | todo | | |
