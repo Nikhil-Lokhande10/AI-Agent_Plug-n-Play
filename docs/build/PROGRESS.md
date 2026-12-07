@@ -459,3 +459,9 @@ Hardware: RTX 4050 Laptop 6 GB, Ollama 0.40.18 in Docker, `num_ctx` 4096. Pagila
 1. **Accuracy on real schemas with a shippable model.** Mitigation: server-GPU model benchmark before pilots; clarification over guessing; per-tenant few-shots.
 2. **Parallel-agent drift.** Two agents on one `main`: contracts first, review before merge for security work, CI on every push.
 3. **Human gates on the critical path:** STOP C (real data), Microsoft/Google test tenants (Wave 2), Windows VM (Wave 3), signing keys (Wave 4).
+
+## Wave 1 — dependencies added (CLAUDE.md rule 5)
+
+| Package | Version | Licence | Why | Where |
+|---|---|---|---|---|
+| jose | 6.3.0 (no dependencies; `npm view` 2026-12-07) | MIT | Verify the host's signed identity assertions (JWS/JWT, EdDSA and ES256) for T3.04; also used by the Node identity-bridge reference code. Listed in REUSABLE-SOURCES §4 | `packages/identity` |
