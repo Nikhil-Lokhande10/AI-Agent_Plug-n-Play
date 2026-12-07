@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { invokeTool, type PackModule, type ToolContext, type ToolHandler } from './runtime.js';
+import { invokeTool, type PackModule, packContext, type ToolContext, type ToolHandler } from './runtime.js';
 import { validateManifest } from './validate.js';
 
 export interface ConformanceFixture {
@@ -34,10 +34,12 @@ export async function runConformance(
 
   const hasConnection = v.manifest.permissions.connections.length > 0;
   const sawBroker: boolean[] = [];
+  const sawExecutor: boolean[] = [];
   const spied: Record<string, ToolHandler> = {};
   for (const [k, h] of Object.entries(opts.module.tools))
     spied[k] = (input, ctx) => {
       sawBroker.push(ctx.broker !== undefined);
+      sawExecutor.push(ctx.executor !== undefined);
       return h(input, ctx);
     };
   const pack = { manifest: v.manifest, schemas: v.schemas, module: { ...opts.module, tools: spied } };
@@ -61,9 +63,14 @@ export async function runConformance(
       sawBroker.every((b) => !b),
     );
 
+  if (v.manifest.permissions.executor !== true)
+    add(
+      'no executor without the executor permission',
+      sawExecutor.every((x) => !x),
+    );
+
   try {
-    const { broker, ...rest } = opts.ctx;
-    const st = await opts.module.selfTest(hasConnection && broker ? { ...rest, broker } : rest);
+    const st = await opts.module.selfTest(packContext(v.manifest, opts.ctx));
     const failed = st.checks.filter((c) => !c.ok).map((c) => `${c.name}${c.detail ? `: ${c.detail}` : ''}`);
     add('selfTest ok', st.ok, failed.join('; '));
   } catch (e) {

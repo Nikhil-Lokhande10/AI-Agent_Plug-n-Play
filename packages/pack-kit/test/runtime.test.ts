@@ -97,6 +97,18 @@ describe('invokeTool', () => {
     expect(packContext(withConn, ctx).broker).toBe(fakeBroker);
     expect(packContext(manifest, ctx).broker).toBeUndefined();
   });
+
+  it('packContext keeps the executor only with the executor permission (T3.02)', () => {
+    const executor = { query: async () => ({ columns: [], rows: [], truncated: false, ms: 0 }) };
+    const withExec = { ...manifest, permissions: { ...manifest.permissions, executor: true } };
+    expect(packContext(withExec, { ...ctx, executor }).executor).toBe(executor);
+    expect(packContext(withExec, { ...ctx, executor }).broker).toBeUndefined();
+    expect(packContext(manifest, { ...ctx, executor }).executor).toBeUndefined();
+    expect(
+      packContext({ ...manifest, permissions: { ...manifest.permissions, executor: false } }, { ...ctx, executor })
+        .executor,
+    ).toBeUndefined();
+  });
 });
 
 describe('runConformance', () => {

@@ -54,6 +54,8 @@ export const ManifestSchema = Type.Object(
           { maxItems: 1 },
         ),
         egress: Type.Array(Type.String()),
+        /** The pack's tools may run calculations in the executor (T3.01): no network, no secrets. */
+        executor: Type.Optional(Type.Boolean()),
       },
       strict,
     ),

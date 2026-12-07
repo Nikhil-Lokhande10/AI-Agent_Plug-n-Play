@@ -42,6 +42,23 @@ export interface BrokerHandle {
   checkRole(tables: TableRef[]): Promise<RoleCheckResult>;
 }
 
+/** One in-memory table for the executor (docs/contracts/executor-v1.md). */
+export interface ExecutorTable {
+  name: string;
+  columns: { name: string; type: 'VARCHAR' | 'DOUBLE' | 'BIGINT' | 'DATE' | 'TIMESTAMPTZ' }[];
+  rows: CellValue[][];
+}
+
+/** The executor as a pack sees it: one locked, in-memory query over the tables it is given. */
+export interface ExecutorHandle {
+  query(q: { tables: ExecutorTable[]; sql: string; maxRows: number }): Promise<{
+    columns: string[];
+    rows: CellValue[][];
+    truncated: boolean;
+    ms: number;
+  }>;
+}
+
 export interface ToolContext {
   runId: string;
   tenant: { id: string; dataKey: string | null };
@@ -52,6 +69,8 @@ export interface ToolContext {
   logger: Logger;
   config: unknown;
   broker?: BrokerHandle;
+  /** Present only for packs whose manifest sets permissions.executor. */
+  executor?: ExecutorHandle;
   signal: AbortSignal;
 }
 export type ToolHandler = (input: unknown, ctx: ToolContext) => Promise<ToolResult>;
@@ -105,11 +124,17 @@ export interface LoadedPack {
   module: PackModule;
 }
 
-/** The context with the broker removed unless the manifest asks for a connection. */
-export function packContext<T extends { broker?: BrokerHandle }>(manifest: PackManifest, ctx: T): T {
-  if (manifest.permissions.connections.length > 0) return ctx;
-  const { broker: _drop, ...rest } = ctx;
-  return rest as T;
+/** The context without the broker unless the manifest asks for a connection, and without the executor unless permitted. */
+export function packContext<T extends { broker?: BrokerHandle; executor?: ExecutorHandle }>(
+  manifest: PackManifest,
+  ctx: T,
+): T {
+  const { broker, executor, ...rest } = ctx;
+  return {
+    ...rest,
+    ...(manifest.permissions.connections.length > 0 && broker ? { broker } : {}),
+    ...(manifest.permissions.executor === true && executor ? { executor } : {}),
+  } as T;
 }
 
 const ajv = createAjv();
