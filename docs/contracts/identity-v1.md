@@ -32,7 +32,7 @@ A compact JWS (JWT) signed by the host backend.
 | `aud` | A single string equal to `WINGMAN_ID_AUDIENCE`, of the form `agent:{projectId}:{environment}` |
 | `sub` | The host's user id: `[A-Za-z0-9._@-]{1,128}` |
 | `tenant` | The tenant slug bound in `tenants.yaml`; unknown → `401 TENANT_UNKNOWN` |
-| `roles` | Array of up to 32 distinct names `[a-z][a-z0-9_.:-]{0,63}` (may be empty). T3.05 decides what they allow |
+| `roles` | Array of up to 32 distinct names `[a-z][a-z0-9_.:-]{0,63}` (may be empty). `docs/contracts/policy-v1.md` decides what they allow |
 | `jti` | 16–128 chars `[A-Za-z0-9._-]`, unique. **Single use:** a second exchange is refused |
 | `iat`, `exp` | Required. `exp − iat ≤ 300 s`; the assertion must be no older than 300 s. Clock tolerance 30 s |
 

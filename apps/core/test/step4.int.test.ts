@@ -9,7 +9,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse, stringify } from 'yaml';
 import { createCore, loadConfig, schema } from '../src/index.js';
-import { ask, blocks, type Harness, newConversation } from './harness.js';
+import { ask, blocks, type Harness, newConversation, writeOpenPolicy } from './harness.js';
 
 const root = join(import.meta.dirname, '..', '..', '..');
 
@@ -22,6 +22,8 @@ describe('Step 4 real-data safety (11 §10.2–10.3, §11.2)', () => {
     db = await startTestDatabase({ scale: 0.2 });
 
     tempDeploy = mkdtempSync(join(tmpdir(), 'wg-step4-'));
+
+    writeOpenPolicy(tempDeploy, ['demo-ops']);
     mkdirSync(join(tempDeploy, 'sources'), { recursive: true });
     const tenantsRaw = parse(readFileSync(join(root, 'deploy/dev/tenants.yaml'), 'utf8')) as {
       tenants: Array<{ source: string }>;

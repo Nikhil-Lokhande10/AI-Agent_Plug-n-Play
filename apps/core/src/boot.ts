@@ -1,6 +1,7 @@
 import { Broker } from '@wingman/broker';
 import { assertionVerifier } from '@wingman/identity';
 import { type ChatModel, createChatModel } from '@wingman/llm';
+import { policyProblems } from '@wingman/policy';
 import { compileVerifyUnique, type LoadedLayer, layerSchemas, layerTables, loadSemanticLayer } from '@wingman/semantic';
 import type { DestinationStream } from '@wingman/shared';
 import { assertModelAllowed, createLogger, type Dataset, type Logger, toProblem, WingmanError } from '@wingman/shared';
@@ -64,6 +65,13 @@ export async function createCore(
     await migrateCore(db);
     if (config.devMode) await upsertTenants(db, deployment.tenants);
     const registry = await loadRegistry(config.packs, config.home, { charts: {} });
+    const problems = policyProblems(deployment.policy, {
+      tools: new Set(registry.packs.flatMap((p) => p.manifest.tools.map((t) => `${p.manifest.id}/${t.name}`))),
+      packs: new Set(registry.packs.map((p) => p.manifest.id)),
+      sources: new Set(deployment.sources.keys()),
+      metrics: new Map([...deployment.sources].map(([id, s]) => [id, new Set(Object.keys(s.layer.metrics))])),
+    });
+    if (problems.length > 0) throw new WingmanError('CONFIG_INVALID', `policy: ${problems.join('; ')}`);
     const retrievalOverride =
       config.devMode && config.env.WINGMAN_RETRIEVAL_OVERRIDE
         ? (JSON.parse(config.env.WINGMAN_RETRIEVAL_OVERRIDE) as {
@@ -171,6 +179,7 @@ export async function createCore(
       modelFor: () => model, // every modelHint maps to the env defaults (01 §11.3)
       clock: config.clock,
       logger,
+      policy: deployment.policy,
       datasets: new DatasetCache<Dataset>(),
       storeQuestionText: config.storeQuestionText,
       llmConfig: {

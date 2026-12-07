@@ -7,7 +7,7 @@ import { type ChatRequest, findPlannerTurn, ScriptedModel } from '@wingman/llm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse, stringify } from 'yaml';
 import { type Core, createCore, loadConfig } from '../src/index.js';
-import { ask, blocks, type Harness, newConversation, out } from './harness.js';
+import { ask, blocks, type Harness, newConversation, out, writeOpenPolicy } from './harness.js';
 
 const root = join(import.meta.dirname, '..', '..', '..');
 let db: TestDatabase;
@@ -40,6 +40,7 @@ function makeModel() {
 beforeAll(async () => {
   db = await startTestDatabase({ scale: 0.2 });
   dir = mkdtempSync(join(tmpdir(), 'wingman-step2b-'));
+  writeOpenPolicy(dir, ['demo-ops']);
   mkdirSync(join(dir, 'sources'), { recursive: true });
   const srcRaw = parse(readFileSync(join(root, 'deploy', 'dev', 'sources', 'demo-ops.yaml'), 'utf8')) as Record<
     string,

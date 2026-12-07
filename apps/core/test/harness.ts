@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { startTestDatabase, type TestDatabase } from '@wingman/demo/testing';
 import { type ChatRequest, ScriptedModel, scriptKey } from '@wingman/llm';
@@ -103,3 +105,15 @@ export function parseSse(body: string): SseFrame[] {
 }
 
 export const blocks = (frames: SseFrame[]) => frames.filter((f) => f.event === 'block').map((f) => f.data.block);
+
+/** A deploy-dir policy (T3.05) giving the dev role every tool of both packs and every metric of these sources. */
+export function writeOpenPolicy(deployDir: string, sources: string[]) {
+  const metrics = Object.fromEntries(sources.map((s) => [s, '*']));
+  writeFileSync(
+    join(deployDir, 'policy.yaml'),
+    JSON.stringify({
+      policyVersion: '2026-12-07.1',
+      roles: { member: { tools: ['pdrl.sql/*', 'pdrl.charts/*'], metrics } },
+    }),
+  );
+}
