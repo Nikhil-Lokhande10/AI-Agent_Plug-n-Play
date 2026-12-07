@@ -1,4 +1,15 @@
-import { bigserial, char, doublePrecision, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigserial,
+  char,
+  doublePrecision,
+  integer,
+  jsonb,
+  pgSchema,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 // wingman_core (01 §18). RLS on the core DB itself is a Milestone 2 item: every core query filters by tenant_id.
 export const wingman = pgSchema('wingman');
@@ -94,4 +105,27 @@ export const auditLog = wingman.table('audit_log', {
   payload: jsonb('payload').notNull(),
   prevHash: char('prev_hash', { length: 64 }).notNull(),
   hash: char('hash', { length: 64 }).notNull(),
+});
+
+/** Assertion IDs already exchanged, kept until the assertion expires (single use, T3.04). */
+export const assertionIds = wingman.table(
+  'assertion_ids',
+  { issuer: text('issuer').notNull(), jti: text('jti').notNull(), expiresAt: ts('expires_at').notNull() },
+  (t) => [primaryKey({ columns: [t.issuer, t.jti] })],
+);
+
+/** Opaque runtime sessions; only the token's SHA-256 is stored. */
+export const sessions = wingman.table('sessions', {
+  id: uuid('id').primaryKey(),
+  tokenHash: char('token_hash', { length: 64 }).notNull().unique(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => tenants.id),
+  userRef: text('user_ref').notNull(),
+  roles: jsonb('roles').notNull(),
+  assertionId: text('assertion_id').notNull(),
+  createdAt: ts('created_at').notNull(),
+  lastSeenAt: ts('last_seen_at').notNull(),
+  expiresAt: ts('expires_at').notNull(),
+  revokedAt: ts('revoked_at'),
 });

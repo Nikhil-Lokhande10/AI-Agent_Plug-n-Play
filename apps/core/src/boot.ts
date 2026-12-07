@@ -1,4 +1,5 @@
 import { Broker } from '@wingman/broker';
+import { assertionVerifier } from '@wingman/identity';
 import { type ChatModel, createChatModel } from '@wingman/llm';
 import { compileVerifyUnique, type LoadedLayer, layerSchemas, layerTables, loadSemanticLayer } from '@wingman/semantic';
 import type { DestinationStream } from '@wingman/shared';
@@ -6,7 +7,7 @@ import { assertModelAllowed, createLogger, type Dataset, type Logger, toProblem,
 import type { CoreConfig } from './config.js';
 import { DatasetCache } from './context/index.js';
 import { createCoreDb, migrateCore, upsertTenants } from './db/index.js';
-import { DevIdentityResolver } from './identity/index.js';
+import { DevIdentityResolver, SessionIdentityResolver } from './identity/index.js';
 import { loadRegistry, validatePackConfig } from './registry/index.js';
 import { type AppDeps, buildApp, llmProbe } from './server.js';
 import { loadDeployment, type SourceConfig } from './sources.js';
@@ -176,7 +177,8 @@ export async function createCore(
         baseUrl: config.llm.baseUrl,
         localHosts: config.llm.localHosts,
       },
-      identity: new DevIdentityResolver(db),
+      identity: config.identity ? new SessionIdentityResolver(db, config.clock) : new DevIdentityResolver(db),
+      ...(config.identity ? { verifyAssertion: assertionVerifier(config.identity, config.clock) } : {}),
       devMode: config.devMode,
       tenants: deployment.tenants,
       llmProbe: llmProbe(model, config.llm.baseUrl),

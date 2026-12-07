@@ -371,6 +371,7 @@ export async function* handleMessage(
           model: llm.model,
           provider: llm.provider,
           llmCalls: llm.calls,
+          assertionId: identity.assertionId,
           policy: 'allow',
         },
       },

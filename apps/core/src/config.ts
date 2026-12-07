@@ -1,5 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { type VerifierConfig, verifierConfig } from '@wingman/identity';
 import {
   ajvMessages,
   type Clock,
@@ -43,6 +44,9 @@ const EnvSchema = Type.Object({
     Type.Union(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent'].map((l) => Type.Literal(l))),
   ),
   WINGMAN_HOME: Type.Optional(Type.String()),
+  WINGMAN_ID_ISSUER: Type.Optional(Type.String()),
+  WINGMAN_ID_AUDIENCE: Type.Optional(Type.String()),
+  WINGMAN_ID_KEYS: Type.Optional(Type.String()),
 });
 type Env = Static<typeof EnvSchema>;
 const checkEnv = createAjv().compile(EnvSchema);
@@ -72,6 +76,8 @@ export interface CoreConfig {
   storeQuestionText: boolean;
   logLevel: string;
   home: string;
+  /** Host assertions and runtime sessions (T3.04); null means the dev identity resolver. */
+  identity: VerifierConfig | null;
 }
 
 /** The repo root (holds pnpm-workspace.yaml), or WINGMAN_HOME. Relative config paths resolve against it. */
@@ -100,8 +106,25 @@ export function loadConfig(env: Record<string, string | undefined>): CoreConfig 
   const home = e.WINGMAN_HOME ?? findHome();
   const path = (p: string) => (isAbsolute(p) ? p : join(home, p));
 
-  // Milestone 1 has only the dev identity resolver, so it must be safe to run.
-  if (!devMode || e.NODE_ENV === 'production' || !LOOPBACK.has(host))
+  // Production identity (T3.04) needs all three settings; without them only the dev resolver is left,
+  // which must be safe to run.
+  const idVars = [e.WINGMAN_ID_ISSUER, e.WINGMAN_ID_AUDIENCE, e.WINGMAN_ID_KEYS];
+  if (idVars.some(Boolean) && !idVars.every(Boolean))
+    fail('WINGMAN_ID_ISSUER, WINGMAN_ID_AUDIENCE and WINGMAN_ID_KEYS must be set together');
+  let identity: VerifierConfig | null = null;
+  if (e.WINGMAN_ID_ISSUER && e.WINGMAN_ID_AUDIENCE && e.WINGMAN_ID_KEYS) {
+    let keys: unknown;
+    try {
+      keys = JSON.parse(readFileSync(path(e.WINGMAN_ID_KEYS), 'utf8'));
+    } catch {
+      fail('WINGMAN_ID_KEYS must name a readable JSON Web Key Set file');
+    }
+    try {
+      identity = verifierConfig(e.WINGMAN_ID_ISSUER, e.WINGMAN_ID_AUDIENCE, keys);
+    } catch (err) {
+      fail((err as Error).message);
+    }
+  } else if (!devMode || e.NODE_ENV === 'production' || !LOOPBACK.has(host))
     fail('Dev identity requires dev mode on a loopback address');
   if (provider !== 'scripted' && !e.WINGMAN_LLM_MODEL)
     fail('WINGMAN_LLM_MODEL is required unless the provider is scripted');
@@ -144,5 +167,6 @@ export function loadConfig(env: Record<string, string | undefined>): CoreConfig 
     storeQuestionText: (e.WINGMAN_STORE_QUESTION_TEXT ?? (devMode ? 'true' : 'false')) === 'true',
     logLevel: e.WINGMAN_LOG_LEVEL ?? 'info',
     home,
+    identity,
   };
 }
