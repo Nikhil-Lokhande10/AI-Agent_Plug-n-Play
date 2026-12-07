@@ -23,3 +23,9 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 - `docs/contracts/runtime-api-v1.md`: 12 endpoints (me, starters, list/search, create, history, rename, soft delete, messages over SSE with regenerate/edit via `replacesRunId`, run status for reconnect, cancel within 2 s, feedback put/delete), event rules, rendering notes, UI error handling, what works today, and how to build the mock (MSW).
 - `docs/contracts/runtime-v1/*.json`: 13 fixtures; `packages/shared/test/runtime-api.test.ts` validates each against its schema and checks each stream has one terminal event.
 - **Decisions for review** (contract §6): run blocks (including table rows) are stored in the core DB for history, scoped by tenant and user; history never re-runs queries; search covers titles and stored question text only; auth is bearer-token only (no cookies, so no CSRF), because the widget iframe cannot rely on third-party cookies.
+
+## 2026-12-07 — Wave 0 end: PROGRESS fold and STOP D report (`claude/W0-progress-fold`)
+
+- Contract merged at `0fbe6d7` (gate: 421 tests green).
+- Both logs folded into `docs/build/PROGRESS.md` ("Parallel build", Wave 0) with the Milestone 2 final report for STOP D: DoD checklist (PDRL trial open at STOP C; 11 §11 lists and the clean-machine guide check marked partial), onboarding effort, wrong-answer rate per model and dataset, model and hardware recommendation.
+- Reviewed Antigravity's Wave 0 commits (docs only): filed one fix request (absolute `file:///` links).

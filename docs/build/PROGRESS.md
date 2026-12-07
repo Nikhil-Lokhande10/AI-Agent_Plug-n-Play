@@ -353,3 +353,109 @@ Work stops here for this agent after 11 §4. State, environment, gotchas and the
 - **Read-only confidential dump intake (no restore, no data rows read, zero confidential names):**
   - `pdrl-trial-1`: PostgreSQL `pg_dump` custom 16.15, 7.14 MiB, extension `uuid-ossp`, 1 schema, 59 tables, 456 columns, 0 views, 0 RLS/policies, 0 triggers, 0 event triggers, 5 naive + 50 `timestamptz` columns.
   - `pdrl-trial-2`: PostgreSQL `pg_dump` custom 16.15, 473.53 MiB, extension `uuid-ossp`, 1 schema, 96 tables, 765 columns, 0 views, 0 RLS/policies, 2 functions, 0 triggers, 0 event triggers, 12 naive + 73 `timestamptz` columns.
+
+---
+
+# Parallel build (Claude + Antigravity), from 2026-12-07
+
+Plan: `docs/agents/PARALLEL-PLAN.md`; who does what: `docs/agents/BOARD.md`; per-agent logs: `docs/agents/log-claude.md`, `docs/agents/log-antigravity.md` (folded here at the end of each wave).
+
+## Wave 0 — finish Milestone 2 and set up for parallel work (2026-12-07)
+
+**Antigravity** (branches `ag/T2.15a-model-comparison`, `ag/T2.15b-adrs`, `ag/T2.15c-onboarding-guide`):
+- **T2.15a model comparison** (12 §6) on demo-ops v2 and Pagila, `--repeat 3`, adding `phi4-mini` (Microsoft, MIT) as a non-Chinese candidate; licence and capability matrix; a warm-latency / prompt-prefix KV-cache experiment; hardware recommendation table. All in `docs/evals/models.md`. 0 cross-tenant options in every run.
+- **T2.15b** ADR-117 and 119–124.
+- **T2.15c** `docs/guides/onboard-a-database.md`, verified by reproducing the Pagila lint (0 errors), `source check` (OK, 0 duplicate join keys) and the scripted eval (100%).
+- Filed a request for Claude: put the few-shots before the retrieved catalog in the planner prompt (11 §7.2); measured −807 ms warm plan p50 on demo-ops with retrieval on.
+
+**Claude** (branches `claude/W0-logs`, `claude/W0-ci`, `claude/T2.15b-adrs`, `claude/W0-runtime-api-contract`):
+- `docs/agents/log-claude.md`.
+- **GitHub Actions CI** (`.github/workflows/ci.yml`): build, typecheck, lint and test on ubuntu-latest with Testcontainers. First run on `f808ff6` passed from a clean checkout with `--frozen-lockfile`.
+- **T2.15b** ADR-114, 115, 116, 118. ADR-116 records a known gap: broker transaction strings and role-check queries are still inline in `packages/broker`; they move behind `Dialect` with the second dialect.
+- **Chat runtime API v1 contract** (`docs/contracts/runtime-api-v1.md`, schemas `packages/shared/src/runtime-api.ts`, 13 fixtures in `docs/contracts/runtime-v1/` validated by `packages/shared/test/runtime-api.test.ts`). New problem code `NOT_FOUND`; new SSE events `step` and `run.cancelled`. Decisions for review in the contract's §6 (answers stored for history; bearer-token auth only).
+
+**Review of Antigravity's Wave 0 commits (Claude):** docs only, no code. One fix filed in BOARD: `docs/evals/models.md` and `docs/trials/pagila/report.md` link with absolute `file:///d:/PDRL/ai%20agent/...` URLs, which break for every other reader; use relative links.
+
+**Gate:** build, typecheck, lint (0 errors, 10 accepted warnings), tests green on every merge (406 before the contract, 421 after); CI green on GitHub.
+
+## Final report — Milestone 2 (STOP D, 2026-12-07)
+
+### What was built
+
+Wingman now works on a database it has never seen, with an onboarding toolkit that drafts the semantic layer. Milestone 2 deliverables:
+
+| Area | What | Where |
+|---|---|---|
+| Layer v2 | Role entities, composite keys, base filters, value labels, verified-unique joins (checked at boot per tenant), item status and approval stamps, six time-column types, multi-column dimensions; `layer migrate` | `packages/semantic`, ADR-114 |
+| Calendar and locale | Any IANA zone with DST, any week start, fiscal years and labels, per-tenant locale | `packages/semantic/src/calendar.ts`, ADR-118 |
+| Tenancy | `single` and `shared_rls`; source registry; tenant bindings; one broker per source; reader-role check v2 | `apps/core/src/sources.ts`, `packages/broker`, ADR-115 |
+| Dialect | `Dialect` interface, PostgreSQL with FILTER and CASE paths | `packages/semantic/src/dialect`, ADR-116 |
+| Questions | Compare-to (previous period, same period last year), fiscal tokens and grains, `is_null`/`is_not_null`; planner schema v2 | `packages/semantic`, `packs/sql`, ADR-119 |
+| Prompt | Deterministic lexical retrieval with full-catalog retry; per-tenant synthesized few-shots | `packages/semantic/src/{retrieval,fewshot}`, ADR-117, ADR-124 |
+| Domain-free core | Vocabulary check in `pnpm test`, 0 hits; playground, help and eval runner driven by config | `scripts/vocab-check.ts` |
+| Onboarding toolkit | `source add/introspect/profile/check/rls-script`, `layer draft/lint/diff/approve/migrate`, `fewshot synth`, `eval template/import`; sensitive-by-default classification; metadata-only model labelling | `packages/onboarding`, `apps/cli`, ADR-120, ADR-121 |
+| Real-data safety | Confidential sources and `check-confidential`, remote-model guard, EXPLAIN cost guard, report redaction | ADR-122, ADR-123 |
+| Trial 1 | Pagila: approved layer, 64 golden / 14 refuse / 9 follow-up, scripted 100%, real-model results | `deploy/dev/semantic/pagila.yaml`, `evals/pagila/`, `docs/trials/pagila/` |
+| Docs | ADR-114…124, onboarding guide, model comparison | `docs/adr`, `docs/guides`, `docs/evals/models.md` |
+
+### Definition of done (10 §6)
+
+- [x] Node 24.23.0 and Testcontainers 12.2.2; the clean-clone gate passes (GitHub Actions, ubuntu-latest, `--frozen-lockfile`).
+- [x] Demo layer on schema v2 (`2026-12-01.1`); scripted eval 100% on accuracy, coverage, refusals and follow-ups with 0 cross-tenant options, including the 12 §3.6 fiscal and compare items (74 golden, 15 refuse, 12 follow-up).
+- [x] Pagila: approved v2 layer (`2026-12-02.1`); 64 golden, 14 refuse, 9 follow-up; scripted 100%; real-model results committed.
+- [ ] **PDRL trial: blocked at STOP C.** Read-only intake of both dumps is done (counts only); restore, layer and evals wait for the human's 12 §4.3 answers.
+- [x] Vocabulary check: 0 hits, inside `pnpm test`.
+- [x] Retrieval recall@K: 100% on demo-ops and on Pagila with the full catalog, 98.2% on Pagila with retrieval forced (`max=8`); prompt tokens p50/p95 reported per run.
+- [~] 11 §11 test lists: implemented and green as recorded in Steps 1–4 above; not re-audited item by item for this report. Line coverage: semantic 96.3%, broker 95.4%, pack-kit 95.2%, audit 100%, onboarding 89.6% (all ≥ 85%).
+- [x] Tenant isolation, SQL safety and leak suites, with the 11 §11.4–11.6 extensions, pass.
+- [~] Onboarding guide exists and its Pagila reproduction was verified by Antigravity on the development machine, not on a clean machine.
+- [x] ADR-114…124 exist with the 11 §12 titles.
+- [x] This report.
+
+### Onboarding effort per trial
+
+| Trial | Drafted → approved items | `NEEDS DECISION` markers | Model labels accepted | Review time |
+|---|---|---|---|---|
+| Pagila | 107 drafted → 52 approved (16 entities, 15 joins, 10 metrics, 11 dimensions) | 55 | 10/26 entities (`llama3.2:3b`; 16 heuristic fallbacks) | ~45 min, excluding toolkit bug fixes and eval authoring |
+| PDRL trial 1 | — (blocked at STOP C) | | | |
+
+Details: `docs/trials/pagila/effort.md`.
+
+### Wrong-answer rate per model and dataset (wrong ÷ in-scope, `--repeat 3`)
+
+| Model (licence, origin) | demo-ops v2: accuracy / coverage / **wrong** | Pagila: accuracy / coverage / **wrong** | Plan p50 |
+|---|---|---|---|
+| `qwen2.5-coder:7b` (Apache-2.0, China) | 90.4% / 98.6% / **9.5%** | 80.4% / 87.5% / **17.2%** | 2.7–3.3 s |
+| `phi4-mini` (MIT, USA) | 70.3% / 65.3% / **19.4%** | 32.4% / 53.1% / **35.9%** | 1.6–1.8 s |
+| `llama3.2:3b` (Llama 3.2 Community, USA) | 62.8% / 93.2% / **34.7%** | 42.9% / 43.8% / **25.0%** | 1.1–1.3 s |
+| `gemma3:4b` (Gemma Terms, USA) | 47.8% / 93.2% / **48.6%** | 22.6% / 59.9% / **46.4%** | 1.8 s |
+| scripted | 100% / 100% / **0%** | 100% / 100% / **0%** | — |
+
+Hardware: RTX 4050 Laptop 6 GB, Ollama 0.40.18 in Docker, `num_ctx` 4096. Pagila runs were zero-shot for curated few-shots (`--fewshot none`; synthesized few-shots on).
+
+### Recommendation: model and hardware
+
+- **Ship default:** `qwen2.5-coder:7b` (Q4_K_M) — the only measured model with a single-digit wrong-answer rate on the demo data. On an unseen schema (Pagila) it reaches 80.4% with 17.2% wrong answers, which is **not yet pilot-ready**: Pagila holdout accuracy is 68.3%.
+- **Non-Chinese option:** `phi4-mini` (MIT) is the best non-Chinese model that fits 6 GB, but its wrong-answer rate (19–36%) is too high to ship as the planner.
+- **Hardware:** a single server GPU with ≥ 24 GB (L4 / A10G / RTX 4090 class) so 14B–24B models run fully in VRAM. Candidates to benchmark first: Phi-4 14B (MIT), Mistral-Small-24B (Apache-2.0), Qwen2.5-Coder-14B (Apache-2.0). Not measured on this machine. CPU-only is not suitable for interactive chat.
+- **Before any customer pilot:** measure the server-GPU candidates on demo-ops, Pagila and the PDRL trial, and require a wrong-answer rate below 10% on the holdout split of each.
+
+### Deviations from the briefs
+
+1. `apps/core` skips a `trial: true` source whose URL variable is unset, so standalone test runs work without the trial database.
+2. `WINGMAN_OLLAMA_NUM_CTX` (default 8192) and `WINGMAN_RETRIEVAL_OVERRIDE` added for 6 GB GPUs and retrieval experiments.
+3. The broker's transaction strings and role-check queries are not yet behind `Dialect` (ADR-116).
+4. The planner prompt still puts the retrieved catalog before the few-shots; 11 §7.2 wants the stable prefix first. Fix scheduled (BOARD request from Antigravity).
+
+### Known gaps
+
+- PDRL trial (T2.14) blocked at STOP C.
+- Golden items of Milestone 1 and Milestone 2 are still `reviewed: false` (human review, `docs/review/m1-golden-review.md`).
+- Unsupported question classes found on Pagila: many-to-many attribution, durations between two timestamps, two time roles on one entity, share of total and per-group top-N, full-text search (`docs/trials/pagila/report.md` §5).
+- Real-model accuracy on unseen schemas (above).
+
+### Top risks for Release 1
+
+1. **Accuracy on real schemas with a shippable model.** Mitigation: server-GPU model benchmark before pilots; clarification over guessing; per-tenant few-shots.
+2. **Parallel-agent drift.** Two agents on one `main`: contracts first, review before merge for security work, CI on every push.
+3. **Human gates on the critical path:** STOP C (real data), Microsoft/Google test tenants (Wave 2), Windows VM (Wave 3), signing keys (Wave 4).
