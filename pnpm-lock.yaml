@@ -224,6 +224,15 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
 
+  packages/identity:
+    dependencies:
+      '@wingman/shared':
+        specifier: workspace:*
+        version: link:../shared
+      jose:
+        specifier: 6.3.0
+        version: 6.3.0
+
   packages/llm:
     dependencies:
       '@wingman/shared':
@@ -1991,6 +2000,9 @@ packages:
 
   jackspeak@3.4.3:
     resolution: {integrity: sha512-OGlZQpz2yfahA/Rd1Y8Cd9SIEsqvXkLVoSw/cgwhnhFMDbsQFeZYoJJ7bIZBS9BcamUW96asq/npPWugM+RQBw==}
+
+  jose@6.3.0:
+    resolution: {integrity: sha512-LlJZRLi7aBKfJWPFaikQ28HrxWWDU6a0j6zW0L/N+4rpZ5zdTWuf6QlBwGlsJufZuh/rajqt1Hx4JIZ6LaSqFg==}
 
   js-tokens@10.0.1:
     resolution: {integrity: sha512-XMt+uh+yEs6srFvEb/pEe4IMvbtoXVdNxF7lZFU+I9sdWI641L97L+gXQMTGm1x3RjPUVizNVjHueclXr0U7sw==}
@@ -4014,6 +4026,8 @@ snapshots:
       '@isaacs/cliui': 8.0.2
     optionalDependencies:
       '@pkgjs/parseargs': 0.11.0
+
+  jose@6.3.0: {}
 
   js-tokens@10.0.1: {}
 

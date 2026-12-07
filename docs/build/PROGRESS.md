@@ -466,3 +466,4 @@ Hardware: RTX 4050 Laptop 6 GB, Ollama 0.40.18 in Docker, `num_ctx` 4096. Pagila
 |---|---|---|---|---|
 | @duckdb/node-api (+ @duckdb/node-bindings and its platform package) | 2.0.1-r.1 (`npm view` 2026-12-07) | MIT | The executor's locked, in-memory SQL engine for calculations (T3.01/T3.02, FR-CALC-02); prebuilt for Windows, Linux glibc and musl. Listed in REUSABLE-SOURCES §10 | `apps/executor` |
 | node (base image) | 24.23.0-alpine, pinned by digest `sha256:c20202e3…a54` | MIT (Node.js); Alpine packages under their own licences | Executor container base | `apps/executor/Dockerfile` |
+| jose | 6.3.0 (no dependencies; `npm view` 2026-12-07) | MIT | Verify the host's signed identity assertions (JWS/JWT, EdDSA and ES256) for T3.04; also used by the Node identity-bridge reference code. Listed in REUSABLE-SOURCES §4 | `packages/identity` |
