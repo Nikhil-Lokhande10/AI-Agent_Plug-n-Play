@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    # The full gate of PARALLEL-PLAN §3.3. Integration tests start PostgreSQL with Testcontainers,
+    # which uses the Docker engine that ubuntu-latest runners ship with.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Pre-pull the Testcontainers image
+        run: docker pull postgres:18-alpine
+      - run: pnpm -w build
+      - run: pnpm -w typecheck
+      - run: pnpm -w lint
+      - run: pnpm -w test
