@@ -150,3 +150,20 @@ export const planCache = wingman.table('plan_cache', {
   decidedAt: ts('decided_at'),
   decidedBy: text('decided_by'),
 });
+
+/** T4.03: each user's connector tokens, envelope-encrypted (packages/secrets); the key-encryption key is never in the database. */
+export const connectorTokens = wingman.table(
+  'connector_tokens',
+  {
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    userRef: text('user_ref').notNull(),
+    connector: text('connector').notNull(),
+    sealed: text('sealed').notNull(),
+    keyId: text('key_id').notNull(),
+    createdAt: ts('created_at').notNull(),
+    updatedAt: ts('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.userRef, t.connector] })],
+);

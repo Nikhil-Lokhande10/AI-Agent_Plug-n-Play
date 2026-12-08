@@ -107,3 +107,8 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 - `packages/license`: signed JSON licence (Ed25519 over RFC 8785 canonical JSON), offline verification, install binding, 30-day grace, `unlicensedPacks`, `mayRun` (sovereign keeps answering when restricted; enterprise stops new runs), offline renewal request/accept. 100% lines.
 - Core: `WINGMAN_LICENCE_FILE` / `_PUBLIC_KEY_FILE` / `WINGMAN_INSTALL_ID` (all or none; required outside dev mode); boot refuses unlicensed packs; loop refuses runs with `LICENCE_REQUIRED` (403) when restricted. Tests `licence.test.ts` (4), `licence.int.test.ts` (2); sessions config test given licence settings.
 - Human gate: who holds the production licence-signing key (PARALLEL-PLAN §5.6).
+## 2026-12-08 — T4.01 merged (`cc3697e`, 512 tests); T4.03 token vault (review)
+
+- `packages/secrets` (no dependency: node:crypto): keyring file (current + old 32-byte keys), `encryptSecret` (random DEK per secret, AES-256-GCM, DEK wrapped by the KEK, AAD = owner), `decryptSecret`, `rewrapSecret` (rotation touches the wrapped DEK only). Errors never say why decryption failed.
+- Core: migration `0006_connector_tokens`, `connections/tokens.ts` (put/get/delete/rewrap; owner = `[tenant, user, connector]` as AAD). Wiring to the OAuth flow comes with T4.04.
+- Tests: vault (4), token-vault integration (2: ciphertext only in the DB, copied row undecryptable for another owner, delete, no sentinel in logs, rotation).

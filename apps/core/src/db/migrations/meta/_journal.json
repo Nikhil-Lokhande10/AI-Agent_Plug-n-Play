@@ -43,6 +43,13 @@
       "when": 1796700000000,
       "tag": "0005_plan_cache",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796710000000,
+      "tag": "0006_connector_tokens",
+      "breakpoints": true
     }
   ]
 }
