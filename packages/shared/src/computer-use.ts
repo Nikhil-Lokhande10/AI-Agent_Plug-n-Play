@@ -75,6 +75,9 @@ export const ActionSchema = Type.Union([
 ]);
 export type Action = Static<typeof ActionSchema>;
 
+/** The largest channel frame: a result carrying a full-HD PNG. Everything else is far smaller. */
+export const MAX_FRAME_BYTES = 8 * 1024 * 1024;
+
 /** Per-application tiers (FR-CU-04): none hides the app; view allows screenshots; click adds pointer actions; full adds typing, keys and opening or closing apps. */
 export const TIERS = ['none', 'view', 'click', 'full'] as const;
 export type Tier = (typeof TIERS)[number];
@@ -115,7 +118,17 @@ const Id = Type.String({ minLength: 1, maxLength: 64 });
 export const CoreMessageSchema = Type.Union([
   Type.Object({ type: Type.Literal('challenge'), nonce: Type.String({ pattern: '^[A-Za-z0-9_-]{43}$' }) }, strict),
   Type.Object({ type: Type.Literal('ready') }, strict),
-  Type.Object({ type: Type.Literal('action'), id: Id, sessionId: Id, action: ActionSchema }, strict),
+  Type.Object(
+    {
+      type: Type.Literal('action'),
+      id: Id,
+      sessionId: Id,
+      action: ActionSchema,
+      /** T5.04: attach the screen's pixels to the result (only for a local vision model; computer-use-v1 §4). */
+      capture: Type.Optional(Type.Boolean()),
+    },
+    strict,
+  ),
   Type.Object({ type: Type.Literal('stop'), sessionId: Id }, strict),
 ]);
 export type CoreMessage = Static<typeof CoreMessageSchema>;
@@ -149,6 +162,8 @@ export const AgentMessageSchema = Type.Union([
         ),
         Type.Null(),
       ]),
+      /** Base64 PNG of the screen after masking; only when the action asked for `capture`. */
+      pixels: Type.Optional(Type.String({ minLength: 8, maxLength: 8_000_000 })),
     },
     strict,
   ),
