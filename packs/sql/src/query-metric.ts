@@ -33,7 +33,7 @@ export const queryMetric: ToolHandler = async (input, ctx) => {
 
   // One row past maxRows, so the broker can tell a full page from a truncated one.
   const c = compile(req, loaded, { maxRows: config.maxRows + 1 });
-  const r = await broker.runReadOnly({ sql: c.sql, params: c.params, rowCap: config.maxRows });
+  const r = await broker.runReadOnly({ sql: c.sql, params: c.params, rowCap: config.maxRows, signal: ctx.signal });
   const dataset: Dataset = {
     id: `ds_${newId()}`,
     columns: c.columns,

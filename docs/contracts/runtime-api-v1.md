@@ -146,7 +146,7 @@ Exactly one terminal event per stream; the server closes the stream after it. If
 
 ## 5. Implementation status
 
-All twelve endpoints work as described. One known gap: on cancel, the run stops, the stream ends with `run.cancelled` and the conversation is free again within 2 s, and the model request is aborted; a database statement that is already running is **not** cancelled yet and finishes in the background (bounded by the source's statement timeout). Cancelling the statement itself is a broker change and goes through review before merge.
+All endpoints work as described. On cancel the run stops, the stream ends with `run.cancelled` within 2 s, the model request is aborted and the running database statement is cancelled on the server (`pg_cancel_backend`), so nothing keeps working in the background.
 
 The dev playground (`/dev/playground`) is a working reference client for the stream; it ignores `step` events and does not offer stop.
 
@@ -155,7 +155,7 @@ The dev playground (`/dev/playground`) is a working reference client for the str
 1. **Answers are stored.** History needs the blocks, so the server stores each run's blocks (including table rows) in the core database, scoped by tenant and user like the conversation. This is the product's own data store inside the customer's perimeter, not a log and not a model prompt (CLAUDE.md rules 3 and 14 are unaffected). Retention and purge of soft-deleted conversations come with T6.02 (retention setting).
 2. **No answer re-execution on reload.** History shows the answer as it was, with its provenance "as of" time; it never silently re-runs a query.
 3. **Search** runs as a parameterised `ILIKE` with `%`, `_` and `\` escaped, filtered by tenant and user, over titles and stored question text only, never over answer blocks.
-4. **Cancel** uses an `AbortSignal` through the loop: whatever the loop is waiting for is abandoned at once, and the model client aborts its HTTP request. Broker-side statement cancellation is still to come (§5).
+4. **Cancel** uses an `AbortSignal` through the loop: whatever the loop is waiting for is abandoned at once, and the model client aborts its HTTP request. The broker cancels the running statement too (§5).
 
 ## 7. Building the mock
 

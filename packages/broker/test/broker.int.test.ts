@@ -42,6 +42,28 @@ describe('runReadOnly (01 §10.2)', () => {
     expect(r.truncated).toBe(true);
   });
 
+  it('a stopped run cancels its statement on the server at once', async () => {
+    const stop = new AbortController();
+    const t0 = performance.now();
+    const p = env.broker.run(KRISHI, { sql: 'SELECT pg_sleep(4) AS z', params: [], rowCap: 1, signal: stop.signal });
+    setTimeout(() => stop.abort(), 300);
+    await expect(p).rejects.toMatchObject({ code: 'QUERY_FAILED', problem: { detail: 'the run was stopped' } });
+    expect(performance.now() - t0).toBeLessThan(2000);
+    const still = await superCount(
+      "SELECT count(*) AS n FROM pg_stat_activity WHERE query LIKE '%pg_sleep(4)%' AND state = 'active' AND pid <> pg_backend_pid()",
+    );
+    expect(still).toBe(0);
+    const pre = new AbortController();
+    pre.abort();
+    await expect(
+      env.broker.run(KRISHI, { sql: 'SELECT 1 AS n', params: [], rowCap: 1, signal: pre.signal }),
+    ).rejects.toMatchObject({
+      code: 'QUERY_FAILED',
+    });
+    // The pool is healthy afterwards.
+    expect((await env.broker.run(KRISHI, { sql: 'SELECT 1 AS n', params: [], rowCap: 1 })).rows).toEqual([[1]]);
+  });
+
   it('a statement timeout gives QUERY_TIMEOUT', async () => {
     await expect(
       runReadOnly(env.broker.pool, {

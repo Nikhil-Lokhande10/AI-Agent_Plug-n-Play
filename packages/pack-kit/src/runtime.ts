@@ -35,7 +35,8 @@ export interface TableRef {
 /** The broker as a pack sees it: already bound to the caller's tenant. */
 export interface BrokerHandle {
   readonly sourceName: string;
-  runReadOnly(q: { sql: string; params: unknown[]; rowCap: number }): Promise<QueryRows>;
+  /** `signal`: on abort the running statement is cancelled on the server (the run was stopped). */
+  runReadOnly(q: { sql: string; params: unknown[]; rowCap: number; signal?: AbortSignal }): Promise<QueryRows>;
   /** Distinct values for a dimension, cached per (tenant, key). */
   allowedValues(key: string, q: { sql: string; params: unknown[] }): Promise<AllowedValues>;
   catalog(schemas: string[]): Promise<Catalog>;
