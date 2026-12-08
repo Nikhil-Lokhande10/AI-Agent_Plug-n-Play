@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { loadConfig } from '@wingman/core';
+import { systemClock } from '@wingman/shared';
 import type { Command } from 'commander';
 import pg from 'pg';
 import { createBundleManifest, verifyBundle } from './bundle.js';
@@ -119,11 +120,8 @@ export function opsCommands(program: Command, audit: Command, run: Run) {
     .requiredOption('--release <version>', 'release version')
     .action(
       run(async (dir: string, o: { release: string }) => {
-        const m = await createBundleManifest(
-          dir,
-          o.release,
-          loadConfig({ ...process.env, WINGMAN_DEV_MODE: 'true' }).clock,
-        );
+        // Release pipelines have no core configuration: the system clock stamps the manifest.
+        const m = await createBundleManifest(dir, o.release, systemClock);
         console.log(`${m.files.length} files listed in ${dir}/bundle.json`);
         return 0;
       }),
