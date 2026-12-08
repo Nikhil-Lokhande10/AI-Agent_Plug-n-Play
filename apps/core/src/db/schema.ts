@@ -1,5 +1,6 @@
 import {
   bigserial,
+  boolean,
   char,
   doublePrecision,
   integer,
@@ -178,4 +179,26 @@ export const oauthStates = wingman.table('oauth_states', {
   connector: text('connector').notNull(),
   verifierSealed: text('verifier_sealed').notNull(),
   expiresAt: ts('expires_at').notNull(),
+});
+
+/** T4.02: writes waiting for the user's approval, bound to the exact arguments by their digest. */
+export const confirmations = wingman.table('confirmations', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => tenants.id),
+  userRef: text('user_ref').notNull(),
+  conversationId: uuid('conversation_id')
+    .notNull()
+    .references(() => conversations.id),
+  runId: uuid('run_id').notNull(),
+  pack: text('pack').notNull(),
+  tool: text('tool').notNull(),
+  args: jsonb('args').notNull(),
+  argsDigest: char('args_digest', { length: 64 }).notNull(),
+  status: text('status').notNull(),
+  tainted: boolean('tainted').notNull(),
+  createdAt: ts('created_at').notNull(),
+  expiresAt: ts('expires_at').notNull(),
+  decidedAt: ts('decided_at'),
 });

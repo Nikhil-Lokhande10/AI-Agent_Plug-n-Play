@@ -27,6 +27,12 @@ A pack declares `permissions.oauth: ["m365"]` and `permissions.egress: ["graph.m
 
 Per-secret random data key (AES-256-GCM) wrapped by the current key-encryption key; the owner `[tenant, user, connector]` is the authenticated data, so a row copied to another owner cannot be decrypted. Rotation: add a key, make it current, run `rewrapTokens` (only the wrapped data keys change), then remove the old key.
 
-## 5. Not in this version
+## 5. Writes: confirmations and taint (T4.02)
 
-Confirmation of writes and the taint rule (T4.02, next), an outbound proxy process for pack egress, per-tenant connector settings, admin-side revoke of every user's connections.
+- A tool with `risk: write | destructive` never runs from the model's plan alone: the turn ends with a `confirmation` block showing the exact arguments; `POST /runtime/v1/confirmations/:id/approve` runs it once (same user, ≤ 10 min, policy re-checked, argument digest re-checked). Table `confirmations` (migration `0008`).
+- A role may pre-approve a write in `policy.yaml` (`preapproved: [pack/tool]`); it then runs without a card, **unless** a tool with `untrustedOutput: true` (mail, chat, documents) already ran in the turn (taint): then the card is required again.
+- Audit: `run.finished` carries `confirmation` (`required`, `required_tainted`, `preapproved`) and `tainted`; `confirmation.approved` / `confirmation.denied` carry the argument digest, never the arguments.
+
+## 6. Not in this version
+
+An outbound proxy process for pack egress, per-tenant connector settings, admin-side revoke of every user's connections.

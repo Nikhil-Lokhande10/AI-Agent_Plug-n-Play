@@ -118,3 +118,8 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 - `connections/egress.ts` (HTTPS + allowlist, loopback HTTP in dev, no redirects, 10 s), `oauth.ts` (start/finish with PKCE S256 and hashed single-use state, refresh, revoke + delete, audit), `handle.ts` (pack `ConnectorHandle`), routes, migration `0007_oauth_states`, config `WINGMAN_KEYRING_FILE`/`WINGMAN_PUBLIC_URL`/`WINGMAN_SOVEREIGN`, `deploy/<env>/connections.yaml`.
 - pack-kit: `permissions.oauth` + host-only `permissions.egress` (both or neither), `ConnectorHandle` stripped by `packContext` unless declared.
 - Tests: `connections.int.test.ts` (6, local fake IdP: URL, code exchange once, no tokens in DB/audit/logs/page, bad verifier, expiry, unknown connector, refresh, revoke, handle limits, egress rules). Contract `connections-v1.md`.
+
+## 2026-12-08 — T4.02 confirmations + taint (review, on T4.04)
+
+- Block `confirmation` (shared, schemas regenerated), pack-kit `untrustedOutput`, policy `preapproved`, migration `0008_confirmations`, `loop/confirmations.ts` (digest of canonical args at request and at approval; single use; 10 min; owner only), write gate + taint in `toolSteps`, routes approve/deny (policy re-checked). Step tools now include every tool of connector packs.
+- Tests `confirmations.int.test.ts` (3: card with exact args, owner-only single-use approval, deny, expiry, tampered args refused, pre-approval, taint suspends it, audit). Fixture `stream.confirmation.json`.

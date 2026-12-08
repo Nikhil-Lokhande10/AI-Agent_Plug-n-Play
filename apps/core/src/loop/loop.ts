@@ -2,7 +2,7 @@ import { appendAudit } from '@wingman/audit';
 import { type LicenceState, mayRun } from '@wingman/license';
 import type { ChatModel } from '@wingman/llm';
 import { type ExecutorHandle, invokeTool, type ToolContext } from '@wingman/pack-kit';
-import { type Decision, decideMetrics, decideTool, type Policy } from '@wingman/policy';
+import { type Decision, decideMetrics, decideTool, isPreapproved, type Policy } from '@wingman/policy';
 import {
   assertModelAllowed,
   type Clock,
@@ -27,6 +27,7 @@ import { type DatasetCache, interpret, loadContext, saveContext } from '../conte
 import { type CoreDb, schema } from '../db/index.js';
 import type { Identity } from '../identity/index.js';
 import { type RegisteredPack, type Registry, selectTools } from '../registry/index.js';
+import { requestConfirmation } from './confirmations.js';
 import { generalAnswer } from './general.js';
 import { approvedPlan, cacheKey, proposePlan } from './plan-cache.js';
 import { plan, planFromAnswer } from './planner.js';
@@ -104,6 +105,8 @@ export async function* handleMessage(
   };
   const audit: Record<string, unknown> = { questionDigest: sha256(text), plannerKind: null, llmCalls: 0 };
   let runCreated = false;
+  /** T4.02 taint: set once a tool returned untrusted content; pre-approvals no longer apply this turn. */
+  let tainted = false;
   const decisions: Decision[] = [];
   /** Record a policy decision for the audit entry (T3.05) and say whether it allows. */
   const permit = (d: Decision): boolean => {
@@ -443,13 +446,16 @@ export async function* handleMessage(
     question: string,
     ctxFor: (pack: RegisteredPack) => ToolContext,
   ): AsyncGenerator<SseEvent, boolean> {
-    const offered = deps.registry.packs
-      .filter((pk) => pk.manifest.permissions.executor === true)
-      .flatMap((pk) =>
-        STEP_TOOLS.filter((t) => pk.manifest.tools.some((x) => x.name === t) && (start || t === 'calculate')).map(
-          (name) => ({ pack: pk, name }),
-        ),
-      );
+    // Calculation tools (executor packs), and every tool of connector packs (T4.04).
+    const offered = deps.registry.packs.flatMap((pk) =>
+      pk.manifest.permissions.executor === true
+        ? STEP_TOOLS.filter((t) => pk.manifest.tools.some((x) => x.name === t) && (start || t === 'calculate')).map(
+            (name) => ({ pack: pk, name }),
+          )
+        : (pk.manifest.permissions.oauth?.length ?? 0) > 0
+          ? pk.manifest.tools.map((x) => ({ pack: pk, name: x.name }))
+          : [],
+    );
     if (offered.length === 0) return false;
     const budget = deps.turnTokenBudget ?? 24_000;
     const used = () => llm.inputTokens + llm.outputTokens;
@@ -488,6 +494,31 @@ export async function* handleMessage(
         if (!ds) break;
         stepInput.dataset = ds;
       }
+      const entry = t.pack.manifest.tools.find((x) => x.name === t.name);
+      if (entry && entry.risk !== 'read') {
+        const pre = isPreapproved(deps.policy, identity.roles, t.pack.manifest.id, t.name);
+        if (!pre || tainted) {
+          // T4.02: show the exact arguments and stop; the user's approval runs it (POST /confirmations/:id).
+          yield block(
+            await requestConfirmation(deps.db, deps.clock, {
+              tenantId: identity.tenant.id,
+              userRef: identity.user.ref,
+              conversationId: input.conversationId,
+              runId,
+              pack: t.pack.manifest.id,
+              tool: t.name,
+              risk: entry.risk === 'destructive' ? 'destructive' : 'write',
+              title: entry.description,
+              args: stepInput,
+              tainted,
+            }),
+          );
+          audit.confirmation = tainted && pre ? 'required_tainted' : 'required';
+          audit.steps = steps;
+          return true;
+        }
+        audit.confirmation = 'preapproved';
+      }
       const tid = startStep('tool', t.name);
       yield { event: 'step', data: open.get(tid)!.data };
       let r: ToolResult;
@@ -502,6 +533,7 @@ export async function* handleMessage(
       yield endStep(tid, 'ok');
       for (const b of r.blocks) yield block(b);
       steps.push(t.name);
+      if (entry?.untrustedOutput) tainted = true;
       if (r.dataset) {
         ds = r.dataset;
         deps.datasets.set(identity.tenant.id, input.conversationId, ds.id, ds);
@@ -575,6 +607,8 @@ export async function* handleMessage(
           steps: audit.steps ?? [],
           budget: audit.budget ?? null,
           stepError: audit.stepError ?? null,
+          confirmation: audit.confirmation ?? null,
+          tainted,
           policy: {
             version: deps.policy.policyVersion,
             decision: decisions.every((d) => d.allow) ? 'allow' : 'deny',
