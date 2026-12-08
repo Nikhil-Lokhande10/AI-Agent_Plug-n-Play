@@ -8,9 +8,7 @@ export type PolygonCoords = LngLat[][];
 export interface GeoFeature {
   type: 'Feature';
   properties: Record<string, unknown>;
-  geometry:
-    | { type: 'Polygon'; coordinates: PolygonCoords }
-    | { type: 'LineString'; coordinates: LngLat[] };
+  geometry: { type: 'Polygon'; coordinates: PolygonCoords } | { type: 'LineString'; coordinates: LngLat[] };
 }
 
 export interface GeoFeatureCollection {
@@ -71,9 +69,7 @@ export function pointInRing(pt: LngLat, ring: LngLat[]): boolean {
     const yi = ring[i]![1];
     const xj = ring[j]![0];
     const yj = ring[j]![1];
-    const intersect =
-      yi > pt[1] !== yj > pt[1] &&
-      pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi || 1e-12) + xi;
+    const intersect = yi > pt[1] !== yj > pt[1] && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi || 1e-12) + xi;
     if (intersect) inside = !inside;
   }
   return inside;
@@ -89,11 +85,7 @@ export function pointInPolygon(pt: LngLat, coords: PolygonCoords): boolean {
 }
 
 /** Convert a `[lon, lat]` track segment into a rectangular buffer polygon of `swathWidthMeters`. */
-export function segmentToSwathPolygon(
-  a: LngLat,
-  b: LngLat,
-  swathWidthMeters: number,
-): PolygonCoords {
+export function segmentToSwathPolygon(a: LngLat, b: LngLat, swathWidthMeters: number): PolygonCoords {
   const midLatRad = ((a[1] + b[1]) / 2) * DEG_TO_RAD;
   const metersPerDegLat = 111_320;
   const metersPerDegLon = Math.max(1e-6, 111_320 * Math.cos(midLatRad));
@@ -103,13 +95,15 @@ export function segmentToSwathPolygon(
   const len = Math.hypot(dx, dy);
   if (len === 0) {
     const halfDeg = (swathWidthMeters / 2 / metersPerDegLat) * RAD_TO_DEG * DEG_TO_RAD;
-    return [[
-      [a[0] - halfDeg, a[1] - halfDeg],
-      [a[0] + halfDeg, a[1] - halfDeg],
-      [a[0] + halfDeg, a[1] + halfDeg],
-      [a[0] - halfDeg, a[1] + halfDeg],
-      [a[0] - halfDeg, a[1] - halfDeg],
-    ]];
+    return [
+      [
+        [a[0] - halfDeg, a[1] - halfDeg],
+        [a[0] + halfDeg, a[1] - halfDeg],
+        [a[0] + halfDeg, a[1] + halfDeg],
+        [a[0] - halfDeg, a[1] + halfDeg],
+        [a[0] - halfDeg, a[1] - halfDeg],
+      ],
+    ];
   }
 
   const halfW = swathWidthMeters / 2;
@@ -216,16 +210,20 @@ export function analyzeCoverage(input: CoverageInput): CoverageAnalysis {
       properties: { layer: 'target', areaSqMeters: Math.round(targetArea), style: MAP_LAYER_STYLES.target },
       geometry: { type: 'Polygon', coordinates: input.targetPolygon },
     },
-    ...swaths.map((coords, idx): GeoFeature => ({
-      type: 'Feature',
-      properties: { layer: 'covered', index: idx, style: MAP_LAYER_STYLES.covered },
-      geometry: { type: 'Polygon', coordinates: coords },
-    })),
-    ...zones.map((z, idx): GeoFeature => ({
-      type: 'Feature',
-      properties: { layer: 'exclusion', id: z.id ?? `zone-${idx + 1}`, style: MAP_LAYER_STYLES.exclusion },
-      geometry: { type: 'Polygon', coordinates: z.polygon },
-    })),
+    ...swaths.map(
+      (coords, idx): GeoFeature => ({
+        type: 'Feature',
+        properties: { layer: 'covered', index: idx, style: MAP_LAYER_STYLES.covered },
+        geometry: { type: 'Polygon', coordinates: coords },
+      }),
+    ),
+    ...zones.map(
+      (z, idx): GeoFeature => ({
+        type: 'Feature',
+        properties: { layer: 'exclusion', id: z.id ?? `zone-${idx + 1}`, style: MAP_LAYER_STYLES.exclusion },
+        geometry: { type: 'Polygon', coordinates: z.polygon },
+      }),
+    ),
   ];
 
   if (input.path && input.path.length >= 2) {

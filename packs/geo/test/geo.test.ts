@@ -4,18 +4,20 @@ import { fileURLToPath } from 'node:url';
 import { validateManifest } from '@wingman/pack-kit';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { analyzeCoverage, geoPack, polygonAreaSqMeters, type PolygonCoords } from '../src/index.js';
+import { analyzeCoverage, geoPack, type PolygonCoords, polygonAreaSqMeters } from '../src/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
 
-const TARGET_SQUARE: PolygonCoords = [[
-  [73.8000, 18.5000],
-  [73.8010, 18.5000],
-  [73.8010, 18.5010],
-  [73.8000, 18.5010],
-  [73.8000, 18.5000],
-]];
+const TARGET_SQUARE: PolygonCoords = [
+  [
+    [73.8, 18.5],
+    [73.801, 18.5],
+    [73.801, 18.501],
+    [73.8, 18.501],
+    [73.8, 18.5],
+  ],
+];
 
 describe('T6.06 geospatial pack & domain bundle', () => {
   it('validates the pdrl.geo manifest with pack-kit', () => {
@@ -49,13 +51,15 @@ describe('T6.06 geospatial pack & domain bundle', () => {
       exclusionZones: [
         {
           id: 'zone-substation',
-          polygon: [[
-            [73.8004, 18.50015],
-            [73.8006, 18.50015],
-            [73.8006, 18.50025],
-            [73.8004, 18.50025],
-            [73.8004, 18.50015],
-          ]],
+          polygon: [
+            [
+              [73.8004, 18.50015],
+              [73.8006, 18.50015],
+              [73.8006, 18.50025],
+              [73.8004, 18.50025],
+              [73.8004, 18.50015],
+            ],
+          ],
         },
       ],
     });

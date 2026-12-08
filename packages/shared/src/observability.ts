@@ -180,10 +180,7 @@ export class MetricsRegistry {
   private readonly kinds = new Map<string, 'counter' | 'gauge' | 'histogram'>();
   private readonly counters = new Map<string, number>();
   private readonly gauges = new Map<string, number>();
-  private readonly histograms = new Map<
-    string,
-    { buckets: number[]; counts: number[]; sum: number; total: number }
-  >();
+  private readonly histograms = new Map<string, { buckets: number[]; counts: number[]; sum: number; total: number }>();
 
   register(name: string, kind: 'counter' | 'gauge' | 'histogram', description: string): void {
     this.kinds.set(name, kind);

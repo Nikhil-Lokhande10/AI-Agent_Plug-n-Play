@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  MetricsRegistry,
-  REDACTED_VALUE,
-  RedactingMemoryExporter,
-  RedactingTracer,
-} from '../src/observability.js';
+import { MetricsRegistry, REDACTED_VALUE, RedactingMemoryExporter, RedactingTracer } from '../src/observability.js';
 
 describe('T6.07 observability: OpenTelemetry redaction & Prometheus metrics', () => {
   it('redacts sensitive keys and credential patterns in exported spans', async () => {

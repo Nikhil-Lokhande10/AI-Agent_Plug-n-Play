@@ -2,12 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  assertNoCliSecrets,
-  installAgentSkills,
-  managePacks,
-  runSetup,
-} from '../src/setup.js';
+import { assertNoCliSecrets, installAgentSkills, managePacks, runSetup } from '../src/setup.js';
 
 const temps: string[] = [];
 function tempDir(prefix: string): string {
@@ -27,13 +22,25 @@ describe('T6.01 setup, packs, and agent install', () => {
   it('refuses secrets passed on the CLI while allowing env var names', () => {
     expect(() => assertNoCliSecrets(['setup', '--secret', 'supersecret'])).toThrow(/command line/i);
     expect(() => assertNoCliSecrets(['setup', '--api-key=sk-1234567890123456'])).toThrow(/command line/i);
-    expect(() => assertNoCliSecrets(['setup', '--db-url', 'postgres://user:pass@localhost/db'])).toThrow(/command line/i);
+    expect(() => assertNoCliSecrets(['setup', '--db-url', 'postgres://user:pass@localhost/db'])).toThrow(
+      /command line/i,
+    );
     expect(() => assertNoCliSecrets(['setup', '--deploy-dir', 'deploy/dev', '-y', '--json'])).not.toThrow();
   });
 
   it('runs interactive setup, writes 0600 secrets file, and is safe to re-run', async () => {
     const dir = tempDir('wm-setup-');
-    const answers = ['team', '/etc/wingman/licence.lic', 'docker', 'vllm', 'qwen2.5-coder:7b', 'http://localhost:8000', 'WINGMAN_PG', 'shared_rls', 'in.pdrl.calc,pdrl.google'];
+    const answers = [
+      'team',
+      '/etc/wingman/licence.lic',
+      'docker',
+      'vllm',
+      'qwen2.5-coder:7b',
+      'http://localhost:8000',
+      'WINGMAN_PG',
+      'shared_rls',
+      'in.pdrl.calc,pdrl.google',
+    ];
     let idx = 0;
     const prompt = {
       ask: async () => answers[idx++] ?? '',

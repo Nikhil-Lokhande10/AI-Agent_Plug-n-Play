@@ -81,34 +81,26 @@ export function setupCommands(program: Command, run: Run) {
     .option('--json', 'machine-readable JSON output')
     .allowUnknownOption(true)
     .action(
-      run(
-        async (o: {
-          deployDir?: string;
-          config?: string;
-          secretsFile?: string;
-          yes?: boolean;
-          json?: boolean;
-        }) => {
-          assertNoCliSecrets(process.argv.slice(2));
-          const secrets = o.secretsFile ? parseKeyValueFile(o.secretsFile) : undefined;
-          const prompt = !o.yes && !o.config && process.stdin.isTTY ? createReadlinePrompt() : undefined;
-          const result = await runSetup({
-            deployDir: defaultDeployDir(o.deployDir),
-            ...(o.config !== undefined ? { configFile: o.config } : {}),
-            ...(o.yes !== undefined ? { yes: o.yes } : {}),
-            ...(prompt !== undefined ? { prompt } : {}),
-            ...(secrets !== undefined ? { secrets } : {}),
-            rawArgv: process.argv.slice(2),
-          });
-          if (o.json) {
-            console.log(JSON.stringify(result, null, 2));
-          } else {
-            console.log(`setup ${result.changed ? 'updated' : 'unchanged'}: ${result.configPath}`);
-            if (result.secretsPath) console.log(`secrets written (0600): ${result.secretsPath}`);
-          }
-          return 0;
-        },
-      ),
+      run(async (o: { deployDir?: string; config?: string; secretsFile?: string; yes?: boolean; json?: boolean }) => {
+        assertNoCliSecrets(process.argv.slice(2));
+        const secrets = o.secretsFile ? parseKeyValueFile(o.secretsFile) : undefined;
+        const prompt = !o.yes && !o.config && process.stdin.isTTY ? createReadlinePrompt() : undefined;
+        const result = await runSetup({
+          deployDir: defaultDeployDir(o.deployDir),
+          ...(o.config !== undefined ? { configFile: o.config } : {}),
+          ...(o.yes !== undefined ? { yes: o.yes } : {}),
+          ...(prompt !== undefined ? { prompt } : {}),
+          ...(secrets !== undefined ? { secrets } : {}),
+          rawArgv: process.argv.slice(2),
+        });
+        if (o.json) {
+          console.log(JSON.stringify(result, null, 2));
+        } else {
+          console.log(`setup ${result.changed ? 'updated' : 'unchanged'}: ${result.configPath}`);
+          if (result.secretsPath) console.log(`secrets written (0600): ${result.secretsPath}`);
+        }
+        return 0;
+      }),
     );
 
   const packs = program.command('packs').description('manage configured Wingman packs (FR-PACK-02, 03)');

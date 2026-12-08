@@ -1,17 +1,11 @@
 import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs';
-import {
   createPrivateKey,
   createPublicKey,
-  generateKeyPairSync,
   sign as edSign,
   verify as edVerify,
+  generateKeyPairSync,
 } from 'node:crypto';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { WingmanError } from '@wingman/shared';
 import { parse, stringify } from 'yaml';
@@ -91,10 +85,7 @@ export function assertNoCliSecrets(argv: string[]): void {
     const lower = arg.toLowerCase();
     const eqIdx = lower.indexOf('=');
     const flag = eqIdx >= 0 ? lower.slice(0, eqIdx) : lower;
-    if (
-      FORBIDDEN_SECRET_FLAGS.includes(flag) ||
-      (/^--[a-z0-9-]+-secret$/.test(flag) && flag !== '--secrets-file')
-    ) {
+    if (FORBIDDEN_SECRET_FLAGS.includes(flag) || (/^--[a-z0-9-]+-secret$/.test(flag) && flag !== '--secrets-file')) {
       throw new WingmanError(
         'INPUT_INVALID',
         `Secrets must not be passed on the command line (${flag}). Pass an env var name or write to an owner-only file.`,
@@ -107,10 +98,7 @@ export function assertNoCliSecrets(argv: string[]): void {
       /^postgres(ql)?:\/\/[^/\s:@]+:[^/\s@]+@/i.test(value) ||
       /^sk-[a-zA-Z0-9]{16,}$/.test(value)
     ) {
-      throw new WingmanError(
-        'INPUT_INVALID',
-        'Inline credentials or secret tokens are forbidden on the command line.',
-      );
+      throw new WingmanError('INPUT_INVALID', 'Inline credentials or secret tokens are forbidden on the command line.');
     }
   }
 }
@@ -135,7 +123,11 @@ export const BUILTIN_PACK_CATALOG: Array<{
   { id: 'in.pdrl.calc', description: 'Sandboxed DuckDB calculation pack', defaultConfig: { enabled: true } },
   { id: 'in.pdrl.charts', description: 'Interactive chart block recommendations', defaultConfig: { enabled: true } },
   { id: 'in.pdrl.sql', description: 'Semantic-layer read-only SQL analytics', defaultConfig: { maxRows: 500 } },
-  { id: 'pdrl.google', description: 'Google Workspace connector (Gmail, Calendar, Meet)', defaultConfig: { connector: 'google' } },
+  {
+    id: 'pdrl.google',
+    description: 'Google Workspace connector (Gmail, Calendar, Meet)',
+    defaultConfig: { connector: 'google' },
+  },
   { id: 'in.pdrl.geo', description: 'Geospatial geometry and map coverage pack', defaultConfig: { unit: 'sq_meters' } },
 ];
 
@@ -220,28 +212,15 @@ export async function runSetup(opts: RunSetupOptions): Promise<RunSetupResult> {
       next = mergeSetupConfig(next, cfgOverride);
     }
   } else if (opts.prompt && !opts.yes) {
-    const tierRaw = await opts.prompt.ask(
-      'Licence tier (community|team|enterprise)',
-      next.licence.tier,
-    );
-    const tier: LicenceTier =
-      tierRaw === 'team' || tierRaw === 'enterprise' ? tierRaw : 'community';
+    const tierRaw = await opts.prompt.ask('Licence tier (community|team|enterprise)', next.licence.tier);
+    const tier: LicenceTier = tierRaw === 'team' || tierRaw === 'enterprise' ? tierRaw : 'community';
     const licenceFile =
-      tier === 'community'
-        ? next.licence.file
-        : await opts.prompt.ask('Licence file path', next.licence.file ?? '');
+      tier === 'community' ? next.licence.file : await opts.prompt.ask('Licence file path', next.licence.file ?? '');
 
-    const whereRaw = await opts.prompt.ask(
-      'Deploy target (local|docker|hybrid)',
-      next.where.mode,
-    );
-    const whereMode: DeployTarget =
-      whereRaw === 'docker' || whereRaw === 'hybrid' ? whereRaw : 'local';
+    const whereRaw = await opts.prompt.ask('Deploy target (local|docker|hybrid)', next.where.mode);
+    const whereMode: DeployTarget = whereRaw === 'docker' || whereRaw === 'hybrid' ? whereRaw : 'local';
 
-    const providerRaw = await opts.prompt.ask(
-      'Model provider (ollama|vllm|openai-compatible)',
-      next.model.provider,
-    );
+    const providerRaw = await opts.prompt.ask('Model provider (ollama|vllm|openai-compatible)', next.model.provider);
     const provider: ModelProviderKind =
       providerRaw === 'vllm' || providerRaw === 'openai-compatible' ? providerRaw : 'ollama';
     const modelName = await opts.prompt.ask('Default model name', next.model.name);
@@ -251,10 +230,7 @@ export async function runSetup(opts: RunSetupOptions): Promise<RunSetupResult> {
     const tenancyRaw = await opts.prompt.ask('Tenancy mode (single|shared_rls)', next.data.tenancy);
     const tenancy: 'single' | 'shared_rls' = tenancyRaw === 'shared_rls' ? 'shared_rls' : 'single';
 
-    const packsRaw = await opts.prompt.ask(
-      'Enabled packs (comma-separated)',
-      next.packs.map((p) => p.id).join(','),
-    );
+    const packsRaw = await opts.prompt.ask('Enabled packs (comma-separated)', next.packs.map((p) => p.id).join(','));
     const packIds = packsRaw
       .split(',')
       .map((s) => s.trim())
@@ -439,7 +415,10 @@ export function computeLineDiff(before: string | null, after: string): string {
   return out.join('\n');
 }
 
-function ensureSigningKeys(targetDir: string, overridePrivatePem?: string): {
+function ensureSigningKeys(
+  targetDir: string,
+  overridePrivatePem?: string,
+): {
   privateKeyPem: string;
   publicKeyPem: string;
   publicKeyPath: string;
@@ -478,9 +457,7 @@ function ensureSigningKeys(targetDir: string, overridePrivatePem?: string): {
  */
 export function installAgentSkills(opts: AgentInstallOptions): AgentInstallResult {
   const targetDir = resolve(opts.targetDir);
-  const agents = opts.agents?.length
-    ? opts.agents
-    : (['claude', 'codex', 'cursor', 'antigravity'] as AgentTarget[]);
+  const agents = opts.agents?.length ? opts.agents : (['claude', 'codex', 'cursor', 'antigravity'] as AgentTarget[]);
   const { privateKeyPem, publicKeyPem, publicKeyPath } = ensureSigningKeys(targetDir, opts.privateKeyPem);
   const privKey = createPrivateKey(privateKeyPem);
   const pubKey = createPublicKey(publicKeyPem);
