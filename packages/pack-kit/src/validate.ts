@@ -83,8 +83,12 @@ export function validateManifest(dir: string, opts: { coreVersion?: string } = {
 
   if (!ajv.validateSchema(m.configSchema))
     err('MANIFEST_SCHEMA', '/configSchema', 'configSchema is not valid JSON Schema 2020-12');
-  if (m.permissions.egress.length > 0)
-    err('EGRESS_NOT_SUPPORTED', '/permissions/egress', 'egress must be empty in Milestone 1');
+  if ((m.permissions.oauth?.length ?? 0) > 0 !== m.permissions.egress.length > 0)
+    err(
+      'EGRESS_NOT_SUPPORTED',
+      '/permissions/egress',
+      'egress hosts are allowed only with an oauth connector, and an oauth connector needs them',
+    );
 
   const schemas: ToolSchemas = {};
   const seen = new Set<string>();

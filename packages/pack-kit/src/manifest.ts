@@ -53,7 +53,13 @@ export const ManifestSchema = Type.Object(
           ),
           { maxItems: 1 },
         ),
-        egress: Type.Array(Type.String()),
+        /** Hosts (host or host:port) the pack's connector calls may reach (T4.04). */
+        egress: Type.Array(
+          Type.String({ pattern: '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:[0-9]{1,5})?$' }),
+          { maxItems: 10 },
+        ),
+        /** OAuth connectors (ids in connections.yaml) whose user tokens the pack may use (T4.04). */
+        oauth: Type.Optional(Type.Array(Type.String({ pattern: '^[a-z][a-z0-9-]{1,31}$' }), { maxItems: 5 })),
         /** The pack's tools may run calculations in the executor (T3.01): no network, no secrets. */
         executor: Type.Optional(Type.Boolean()),
       },

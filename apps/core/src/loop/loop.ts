@@ -20,6 +20,8 @@ import {
 import { eq } from 'drizzle-orm';
 import type pg from 'pg';
 import type { DataSource } from '../boot.js';
+import { connectorHandle } from '../connections/handle.js';
+import type { OAuthDeps } from '../connections/oauth.js';
 import { type DatasetCache, interpret, loadContext, saveContext } from '../context/index.js';
 import { type CoreDb, schema } from '../db/index.js';
 import type { Identity } from '../identity/index.js';
@@ -66,6 +68,8 @@ export interface LoopDeps {
   policy: Policy;
   /** T3.01/T4.01: the executor, for packs with the executor permission. */
   executor?: ExecutorHandle;
+  /** T4.04: OAuth connectors, when configured; packs get a ConnectorHandle for their own connectors. */
+  oauth?: OAuthDeps;
   /** T4.01: tokens per turn; at 80% no further tool steps are planned. Default 24,000. */
   turnTokenBudget?: number;
   runTimeoutMs?: number;
@@ -180,6 +184,14 @@ export async function* handleMessage(
       config: pack === dsPack ? sqlPackConfig : pack.config,
       broker: source.broker.handle(identity.tenant.dataKey),
       ...(deps.executor ? { executor: deps.executor } : {}),
+      ...(deps.oauth
+        ? {
+            connector: connectorHandle(deps.oauth, pack.manifest, {
+              tenantId: identity.tenant.id,
+              userRef: identity.user.ref,
+            }),
+          }
+        : {}),
       signal: abort.signal,
     });
 
