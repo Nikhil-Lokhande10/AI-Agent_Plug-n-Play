@@ -17,6 +17,7 @@ export type PlanOutcome =
   | { kind: 'clarify'; clarification: { question: string; options: string[] }; answers?: Record<string, unknown> }
   | { kind: 'cannot_answer'; reason: string }
   | { kind: 'help' }
+  | { kind: 'general' }
   | { kind: 'refused'; reason: string };
 
 export interface PlanResult {
@@ -53,7 +54,7 @@ export async function decide(
   if (out.kind === 'query') return { kind: 'query', request: v.request, notes: v.notes };
   if (out.kind === 'clarify' && out.clarification) return { kind: 'clarify', clarification: out.clarification };
   if (out.kind === 'cannot_answer' && out.reason) return { kind: 'cannot_answer', reason: out.reason };
-  return { kind: 'help' };
+  return out.kind === 'general' ? { kind: 'general' } : { kind: 'help' };
 }
 
 /** A clarification answered from precomputed answers: deterministic, no model call. */

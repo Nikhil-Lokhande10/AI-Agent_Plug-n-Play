@@ -194,7 +194,7 @@ export interface PlannerQuery {
   limit: number | null;
 }
 export interface PlannerOutput {
-  kind: 'query' | 'clarify' | 'cannot_answer' | 'help';
+  kind: 'query' | 'clarify' | 'cannot_answer' | 'help' | 'general';
   query: PlannerQuery | null;
   clarification: { question: string; options: string[] } | null;
   reason: string | null;

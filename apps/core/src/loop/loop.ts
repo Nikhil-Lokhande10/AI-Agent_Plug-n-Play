@@ -24,6 +24,7 @@ import { type DatasetCache, interpret, loadContext, saveContext } from '../conte
 import { type CoreDb, schema } from '../db/index.js';
 import type { Identity } from '../identity/index.js';
 import { type RegisteredPack, type Registry, selectTools } from '../registry/index.js';
+import { generalAnswer } from './general.js';
 import { plan, planFromAnswer } from './planner.js';
 
 /** The SSE events of docs/contracts/runtime-api-v1.md §3. */
@@ -270,6 +271,25 @@ export async function* handleMessage(
       });
       await saveContext(deps.db, input.conversationId, identity.tenant.id, keep, deps.clock);
       outcome = 'refused';
+    } else if (p.outcome.kind === 'general') {
+      // T3.09: answered by the model from the question alone, and labelled as not from the user's data.
+      const id = startStep('plan', 'general_answer');
+      yield { event: 'step', data: open.get(id)!.data };
+      const g = await guard(
+        generalAnswer(model, turn.question, {
+          signal: abort.signal,
+          timeoutMs: Math.max(1, Math.min(60_000, Math.floor(started + (deps.runTimeoutMs ?? 60_000) - monotonicMs()))),
+        }),
+      );
+      yield endStep(id, 'ok');
+      Object.assign(llm, {
+        calls: llm.calls + 1,
+        inputTokens: llm.inputTokens + g.inputTokens,
+        outputTokens: llm.outputTokens + g.outputTokens,
+      });
+      yield block({ type: 'text', text: g.text, origin: 'general' });
+      await saveContext(deps.db, input.conversationId, identity.tenant.id, keep, deps.clock);
+      outcome = 'answered';
     } else if (p.outcome.kind === 'help') {
       const id = startStep('tool', 'list_metrics');
       yield { event: 'step', data: open.get(id)!.data };

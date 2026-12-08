@@ -41,7 +41,15 @@ export const ProblemSchema = Type.Object(
 
 const strict = { additionalProperties: false } as const;
 
-export const TextBlock = Type.Object({ type: Type.Literal('text'), text: Type.String() }, strict);
+export const TextBlock = Type.Object(
+  {
+    type: Type.Literal('text'),
+    text: Type.String(),
+    /** 'general': written by the model from general knowledge, not from the user's data (T3.09). Absent: from tools. */
+    origin: Type.Optional(Type.Literal('general')),
+  },
+  strict,
+);
 export const KpiBlock = Type.Object(
   {
     type: Type.Literal('kpi'),

@@ -37,6 +37,10 @@
               },
               "text": {
                 "type": "string"
+              },
+              "origin": {
+                "type": "string",
+                "const": "general"
               }
             },
             "additionalProperties": false

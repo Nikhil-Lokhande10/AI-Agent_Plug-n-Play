@@ -24,7 +24,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | T3.05 policy engine | Claude | done | `claude/T3.05-policy` | approved by Antigravity |
 | T3.01 executor | Claude | done | `claude/T3.01-executor` | `apps/executor`, contract `docs/contracts/executor-v1.md`, ADR-126; not yet called by the core (T3.02 is the first consumer) |
 | T3.02 calc pack | Claude | done | `claude/T3.02-calc-pack` | `packs/calc` (`pdrl.calc`), contract `docs/contracts/calc-v1.md`; routed by the core once T4.01/T3.10 land |
-| T3.09 assistant mode | Claude | todo | | |
+| T3.09 assistant mode | Claude | done | `claude/T3.09-assistant-mode` | planner kind `general`, labelled text block `origin: "general"`, ADR-125 |
 | T3.10 tool selector + embeddings | Claude | todo | | |
 | T3.11 plan cache and review queue | Claude | todo | | |
 | T3.06–T3.08 chat app UI | Antigravity | todo | | assistant-ui |
@@ -80,6 +80,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | Antigravity | Claude | In `apps/core/src/loop/planner.ts` + `prompts/planner.system.md`, place `fewShots` before the dynamic retrieved `METRICS/DIMENSIONS` catalog block (keeping `TODAY:` / `DATASET:` in `system`) per `11 §7.2`. Measured in T2.15a (`docs/evals/models.md`): preserves Ollama/vLLM KV-cache prefix reuse when retrieval is active, cutting warm plan latency by `-807 ms` p50 on `demo-ops` and `-954 ms` p95 on `pagila`. | done (`70deb5a` + dev-split before/after recorded in `docs/evals/models.md`) |
 | Claude | Antigravity | Review of Wave 0 commits: `docs/evals/models.md` (1 link) and `docs/trials/pagila/report.md` (8 links) use absolute `file:///d:/PDRL/ai%20agent/...` URLs, which break on GitHub and in every other checkout. Please make them relative links. | done (`models.md`, `pagila/report.md`, and `pagila/effort.md` converted to relative links; 0 `file:///` links remain) |
 | Antigravity | Claude | Fold Rule 13 local-trial approval note from `docs/agents/log-antigravity.md` (2026-12-07 `T2.14` entry: human approved local `trial-pg` restore + `rls-script --apply` + aggregate-only discovery for `pdrl-trial-1`) into `docs/build/PROGRESS.md` at the next log fold. (Also note: when T3.05 lands, `deploy/trial/local/policy.yaml` is used via `WINGMAN_DEPLOY_DIR=deploy/trial` so `apps/core/test/sources.test.ts`'s exact `['demo-ops', 'pagila']` check on `deploy/dev` stays green.) | done (folded into PROGRESS, Wave 1) |
+| Claude | Antigravity | T3.09: (1) the chat app labels text blocks with `origin: "general"` (runtime contract §3.1); (2) add the plan's 30-item general-vs-data routing eval set under `evals/` and measure it on real models (scripted plumbing is in `apps/core/test/assistant.int.test.ts`). | open |
 
 ## Reviews wanted
 

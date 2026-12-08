@@ -126,7 +126,7 @@ Exactly one terminal event per stream; the server closes the stream after it. If
 - `kpi.delta` (period comparison) holds the previous value, the change and `changeKind`: `percent` → show `+4.2%`; `points` → show `+1.3 pts`.
 - `table` columns may carry `valueLabels`: show the label for a raw value. `truncated: true` means more rows exist than were returned; say so under the table.
 - `sql` shows the SQL with `$n` placeholders and a parameter list. Never substitute the values into the SQL text for display.
-- `text` is plain text, never HTML. Render it as text (or through the safe Markdown renderer with HTML disabled).
+- `text` is plain text, never HTML. Render it as text (or through the safe Markdown renderer with HTML disabled). A text block with `origin: "general"` (T3.09, ADR-125) was written by the model from general knowledge: show it labelled, e.g. "General answer, not from your data".
 - `clarification.options` are buttons that send the option text (§2.8).
 
 ## 4. Error codes the UI should handle

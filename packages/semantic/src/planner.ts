@@ -10,8 +10,9 @@ export function consistencyProblems(o: PlannerOutput): string[] {
   }
   if (o.kind === 'clarify' && o.clarification === null) p.push('kind "clarify" needs a non-null "clarification".');
   if (o.kind === 'cannot_answer' && o.reason === null) p.push('kind "cannot_answer" needs a non-null "reason".');
-  if (o.kind === 'help' && (o.query !== null || o.clarification !== null || o.reason !== null))
-    p.push('kind "help" needs "query", "clarification" and "reason" to be null.');
+  for (const k of ['help', 'general'] as const)
+    if (o.kind === k && (o.query !== null || o.clarification !== null || o.reason !== null))
+      p.push(`kind "${k}" needs "query", "clarification" and "reason" to be null.`);
 
   const t = o.query?.timeRange;
   if (t?.type === 'relative') {

@@ -6,7 +6,7 @@
   "required": ["kind", "query", "clarification", "reason"],
   "properties": {
     "kind": {
-      "enum": ["query", "clarify", "cannot_answer", "help"]
+      "enum": ["query", "clarify", "cannot_answer", "help", "general"]
     },
     "query": {
       "anyOf": [

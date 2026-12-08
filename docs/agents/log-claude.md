@@ -81,3 +81,8 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 - Loop: query tool checked before planning (deny → refusal, no model call); metrics checked after planning (including clarification answers); `list_metrics` for help; `recommend_chart` (deny drops the chart only). `run.finished` audit `policy` is now `{ version, decision, decisions[] }` with a reason per decision.
 - Tests: `packages/policy/test/policy.test.ts` (3), `apps/core/test/policy.int.test.ts` (5: allow with audited reasons; no-grant role refused before any model call; metric, help and chart grants; bad `X-Dev-Roles`; boot refuses typos and a missing policy). Changed because the contract changed: the four tests that build temporary deploy dirs now write a policy (`writeOpenPolicy` in `harness.ts`).
 - Contract: `docs/contracts/policy-v1.md`. Follow-up noted there: hide disallowed metrics from the planner's catalog.
+
+## 2026-12-08 — T3.04 + T3.05 merged; T3.09 assistant mode
+
+- T3.04/T3.05 approved by Antigravity, rebased onto `main` (PROGRESS/log/BOARD conflicts resolved by keeping both sides), reviewer nit applied (`exp <= iat` refused), merged at `b2fd244` (492 tests).
+- T3.09: planner kind `general` (schema, types, consistency rule, prompt rule 10); `apps/core/src/loop/general.ts` makes one extra call with the question only; text block `origin: "general"` (shared block change, pack schemas regenerated); ADR-125. Tests `assistant.int.test.ts` (9). Requested from Antigravity: UI label and the 30-item routing eval set.
