@@ -19,6 +19,8 @@ export interface SqlConfig {
   maxRows: number;
   fewShotPath?: string;
   disabledJoins?: string[];
+  /** T3.05 follow-up: the metrics the asking user's roles may use; absent = all. */
+  allowedMetrics?: string[];
   retrieval?: RetrievalConfig;
 }
 
@@ -39,8 +41,13 @@ export function getLayer(config: SqlConfig, broker: BrokerHandle): Promise<Loade
 
 /** Apply per-tenant runtime disabled joins (11 §2.4) without mutating the cached layer. */
 export async function effectiveLayer(config: SqlConfig, broker: BrokerHandle): Promise<LoadedLayer> {
-  const loaded = await getLayer(config, broker);
-  return config.disabledJoins?.length ? withoutDisabledJoins(loaded, new Set(config.disabledJoins)) : loaded;
+  const base = await getLayer(config, broker);
+  const loaded = config.disabledJoins?.length ? withoutDisabledJoins(base, new Set(config.disabledJoins)) : base;
+  if (!config.allowedMetrics) return loaded;
+  // The planner never sees a metric the user may not use; the policy check after planning still runs.
+  const allowed = new Set(config.allowedMetrics);
+  const metrics = Object.fromEntries(Object.entries(loaded.layer.metrics).filter(([name]) => allowed.has(name)));
+  return { ...loaded, layer: { ...loaded.layer, metrics } };
 }
 
 export const allowedValuesFor = (loaded: LoadedLayer, broker: BrokerHandle) => (dimension: string) =>

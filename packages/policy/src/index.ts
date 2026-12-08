@@ -132,3 +132,14 @@ export function isPreapproved(policy: Policy, roles: string[], pack: string, too
     (r) => grantOf(policy, r)?.preapproved?.some((t) => t === `${pack}/${tool}` || t === `${pack}/*`) ?? false,
   );
 }
+
+/** The metric names these roles may use on a source, or '*' for all (for scoping the planner's catalog). */
+export function allowedMetricNames(policy: Policy, roles: string[], source: string): '*' | string[] {
+  const names = new Set<string>();
+  for (const r of roles) {
+    const list = metricsOf(policy, r, source);
+    if (list === '*') return '*';
+    for (const m of list ?? []) names.add(m);
+  }
+  return [...names].sort();
+}

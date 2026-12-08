@@ -2,7 +2,14 @@ import { appendAudit } from '@wingman/audit';
 import { type LicenceState, mayRun } from '@wingman/license';
 import type { ChatModel } from '@wingman/llm';
 import { type ExecutorHandle, invokeTool, type ToolContext } from '@wingman/pack-kit';
-import { type Decision, decideMetrics, decideTool, isPreapproved, type Policy } from '@wingman/policy';
+import {
+  allowedMetricNames,
+  type Decision,
+  decideMetrics,
+  decideTool,
+  isPreapproved,
+  type Policy,
+} from '@wingman/policy';
 import {
   assertModelAllowed,
   type Clock,
@@ -184,10 +191,12 @@ export async function* handleMessage(
     const turn = interpret(text, ctxRec, deps.clock);
     log.debug({ tools: selectTools(text, deps.registry).length }, 'tools.selected');
     const disabled = source.disabledJoins.get(identity.tenant.id);
-    const sqlPackConfig =
-      disabled && disabled.size > 0
-        ? { ...(source.packConfig as Record<string, unknown>), disabledJoins: [...disabled] }
-        : source.packConfig;
+    const allowedMetrics = allowedMetricNames(deps.policy, identity.roles, source.config.id);
+    const sqlPackConfig = {
+      ...(source.packConfig as Record<string, unknown>),
+      ...(disabled && disabled.size > 0 ? { disabledJoins: [...disabled] } : {}),
+      ...(allowedMetrics === '*' ? {} : { allowedMetrics }),
+    };
     const toolCtx = (pack: RegisteredPack): ToolContext => ({
       runId,
       tenant: { id: identity.tenant.id, dataKey: identity.tenant.dataKey },

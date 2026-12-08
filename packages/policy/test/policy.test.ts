@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { decideMetrics, decideTool, type Policy, parsePolicy, policyProblems } from '../src/index.js';
+import {
+  allowedMetricNames,
+  decideMetrics,
+  decideTool,
+  type Policy,
+  parsePolicy,
+  policyProblems,
+} from '../src/index.js';
 
 const policy: Policy = parsePolicy({
   policyVersion: '2026-12-07.1',
@@ -83,5 +90,12 @@ describe('policy (T3.05): default deny per pack, tool and metric', () => {
     expect(
       policyProblems(policy, { tools: new Set(), packs: new Set(), sources: new Set(), metrics: new Map() }),
     ).toContain('role "viewer": unknown source shop-a');
+  });
+
+  it('allowedMetricNames unions roles; any "*" means all', () => {
+    expect(allowedMetricNames(policy, ['viewer'], 'shop-a')).toEqual(['order_count']);
+    expect(allowedMetricNames(policy, ['viewer', 'analyst'], 'shop-a')).toBe('*');
+    expect(allowedMetricNames(policy, ['viewer', 'analyst'], 'shop-b')).toEqual(['revenue']);
+    expect(allowedMetricNames(policy, ['nothing', 'constructor'], 'shop-a')).toEqual([]);
   });
 });

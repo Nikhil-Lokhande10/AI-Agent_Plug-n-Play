@@ -86,6 +86,12 @@
           "type": "string"
         }
       },
+      "allowedMetrics": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
       "retrieval": {
         "type": "object",
         "additionalProperties": false,

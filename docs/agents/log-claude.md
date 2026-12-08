@@ -148,3 +148,7 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 ## 2026-12-08 — Google connector configuration
 
 - Human provided a Google OAuth client id (kept in local `.env`). Connector schema gains allowlisted `authorizeParams` (Google needs `access_type=offline`); `deploy/dev/connections.example.yaml`; `wingman keyring init`; setup steps in `connections-v1.md`. M365 and the Windows VM parked by the human.
+
+## 2026-12-08 — policy follow-up: planner catalog scoped to allowed metrics (review)
+
+- `allowedMetricNames` (policy), sql pack config `allowedMetrics` filters the effective layer (catalog, retrieval, few-shots keyed by it); the post-planning metric check still runs. A hidden metric proposed anyway is refused as unknown and is not named. Tests: policy unit (+1), `policy.int.test.ts` (+1, catalog contents per role).
