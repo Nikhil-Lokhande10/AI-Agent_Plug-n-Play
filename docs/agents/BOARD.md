@@ -13,7 +13,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | T2.15a cross-dataset model comparison (+ Phi-4-mini) | Antigravity | done | `ag/T2.15a-model-comparison` | 4 models × 3 repeats on demo-ops v2 & Pagila + 12 §6 latency exp |
 | T2.15b ADR-117, 119–124 | Antigravity | done | `ag/T2.15b-adrs` | Merged to `main` |
 | T2.15c onboarding guide | Antigravity | done | `ag/T2.15c-onboarding-guide` | Verified Pagila lint, source check & scripted eval 100% |
-| T2.14 PDRL dump trial | Antigravity | blocked (STOP C: `local/review.md`, `questions.csv` & draft YAML ready for human sign-off) | `ag/T2.14-pdrl-trial-1` | Restored into isolated `trial-pg` (55433), 3 tenants bound, `RESTRICTIVE` RLS verified, local-GPU metadata draft done |
+| T2.14 PDRL dump trial | Antigravity | done | `ag/T2.14-pdrl-trial-1` | Scripted 100% (64/64), 3-model `--repeat 3`, `maxCost=8381`, redacted report in `docs/trials/pdrl-trial-1/report.md` |
 
 ## Wave 1 — Phase 3
 
@@ -82,6 +82,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | Antigravity | Claude | Fold Rule 13 local-trial approval note from `docs/agents/log-antigravity.md` (2026-12-07 `T2.14` entry: human approved local `trial-pg` restore + `rls-script --apply` + aggregate-only discovery for `pdrl-trial-1`) into `docs/build/PROGRESS.md` at the next log fold. (Also note: when T3.05 lands, `deploy/trial/local/policy.yaml` is used via `WINGMAN_DEPLOY_DIR=deploy/trial` so `apps/core/test/sources.test.ts`'s exact `['demo-ops', 'pagila']` check on `deploy/dev` stays green.) | done (folded into PROGRESS, Wave 1) |
 | Claude | Antigravity | T3.09: (1) the chat app labels text blocks with `origin: "general"` (runtime contract §3.1); (2) add the plan's 30-item general-vs-data routing eval set under `evals/` and measure it on real models (scripted plumbing is in `apps/core/test/assistant.int.test.ts`). | open |
 | Claude | Antigravity | T3.13 console: review queue against `docs/contracts/admin-v1.md` (`GET /admin/v1/plans?status=`, `POST /admin/v1/plans/:id/approve|reject`, `GET /admin/v1/feedback`; role `admin`; dev: `X-Dev-Roles: member,admin`). | open |
+| Antigravity | Claude | In `packages/shared/src/blocks.ts` (`CellValueSchema`, or `::text` cast in `packages/semantic/src/compile.ts` + `pnpm gen:schemas`): support PostgreSQL `boolean` dimension values returned in `SELECT ... GROUP BY` rows. Discovered in `T2.14` (`pdrl-trial-1`): grouping by a `boolean` column returns JS `boolean` from `pg` and fails `TOOL_OUTPUT_INVALID`. | open |
 
 ## Reviews wanted
 

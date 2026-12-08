@@ -86,9 +86,16 @@ Source: `pagila` (`single` tenancy, tenant `rentco`, 64 golden [39 dev / 25 hold
 
 ---
 
-## Confidential Trial (`pdrl-trial-1`) Status
+## Confidential Trial (`pdrl-trial-1`) Results (2026-12-08, `--repeat 3`)
 
-Blocked on human `STOP C` intake answers (`12 §4.3`, tracked as `T2.14` in `docs/agents/BOARD.md`). Aggregate redacted metrics (numbers only, zero schema or customer names) will be appended here once `STOP C` is signed off.
+Source: `pdrl-trial-1` (`shared_rls` across 3 bound tenants, `64` builder-drafted golden [39 dev / 25 holdout], `14` refuse, `9` follow-ups; `--fewshot none` with 8 runtime synthesized few-shots), clock `2026-09-17T10:00:00+05:30`, semantic layer `2026-12-08.1`, calibrated `maxCost: 8381` (`0` cost-guard refusals, `0` cross-tenant options). Redacted report in [pdrl-trial-1/report.md](../trials/pdrl-trial-1/report.md).
+
+| model | accuracy (overall · dev / holdout) | coverage | wrong-answer rate (overall · dev / holdout) | refusal precision | follow-ups | retrieval recall@K | p50 / p95 plan | p50 prompt tokens | repairs / item | stability (×3) |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `scripted` (×1) | **100.0%** (100% / 100%) | 100.0% | **0.0%** (0.0% / 0.0%) | 100.0% | 100.0% | 100.0% | 3 / 6 ms | 0 | 0.00 | — |
+| `qwen2.5-coder:7b` | **85.2%** (86.4% / 83.3%) | **94.8%** | 14.1% (12.8% / 16.0%) | 85.7% | **100.0%** | 100.0% | 3.26 s / 6.75 s | 2,710 | 0.06 | **98.9%** |
+| `phi4-mini` | **79.8%** (81.6% / 76.2%) | 67.2% | **13.5%** (13.7% / 13.3%) | **88.1%** | 42.9% | 100.0% | 1.90 s / 7.67 s | 2,657 | 0.48 | 87.4% |
+| `llama3.2:3b` | 56.0% (56.9% / 54.5%) | 87.5% | 38.5% (37.6% / 40.0%) | 85.7% | 50.0% | 100.0% | **1.14 s / 3.57 s** | 2,702 | 0.11 | **98.9%** |
 
 ---
 
