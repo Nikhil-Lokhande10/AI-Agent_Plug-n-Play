@@ -208,6 +208,8 @@ export const CORE_TABLES = [
   'connector_tokens',
   'oauth_states',
   'confirmations',
+  'devices',
+  'pairing_codes',
   'audit_log',
 ] as const;
 const CHUNK = 500;
