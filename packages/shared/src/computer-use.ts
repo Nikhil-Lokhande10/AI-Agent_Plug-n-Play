@@ -164,6 +164,8 @@ export const AgentMessageSchema = Type.Union([
       ]),
       /** Base64 PNG of the screen after masking; only when the action asked for `capture`. */
       pixels: Type.Optional(Type.String({ minLength: 8, maxLength: 8_000_000 })),
+      /** T5.05: the focused control is a password field (UI Automation IsPassword); typing there is handed back. */
+      secureField: Type.Optional(Type.Boolean()),
     },
     strict,
   ),
