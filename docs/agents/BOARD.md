@@ -71,7 +71,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | T6.01 setup, packs, agent install | Antigravity | done | `ag/T6.01-setup-packs-agent` | `packages/onboarding/src/setup.ts` + `apps/cli/src/setup-commands.ts`: idempotent interactive/scripted `wingman setup` (`--config`, `--json`, `-y`, `0600` secret file writing, CLI secret refusal), `wingman packs list|add|remove`, and `wingman agent install` (Ed25519-signed skills, diff-first, drift check) |
 | T6.06 geospatial bundle | Antigravity | done | `ag/T6.06-geospatial-bundle` | `packs/geo` (`@wingman/pack-geo`, `pdrl.geo`: `geo_area`, `geo_coverage`, WGS84 spherical-excess + swath overlap/missed/exclusion + styled map GeoJSON), `bundles/drone-ops/layer.yaml`, `evals/drone-ops-geo.yaml` (domain words strictly in data layers/evals, `vocab-check` 0 hits) |
 | T6.07 observability and load | Antigravity | done | `ag/T6.07-observability-load` | `packages/shared/src/observability.ts`: W3C `RedactingTracer` + `RedactingMemoryExporter`, `MetricsRegistry` Prometheus exposition (`wingman_process_resident_memory_bytes`, histogram/counter), `bench/load/k6-100-sessions.js`, and `docs/perf/load-and-observability.md` (100 concurrent sessions < 4 GB RSS) |
-| T6.09 documentation and release | Antigravity | todo | | |
+| T6.09 documentation and release | Antigravity | done | `ag/T6.09-docs-release` | `docs/guides/user-guide.md`, `docs/guides/admin-guide.md`, `docs/release/release-1.0.md` (user/admin guides, go-live checklist rehearsal; relative links verified; human release/licence key & pen-test noted alongside parked T4.05/T5.06) |
 
 ## Requests (changes needed in the other agent's files)
 

@@ -167,3 +167,12 @@ Each entry records completed Wave tasks, verification gates, decisions, and devi
   - `bench/load/k6-100-sessions.js` & `docs/perf/load-and-observability.md`.
   - `packages/shared/test/observability.test.ts`: redaction + 100-concurrent-session + `< 4 GB` RSS + Prometheus exposition verification.
 - **Verification:** `@wingman/shared` built, typechecked, and passed all tests; `vocab-check` and `check-confidential` 0 violations.
+
+## 2026-12-08 — Wave 4: T6.09 (`ag/T6.09-docs-release`)
+
+- **Task:** Publish v1.0 user guide, admin guide, release notes, and go-live checklist rehearsal (`Part A §15`).
+- **Artifacts:**
+  - `docs/guides/user-guide.md`: chat provenance (`Verified` vs `General knowledge`), OAuth connectors (`pdrl.google`), write confirmation cards, embedded widget, and computer-use pairing/tiers/stop hotkey.
+  - `docs/guides/admin-guide.md`: `wingman setup`, `packs`, `agent install`, secret hygiene, geospatial bundle data separation, policy enforcement, and sovereign/observability tooling.
+  - `docs/release/release-1.0.md`: v1.0 release notes and go-live checklist rehearsal.
+- **Verification:** Full workspace `build`, `typecheck`, `lint`, `test`, `vocab-check`, and `check-confidential` passed on rebased `origin/main`.
