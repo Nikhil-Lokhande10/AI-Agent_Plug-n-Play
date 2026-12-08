@@ -482,3 +482,4 @@ Hardware: RTX 4050 Laptop 6 GB, Ollama 0.40.18 in Docker, `num_ctx` 4096. Pagila
 - **Rule 13 approval (from `log-antigravity.md`, 2026-12-07, T2.14):** the human approved, for `pdrl-trial-1` only, the restore into the local `trial-pg` container, `rls-script --apply` there, and aggregate-only discovery queries. Nothing else is approved.
 - T3.04 and T3.05 were reviewed and approved by Antigravity before merge (BOARD, Reviews wanted).
 - T6.05 adds no external dependency (`packages/license` uses node:crypto Ed25519 and the existing `canonicalize`).
+| @fastify/websocket (+ ws 8, duplexify, fastify-plugin) | 11.3.8 (`npm view` 2026-12-08) | MIT | The authenticated device channel for the desktop agent (T5.02, FR-CU-01) | `apps/core` |

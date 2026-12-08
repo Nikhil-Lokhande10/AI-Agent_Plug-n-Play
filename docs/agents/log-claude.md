@@ -133,3 +133,8 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 - `wingman doctor` (11 checks with fixes), `backup`/`restore` (consistent snapshot of every core table; restore into an empty migrated DB with audit verification), `upgrade` (backup + transactional migrations), `audit export` (jsonl / RFC 5424 syslog after verification), `retention purge` (≥ 180 days, dry run, never audit), `support-bundle` (secrets withheld). Core exports `migrationStatus`. Tests `ops.int.test.ts` (5, incl. the restore drill). Contract `ops-v1.md`.
 
 - CI fix: `.nvmrc` pinned to `24.23.0` (it said `24`, so CI ran an older 24.x than `engines.node >=24.23.0`; `wingman doctor` flagged it in the T6.02 test).
+
+## 2026-12-08 — Wave 3 contract + T5.02 pairing and channel (review)
+
+- Contract `computer-use-v1.md`; schemas in `packages/shared/src/computer-use.ts` (11 typed actions, key allowlist, tiers, bounds, channel messages, device proof string).
+- Core: dependency `@fastify/websocket` 11.3.8 (MIT, PROGRESS line); migration `0009_devices`; `routes/devices.ts` (pairing codes, pair with device public key, list, revoke, WebSocket channel with challenge–response, `DeviceHub` for T5.04). Tests `devices.int.test.ts` (5).
