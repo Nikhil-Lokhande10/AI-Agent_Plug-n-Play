@@ -8,7 +8,15 @@ import { policyProblems } from '@wingman/policy';
 import { loadKeyring } from '@wingman/secrets';
 import { compileVerifyUnique, type LoadedLayer, layerSchemas, layerTables, loadSemanticLayer } from '@wingman/semantic';
 import type { DestinationStream } from '@wingman/shared';
-import { assertModelAllowed, createLogger, type Dataset, type Logger, toProblem, WingmanError } from '@wingman/shared';
+import {
+  assertModelAllowed,
+  createLogger,
+  type Dataset,
+  isLocalModelHost,
+  type Logger,
+  toProblem,
+  WingmanError,
+} from '@wingman/shared';
 import type { CoreConfig } from './config.js';
 import type { ConnectorConfig } from './connections/oauth.js';
 import { DatasetCache } from './context/index.js';
@@ -67,6 +75,13 @@ export async function createCore(
         context: `source "${sc.id}" at startup`,
       });
     }
+    // T6.04 sovereign build: the model must be local whatever a source allows; connectors are refused below.
+    if (
+      config.sovereign &&
+      activeProvider !== 'scripted' &&
+      !isLocalModelHost(config.llm.baseUrl, config.llm.localHosts)
+    )
+      throw new WingmanError('REMOTE_MODEL_FORBIDDEN', 'a sovereign build only uses a model on this network');
     await migrateCore(db);
     if (config.devMode) await upsertTenants(db, deployment.tenants);
     // T6.05: verified offline; unlicensed packs refuse to start; an expired licence restricts runs (loop).

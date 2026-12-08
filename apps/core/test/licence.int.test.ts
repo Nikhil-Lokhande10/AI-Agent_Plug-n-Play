@@ -91,3 +91,18 @@ describe('licensing in the core (T6.05)', () => {
     expect(() => loadConfig({ ...env, WINGMAN_INSTALL_ID: undefined })).toThrow(/set together/);
   });
 });
+
+describe('sovereign build (T6.04)', () => {
+  it('refuses a model outside the local network, whatever the sources allow', async () => {
+    const env = {
+      WINGMAN_DEV_MODE: 'true',
+      WINGMAN_CORE_DB_URL: h.db.url('wingman_core_owner', 'wingman_core'),
+      WINGMAN_DATA_DB_URL: h.db.url('wingman_reader', 'demo_ops'),
+      WINGMAN_LLM_PROVIDER: 'openai_compat',
+      WINGMAN_LLM_MODEL: 'm',
+      WINGMAN_LLM_BASE_URL: 'https://api.example.com/v1',
+      WINGMAN_SOVEREIGN: 'true',
+    };
+    await expect(createCore(loadConfig(env))).rejects.toMatchObject({ code: 'REMOTE_MODEL_FORBIDDEN' });
+  });
+});

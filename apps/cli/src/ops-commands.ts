@@ -1,8 +1,9 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { loadConfig } from '@wingman/core';
 import type { Command } from 'commander';
 import pg from 'pg';
+import { createBundleManifest, verifyBundle } from './bundle.js';
 import {
   auditExport,
   backupCore,
@@ -108,6 +109,34 @@ export function opsCommands(program: Command, audit: Command, run: Run) {
           { mode: 0o600 },
         );
         return 0;
+      }),
+    );
+
+  const bundle = program.command('bundle').description('offline bundle: hash manifest and verification (T6.04)');
+  bundle
+    .command('manifest <dir>')
+    .description('write bundle.json with the SHA-256 of every file in <dir>')
+    .requiredOption('--release <version>', 'release version')
+    .action(
+      run(async (dir: string, o: { release: string }) => {
+        const m = await createBundleManifest(
+          dir,
+          o.release,
+          loadConfig({ ...process.env, WINGMAN_DEV_MODE: 'true' }).clock,
+        );
+        console.log(`${m.files.length} files listed in ${dir}/bundle.json`);
+        return 0;
+      }),
+    );
+  bundle
+    .command('verify <dir>')
+    .description('refuse a missing, changed or extra file (and check the signature with --public-key)')
+    .option('--public-key <pem-file>', 'release public key')
+    .action(
+      run(async (dir: string, o: { publicKey?: string }) => {
+        const r = await verifyBundle(dir, o.publicKey ? readFileSync(o.publicKey, 'utf8') : null);
+        console.log(JSON.stringify(r, null, 2));
+        return r.ok ? 0 : 1;
       }),
     );
 }

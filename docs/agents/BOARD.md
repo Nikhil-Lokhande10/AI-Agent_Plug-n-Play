@@ -65,7 +65,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 |---|---|---|---|---|
 | T6.02 doctor, backup, upgrade, audit export | Claude | done | `claude/T6.02-ops` | `docs/contracts/ops-v1.md`; image rollback + signature check wait for T6.03 (signing keys) |
 | T6.03 images, signing, supply chain | Claude | blocked (signing keys) | | |
-| T6.04 offline bundle, sovereign build | Claude | todo | | |
+| T6.04 offline bundle, sovereign build | Claude | done | `claude/T6.04-offline` | `wingman bundle manifest|verify` (SHA-256 of every file, Ed25519 manifest signature with a release key), sovereign build refuses non-local models and connectors. Image tars and the release key come with T6.03 |
 | T6.05 licensing | Claude | done | `claude/T6.05-licensing` | `packages/license` (Ed25519, offline), boot entitlement check, restricted mode; **production licence-signing key is a human gate** |
 | T6.08 security gates (backend) | Claude | done | `claude/T6.08-security` | SSRF + secret-leak suites, dependency audit in CI, `SECURITY.md`, advisory template, `docs/security/suites.md`. External pen test needs a vendor (human) |
 | T6.01 setup, packs, agent install | Antigravity | todo | | |

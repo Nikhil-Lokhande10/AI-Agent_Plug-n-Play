@@ -27,6 +27,7 @@
     "@wingman/secrets": "workspace:*",
     "@wingman/semantic": "workspace:*",
     "@wingman/shared": "workspace:*",
+    "canonicalize": "5.1.0",
     "commander": "15.1.0",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1",

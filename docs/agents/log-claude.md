@@ -139,3 +139,8 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 - `security.int.test.ts` (21: 17 SSRF URL forms refused, allowlist exactness, no redirect following; secrets never in logs/answers/errors/health, no stacks, problem+json, nosniff).
 - Dependency audit: `cross-spawn` override `>=7.1.1 <8` (critical/high via testcontainers); CI step `pnpm audit --prod --audit-level high`. 4 moderate dev-only advisories accepted and recorded.
 - `SECURITY.md`, `docs/security/advisory-template.md`, `docs/security/suites.md` (map of every suite; what is blocked on humans).
+
+## 2026-12-08 — T6.04 offline bundle and sovereign build
+
+- `apps/cli/src/bundle.ts`: `bundle manifest <dir> --release` (SHA-256 per file, no symlinks) and `bundle verify <dir> [--public-key]` (missing/changed/extra files refused; signature over the canonical manifest). Sovereign mode (`WINGMAN_SOVEREIGN=true`) now also refuses any model outside the local network at boot (connectors were already refused). Tests `bundle.test.ts` (3), sovereign case in `licence.int.test.ts`. CLI gains `canonicalize` (already pinned in the workspace).
+- Left for T6.03 (blocked on keys): building image tars into the bundle, signing in CI, `install --offline` loading images.
