@@ -39,6 +39,15 @@ describe('shared', () => {
     expect(v({ type: 'kpi', label: 'x', value: 1, unit: null, formatted: '1' })).toBe(true);
     expect(v({ type: 'text', text: 'hi', extra: 1 })).toBe(false);
     expect(v({ type: 'nope' })).toBe(false);
+    const map = (coordinates: unknown) => ({
+      type: 'map',
+      title: 'Area',
+      geojson: { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates } }] },
+      bounds: [73, 18, 74, 19],
+    });
+    expect(v(map([73.8, 18.5]))).toBe(true);
+    expect(v(map([73.8, 95]))).toBe(false); // latitude out of range
+    expect(v(map('POINT(1 2)'))).toBe(false);
   });
 
   it('logger redacts params, rows and question', () => {

@@ -135,7 +135,11 @@ export function compile(
 
   const select: string[] = [];
   const dimCount = v.dimensions.length;
-  for (const x of v.dimensions) select.push(`${dimExpr(layer.dimensions[x]!)} AS ${d.ident(x)}`);
+  // pg returns booleans as JS booleans; result cells are string | number | null, so they go out as text.
+  for (const x of v.dimensions) {
+    const dim = layer.dimensions[x]!;
+    select.push(`${dim.dataType === 'boolean' ? `CAST(${dimExpr(dim)} AS text)` : dimExpr(dim)} AS ${d.ident(x)}`);
+  }
   const timeExpr = tc ? col(ent(tc.entity), tc.column) : '';
   const compareMode = v.compare !== null && v.time !== null && v.compareTime !== null && tc !== null;
   let curWin = '';

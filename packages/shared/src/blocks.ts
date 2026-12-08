@@ -143,6 +143,64 @@ export const ConfirmationBlock = Type.Object(
   },
   strict,
 );
+/** T3.03: GeoJSON (WGS84 lng/lat) drawn on the customer's tiles; coordinates bounded so a block stays small. */
+// Ajv runs JSON Schema 2020-12, where fixed-position arrays are `prefixItems` (TypeBox tuples emit draft-07 `items`).
+const pair = <T>(a: object, b: object) =>
+  Type.Unsafe<T>({ type: 'array', prefixItems: [a, b], items: false, minItems: 2 });
+const Lng = Type.Number({ minimum: -180, maximum: 180 });
+const Lat = Type.Number({ minimum: -90, maximum: 90 });
+const LngLat = pair<[number, number]>(Lng, Lat);
+const Ring = Type.Array(LngLat, { maxItems: 10_000 });
+const Geometry = Type.Union([
+  Type.Object({ type: Type.Literal('Point'), coordinates: LngLat }, strict),
+  Type.Object({ type: Type.Literal('MultiPoint'), coordinates: Ring }, strict),
+  Type.Object({ type: Type.Literal('LineString'), coordinates: Ring }, strict),
+  Type.Object({ type: Type.Literal('MultiLineString'), coordinates: Type.Array(Ring, { maxItems: 1000 }) }, strict),
+  Type.Object({ type: Type.Literal('Polygon'), coordinates: Type.Array(Ring, { maxItems: 1000 }) }, strict),
+  Type.Object(
+    {
+      type: Type.Literal('MultiPolygon'),
+      coordinates: Type.Array(Type.Array(Ring, { maxItems: 1000 }), { maxItems: 1000 }),
+    },
+    strict,
+  ),
+]);
+export const MapBlock = Type.Object(
+  {
+    type: Type.Literal('map'),
+    datasetId: Type.Optional(Type.String()),
+    title: Type.Optional(Type.String()),
+    geojson: Type.Object(
+      {
+        type: Type.Literal('FeatureCollection'),
+        features: Type.Array(
+          Type.Object(
+            {
+              type: Type.Literal('Feature'),
+              id: Type.Optional(Type.Union([Type.String(), Type.Number()])),
+              geometry: Geometry,
+              properties: Type.Optional(
+                Type.Record(Type.String(), Type.Union([Type.String(), Type.Number(), Type.Boolean(), Type.Null()])),
+              ),
+            },
+            strict,
+          ),
+          { maxItems: 5000 },
+        ),
+      },
+      strict,
+    ),
+    bounds: Type.Optional(
+      Type.Unsafe<[number, number, number, number]>({
+        type: 'array',
+        prefixItems: [Lng, Lat, Lng, Lat],
+        items: false,
+        minItems: 4,
+      }),
+    ),
+  },
+  strict,
+);
 export const ErrorBlock = Type.Object({ type: Type.Literal('error'), problem: ProblemSchema }, strict);
 
 export const ResultBlockSchema = Type.Union([
@@ -156,6 +214,7 @@ export const ResultBlockSchema = Type.Union([
   RefusalBlock,
   ErrorBlock,
   ConfirmationBlock,
+  MapBlock,
 ]);
 export type ResultBlock = Static<typeof ResultBlockSchema>;
 export type BlockType = ResultBlock['type'];
@@ -170,4 +229,5 @@ export const BLOCK_TYPES: readonly BlockType[] = [
   'refusal',
   'error',
   'confirmation',
+  'map',
 ];

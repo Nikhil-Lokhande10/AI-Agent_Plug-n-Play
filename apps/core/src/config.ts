@@ -51,6 +51,8 @@ const EnvSchema = Type.Object({
   WINGMAN_INSTALL_ID: Type.Optional(Type.String({ pattern: '^[A-Za-z0-9-]{8,64}$' })),
   WINGMAN_KEYRING_FILE: Type.Optional(Type.String({ minLength: 1 })),
   WINGMAN_PUBLIC_URL: Type.Optional(Type.String({ pattern: '^https?://' })),
+  WINGMAN_EMBED_ORIGINS: Type.Optional(Type.String()),
+  WINGMAN_MAP_ORIGIN: Type.Optional(Type.String()),
   WINGMAN_SOVEREIGN: Type.Optional(Bool),
   WINGMAN_ID_ISSUER: Type.Optional(Type.String()),
   WINGMAN_ID_AUDIENCE: Type.Optional(Type.String()),
@@ -98,6 +100,8 @@ export interface CoreConfig {
   publicUrl: string | null;
   /** Sovereign build: no connectors, no outbound calls. */
   sovereign: boolean;
+  /** Origins allowed to embed the chat app (`<wingman-widget>`), and the map tile server origin. */
+  ui: { embedOrigins: string[]; mapOrigin: string | null };
 }
 
 /** The repo root (holds pnpm-workspace.yaml), or WINGMAN_HOME. Relative config paths resolve against it. */
@@ -111,6 +115,17 @@ export function findHome(start = import.meta.dirname): string {
 const LOOPBACK = new Set(['127.0.0.1', '::1']);
 const fail = (detail: string): never => {
   throw new WingmanError('CONFIG_INVALID', detail);
+};
+
+/** An exact http(s) origin, so it can go into a CSP header as is. */
+const origin = (name: string, v: string): string => {
+  let u: URL | null = null;
+  try {
+    u = new URL(v);
+  } catch {}
+  return u && (u.protocol === 'https:' || u.protocol === 'http:') && u.origin === v
+    ? v
+    : fail(`${name}: "${v}" must be an origin like https://host[:port], without a path`);
 };
 
 /** Validate the environment at boot (01 §21). Any problem is CONFIG_INVALID; the core refuses to start. */
@@ -205,5 +220,13 @@ export function loadConfig(env: Record<string, string | undefined>): CoreConfig 
     keyringFile: e.WINGMAN_KEYRING_FILE ? path(e.WINGMAN_KEYRING_FILE) : null,
     publicUrl: e.WINGMAN_PUBLIC_URL ?? null,
     sovereign: e.WINGMAN_SOVEREIGN === 'true',
+    ui: {
+      embedOrigins: (e.WINGMAN_EMBED_ORIGINS ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((s) => origin('WINGMAN_EMBED_ORIGINS', s)),
+      mapOrigin: e.WINGMAN_MAP_ORIGIN ? origin('WINGMAN_MAP_ORIGIN', e.WINGMAN_MAP_ORIGIN) : null,
+    },
   };
 }

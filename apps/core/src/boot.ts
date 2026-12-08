@@ -261,6 +261,7 @@ export async function createCore(
       identity: config.identity ? new SessionIdentityResolver(db, config.clock) : new DevIdentityResolver(db),
       ...(config.identity ? { verifyAssertion: assertionVerifier(config.identity, config.clock) } : {}),
       devMode: config.devMode,
+      ui: config.ui,
       tenants: deployment.tenants,
       llmProbe: llmProbe(model, config.llm.baseUrl),
     };

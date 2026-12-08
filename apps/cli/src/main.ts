@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { applyWidgetInit, formatInitDiff, planWidgetInit } from '@wingman/onboarding';
 import { toProblem, WingmanError } from '@wingman/shared';
 import { Command } from 'commander';
 import {
@@ -248,5 +249,25 @@ evalCmd
   );
 
 setupCommands(program, run);
+
+program
+  .command('init')
+  .argument('[dir]', 'the host web project', '.')
+  .requiredOption('--core-origin <url>', 'the Wingman core origin, e.g. https://wingman.example.com')
+  .option('--yes', 'write the files shown in the diff')
+  .description('add <wingman-widget> to a host web project; shows the diff, writes only with --yes (T3.12)')
+  .action(
+    run((dir: string, opts: { coreOrigin: string; yes?: boolean }) => {
+      const plan = planWidgetInit(dir, { coreOrigin: opts.coreOrigin });
+      console.log(formatInitDiff(plan));
+      if (!opts.yes) {
+        console.log('Nothing written. Re-run with --yes to write these files.');
+        return 0;
+      }
+      const r = applyWidgetInit(plan, { yes: true });
+      console.log(`Written: ${r.written.join(', ') || 'none'}; skipped: ${r.skipped.join(', ') || 'none'}`);
+      return 0;
+    }),
+  );
 
 await program.parseAsync();

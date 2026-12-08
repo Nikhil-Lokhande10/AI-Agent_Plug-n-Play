@@ -12,6 +12,7 @@ import { devRoutes } from './routes/dev.js';
 import { DeviceHub, deviceRoutes } from './routes/devices.js';
 import { runtimeRoutes } from './routes/runtime.js';
 import { sessionRoutes } from './routes/sessions.js';
+import { type UiOptions, uiRoutes } from './routes/ui.js';
 import type { TenantBinding } from './sources.js';
 
 export interface AppDeps extends LoopDeps {
@@ -21,6 +22,8 @@ export interface AppDeps extends LoopDeps {
   /** Set when production identity is configured (T3.04): enables the session routes. */
   verifyAssertion?: (token: string) => Promise<Assertion>;
   devMode: boolean;
+  /** Built chat app and console (served when their dist folders exist). */
+  ui?: UiOptions;
   tenants?: TenantBinding[];
   llmProbe: () => Promise<'reachable' | 'unreachable' | 'not_checked'>;
 }
@@ -78,6 +81,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   if (deps.oauth) connectionRoutes(app, { ...deps.oauth, identity: deps.identity });
   if (deps.verifyAssertion) sessionRoutes(app, { ...deps, verify: deps.verifyAssertion });
   if (deps.devMode) devRoutes(app, deps);
+  uiRoutes(app, deps.ui ?? { embedOrigins: [], mapOrigin: null });
   return app;
 }
 

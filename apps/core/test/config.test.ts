@@ -27,6 +27,22 @@ describe('loadConfig (02 §7.1 Config)', () => {
     expect(c.sourcePoolMax).toBe(5);
   });
 
+  it('embed and map origins must be exact origins (they go into the CSP header)', () => {
+    const c = loadConfig({
+      ...base,
+      WINGMAN_EMBED_ORIGINS: 'https://a.example, http://b.example:8080',
+      WINGMAN_MAP_ORIGIN: 'https://tiles.example',
+    });
+    expect(c.ui).toEqual({
+      embedOrigins: ['https://a.example', 'http://b.example:8080'],
+      mapOrigin: 'https://tiles.example',
+    });
+    expect(loadConfig(base).ui).toEqual({ embedOrigins: [], mapOrigin: null });
+    for (const bad of ['*', 'https://a.example/path', "https://a.example; script-src 'unsafe-inline'", 'javascript:x'])
+      expect(code({ ...base, WINGMAN_EMBED_ORIGINS: bad })).toBe('CONFIG_INVALID');
+    expect(code({ ...base, WINGMAN_MAP_ORIGIN: 'tiles.example' })).toBe('CONFIG_INVALID');
+  });
+
   it('a missing model with a non-scripted provider → CONFIG_INVALID', () => {
     expect(code({ ...base, WINGMAN_LLM_MODEL: '' })).toBe('CONFIG_INVALID');
     expect(code({ ...base, WINGMAN_LLM_MODEL: '', WINGMAN_LLM_PROVIDER: 'scripted' })).toBe('ok');

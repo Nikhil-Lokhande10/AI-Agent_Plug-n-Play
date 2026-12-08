@@ -9,7 +9,7 @@ import {
   validateRequest,
 } from '../src/index.js';
 import { CASES } from './compile-cases.js';
-import { CLOCK, demoLayer, KRISHI_VALUES, krishiValues, q, rel } from './helpers.js';
+import { CLOCK, demoLayer, KRISHI_VALUES, krishiValues, mutatedLayer, q, rel } from './helpers.js';
 
 const L = demoLayer();
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
@@ -73,6 +73,29 @@ LIMIT $4::int`),
     );
     expect(c.sql).not.toContain('Nashik');
     expect(c.params).toContain(evil);
+  });
+
+  it('a boolean dimension is selected as text, so result cells stay string|number|null', async () => {
+    const BL = mutatedLayer((y) => {
+      y.dimensions.pilot_active = {
+        ...y.dimensions.district,
+        entity: 'pilots',
+        column: 'active',
+        dataType: 'boolean',
+        label: 'Pilot active',
+        synonyms: [],
+        phrase: 'pilot active {value}',
+      };
+    });
+    const r = await validateRequest(
+      q({ metrics: ['flight_count'], dimensions: ['pilot_active'] }),
+      BL,
+      async () => ({ open: true }),
+      CLOCK,
+    );
+    if (!('ok' in r)) throw new Error(JSON.stringify(r));
+    const c = compile(r.ok, BL, { maxRows: 1000 });
+    expect(norm(c.sql)).toContain('CAST(p."active" AS text) AS "pilot_active"');
   });
 
   it('quotes identifiers defensively', () => {
