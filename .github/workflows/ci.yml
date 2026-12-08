@@ -27,6 +27,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Dependency audit (fails on high or critical; T6.08)
+        run: pnpm audit --prod --audit-level high
       - name: Python for the identity-bridge reference test (packages/identity/bridge/python)
         run: |
           python3 -m venv "$RUNNER_TEMP/py"

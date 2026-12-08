@@ -133,3 +133,9 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 - `wingman doctor` (11 checks with fixes), `backup`/`restore` (consistent snapshot of every core table; restore into an empty migrated DB with audit verification), `upgrade` (backup + transactional migrations), `audit export` (jsonl / RFC 5424 syslog after verification), `retention purge` (≥ 180 days, dry run, never audit), `support-bundle` (secrets withheld). Core exports `migrationStatus`. Tests `ops.int.test.ts` (5, incl. the restore drill). Contract `ops-v1.md`.
 
 - CI fix: `.nvmrc` pinned to `24.23.0` (it said `24`, so CI ran an older 24.x than `engines.node >=24.23.0`; `wingman doctor` flagged it in the T6.02 test).
+
+## 2026-12-08 — T6.08 backend security gates
+
+- `security.int.test.ts` (21: 17 SSRF URL forms refused, allowlist exactness, no redirect following; secrets never in logs/answers/errors/health, no stacks, problem+json, nosniff).
+- Dependency audit: `cross-spawn` override `>=7.1.1 <8` (critical/high via testcontainers); CI step `pnpm audit --prod --audit-level high`. 4 moderate dev-only advisories accepted and recorded.
+- `SECURITY.md`, `docs/security/advisory-template.md`, `docs/security/suites.md` (map of every suite; what is blocked on humans).

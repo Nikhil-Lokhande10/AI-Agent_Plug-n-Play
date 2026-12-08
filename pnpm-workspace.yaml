@@ -4,3 +4,6 @@ packages:
   - packs/*
 onlyBuiltDependencies:
   - esbuild
+overrides:
+  # T6.08: GHSA-w3gc-668g-rf8f and related (critical/high) via testcontainers > archiver > glob > foreground-child.
+  cross-spawn: ">=7.1.1 <8"
