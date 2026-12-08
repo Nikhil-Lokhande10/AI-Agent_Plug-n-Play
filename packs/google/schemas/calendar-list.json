@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["timeMin", "timeMax"],
+  "properties": {
+    "timeMin": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 64
+    },
+    "timeMax": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 64
+    },
+    "maxResults": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+    }
+  },
+  "additionalProperties": false
+}

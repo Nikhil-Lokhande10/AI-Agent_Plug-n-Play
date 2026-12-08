@@ -1,0 +1,23 @@
+{
+  "name": "@wingman/pack-google",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --config ../../vitest.config.ts"
+  },
+  "dependencies": {
+    "@wingman/pack-kit": "workspace:*",
+    "@wingman/shared": "workspace:*",
+    "typebox": "1.4.7"
+  }
+}

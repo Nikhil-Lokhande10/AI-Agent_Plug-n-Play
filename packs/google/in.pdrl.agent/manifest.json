@@ -1,0 +1,102 @@
+{
+  "manifestVersion": 1,
+  "id": "pdrl.google",
+  "name": "Google Workspace",
+  "version": "0.1.0",
+  "publisher": "PDRL",
+  "description": "Search and read Gmail, create Gmail drafts and emails, list/create/update Google Calendar events, and create Google Meet spaces.",
+  "engines": {
+    "core": ">=0.1.0 <1.0.0"
+  },
+  "sku": "edition:assistant",
+  "roles": [],
+  "tools": [
+    {
+      "name": "gmail_search",
+      "description": "Search Gmail messages in the signed-in user's mailbox using Gmail search syntax and return matching message summaries.",
+      "risk": "read",
+      "untrustedOutput": true,
+      "inputSchema": { "$ref": "schemas/gmail-search.json" },
+      "outputSchema": { "$ref": "schemas/tool-result.json" },
+      "cache": { "mode": "none", "sideEffects": false },
+      "resultBlocks": ["text", "table", "error"]
+    },
+    {
+      "name": "gmail_read",
+      "description": "Read the subject, sender, date, and snippet of a specific Gmail message by its message ID.",
+      "risk": "read",
+      "untrustedOutput": true,
+      "inputSchema": { "$ref": "schemas/gmail-read.json" },
+      "outputSchema": { "$ref": "schemas/tool-result.json" },
+      "cache": { "mode": "none", "sideEffects": false },
+      "resultBlocks": ["text", "error"]
+    },
+    {
+      "name": "gmail_draft",
+      "description": "Create a Gmail draft email with recipients, subject, and plain-text body without sending it.",
+      "risk": "write",
+      "inputSchema": { "$ref": "schemas/gmail-compose.json" },
+      "outputSchema": { "$ref": "schemas/tool-result.json" },
+      "cache": { "mode": "none", "sideEffects": true },
+      "resultBlocks": ["text", "error"]
+    },
+    {
+      "name": "gmail_send",
+      "description": "Send an email from the user's Gmail account to specified recipients (always requires user confirmation).",
+      "risk": "write",
+      "inputSchema": { "$ref": "schemas/gmail-compose.json" },
+      "outputSchema": { "$ref": "schemas/tool-result.json" },
+      "cache": { "mode": "none", "sideEffects": true },
+      "resultBlocks": ["text", "error"]
+    },
+    {
+      "name": "calendar_list",
+      "description": "List events on the user's primary Google Calendar within an ISO-8601 time window.",
+      "risk": "read",
+      "untrustedOutput": true,
+      "inputSchema": { "$ref": "schemas/calendar-list.json" },
+      "outputSchema": { "$ref": "schemas/tool-result.json" },
+      "cache": { "mode": "none", "sideEffects": false },
+      "resultBlocks": ["text", "table", "error"]
+    },
+    {
+      "name": "calendar_create_event",
+      "description": "Create a new event on the user's primary Google Calendar with optional attendees and Google Meet link.",
+      "risk": "write",
+      "inputSchema": { "$ref": "schemas/calendar-create-event.json" },
+      "outputSchema": { "$ref": "schemas/tool-result.json" },
+      "cache": { "mode": "none", "sideEffects": true },
+      "resultBlocks": ["text", "error"]
+    },
+    {
+      "name": "calendar_update_event",
+      "description": "Update the title, start/end times, or description of an existing Google Calendar event.",
+      "risk": "write",
+      "inputSchema": { "$ref": "schemas/calendar-update-event.json" },
+      "outputSchema": { "$ref": "schemas/tool-result.json" },
+      "cache": { "mode": "none", "sideEffects": true },
+      "resultBlocks": ["text", "error"]
+    },
+    {
+      "name": "meet_create_space",
+      "description": "Create a standalone Google Meet meeting space and return its joining URL and code.",
+      "risk": "write",
+      "inputSchema": { "$ref": "schemas/meet-create-space.json" },
+      "outputSchema": { "$ref": "schemas/tool-result.json" },
+      "cache": { "mode": "none", "sideEffects": true },
+      "resultBlocks": ["text", "error"]
+    }
+  ],
+  "permissions": {
+    "connections": [],
+    "egress": ["gmail.googleapis.com", "www.googleapis.com", "meet.googleapis.com"],
+    "oauth": ["google"]
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "skills": [],
+  "selfTest": "selfTest"
+}

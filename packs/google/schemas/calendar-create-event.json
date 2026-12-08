@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["summary", "start", "end"],
+  "properties": {
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "start": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 64
+    },
+    "end": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 64
+    },
+    "attendees": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "email",
+        "maxLength": 254
+      },
+      "maxItems": 20
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "addMeetLink": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

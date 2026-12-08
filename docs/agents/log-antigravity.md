@@ -118,3 +118,11 @@ Each entry records completed Wave tasks, verification gates, decisions, and devi
     - `llama3.2:3b`: `83.3%` (25/30; `66.7%` general, `100.0%` data, `0` false-general leaks, `1,169 ms` p50 / `2,876 ms` p95).
     - `phi4-mini`: `36.7%` (11/30; `0.0%` general, `73.3%` data, `0` false-general leaks, `1,887 ms` p50 / `7,559 ms` p95).
 - **Gate:** `pnpm -w build`, `pnpm -w typecheck`, `pnpm -w lint`, `pnpm -w test`, `scripts/vocab-check.ts` (0 hits), `scripts/check-confidential.ts` (0 violations).
+
+## 2026-12-08 — Wave 3 Pairing Review & Wave 2 Google Workspace Pack (`T4.06`) (`ag/T4.06-google-pack`)
+
+- **Wave 3 Security Review (`claude/W3-contract-pairing`):** Reviewed `packages/shared/src/computer-use.ts`, `apps/core/src/routes/devices.ts`, migration `0009_devices.sql`, and `docs/contracts/computer-use-v1.md`. Ran `apps/core/test/devices.int.test.ts` (`5/5` pass) and **approved** in `docs/agents/BOARD.md`.
+- **Delivered `T4.06` (`packs/google`, `@wingman/pack-google`) & `docs/guides/google-connector.md`:**
+  - Implemented `pdrl.google` using `ctx.connector.request('google', ...)` (`permissions.oauth: ["google"]`, `permissions.egress: ["gmail.googleapis.com", "www.googleapis.com", "meet.googleapis.com"]`) with 8 tools: `gmail_search` (`untrustedOutput: true`), `gmail_read` (`untrustedOutput: true`), `gmail_draft`, `gmail_send`, `calendar_list` (`untrustedOutput: true`), `calendar_create_event` (with optional `conferenceData` Meet creation), `calendar_update_event`, and `meet_create_space`.
+  - Documented Google Cloud OAuth testing-mode setup (`clientId: 257743522268-rjq7jjk97vlp0hujg964gec83gsuskj7.apps.googleusercontent.com`) and env-var `connections.yaml` configuration in `docs/guides/google-connector.md`.
+  - Marked `T4.05` `blocked (M365 dev sandbox refused)` per user update.

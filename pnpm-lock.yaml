@@ -535,6 +535,18 @@ importers:
         specifier: 1.4.7
         version: 1.4.7
 
+  packs/google:
+    dependencies:
+      '@wingman/pack-kit':
+        specifier: workspace:*
+        version: link:../../packages/pack-kit
+      '@wingman/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      typebox:
+        specifier: 1.4.7
+        version: 1.4.7
+
   packs/sql:
     dependencies:
       '@wingman/pack-kit':
