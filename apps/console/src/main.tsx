@@ -1,15 +1,13 @@
+import './styles.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-
-export function ConsolePlaceholder() {
-  return <main>Wingman Admin Console</main>;
-}
+import { ConsoleApp } from './App.js';
 
 const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      <ConsolePlaceholder />
+      <ConsoleApp />
     </StrictMode>,
   );
 }

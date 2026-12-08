@@ -99,3 +99,12 @@ Each entry records completed Wave tasks, verification gates, decisions, and devi
   - Sample React (`apps/web/examples/react-host.tsx`) and plain-HTML (`apps/web/examples/html-host.html`) host harnesses + jsdom tests (`apps/web/test/widget.test.tsx`).
   - `init` framework detector (`nextjs`, `react-vite`, `react`, `html`), diff-first preview (`formatInitDiff`), and widget + server-side `jose` identity-bridge generator (`packages/onboarding/src/init.ts` + `test/init.test.ts`).
 - **Gate:** `pnpm -w build`, `pnpm -w typecheck`, `pnpm -w lint`, `pnpm -w test`, `scripts/vocab-check.ts` (0 hits), `scripts/check-confidential.ts` (0 violations).
+
+## 2026-12-08 — Wave 1: Admin Console UI (`T3.13`) (`ag/T3.13-admin-console`)
+
+- **Delivered in `apps/console` (`@wingman/console`):**
+  - Built React 19 + Vite Admin Console against `docs/contracts/admin-v1.md` and `/health` (`X-Dev-Roles: member,admin` in dev + Bearer session support, clear `403 FORBIDDEN` state for non-admin callers).
+  - **Review Queue & Feedback:** Live `GET /admin/v1/plans?status=pending|approved|rejected`, `Approve plan` / `Reject plan` (`POST /admin/v1/plans/:id/approve|reject`), and `GET /admin/v1/feedback`.
+  - **Admin Sections:** Packs enable/permissions + dynamic `configSchema` form, Semantic Layer review/approval view, Traces & Hash-Chained Audit filterable viewer, Eval Reports summary, and live `/health` status cards (`coreDb`, `sources`, `llm`).
+  - **Verification:** MSW contract mocks + `axe-core` accessibility tests (`2/2` pass), `vite build`, `tsc --noEmit`, `biome check`, `vocab-check.ts` (`0` hits).
+- **Gate:** `pnpm -w build`, `pnpm -w typecheck`, `pnpm -w lint`, `pnpm -w test`, `scripts/vocab-check.ts` (0 hits), `scripts/check-confidential.ts` (0 violations).
