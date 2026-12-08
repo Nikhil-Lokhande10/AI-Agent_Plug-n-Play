@@ -1,0 +1,21 @@
+# OAuth connectors (T4.04, docs/contracts/connections-v1.md). Copy to deploy/dev/local/connections.yaml
+# (git-ignored) to enable; connectors also need WINGMAN_KEYRING_FILE and WINGMAN_PUBLIC_URL.
+# Client ids and secrets come from the environment variables named here, never from this file.
+connectors:
+  - id: google
+    name: Google
+    authorizeUrl: https://accounts.google.com/o/oauth2/v2/auth
+    tokenUrl: https://oauth2.googleapis.com/token
+    revokeUrl: https://oauth2.googleapis.com/revoke
+    clientIdEnv: WINGMAN_GOOGLE_CLIENT_ID
+    clientSecretEnv: WINGMAN_GOOGLE_CLIENT_SECRET
+    scopes:
+      - openid
+      - email
+      - https://www.googleapis.com/auth/gmail.readonly
+      - https://www.googleapis.com/auth/gmail.compose
+      - https://www.googleapis.com/auth/gmail.send
+      - https://www.googleapis.com/auth/calendar.events
+    authorizeParams:
+      access_type: offline # Google returns a refresh token only with this
+      prompt: consent

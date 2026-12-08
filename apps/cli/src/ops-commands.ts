@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { loadConfig } from '@wingman/core';
 import { systemClock } from '@wingman/shared';
@@ -135,6 +136,27 @@ export function opsCommands(program: Command, audit: Command, run: Run) {
         const r = await verifyBundle(dir, o.publicKey ? readFileSync(o.publicKey, 'utf8') : null);
         console.log(JSON.stringify(r, null, 2));
         return r.ok ? 0 : 1;
+      }),
+    );
+
+  program
+    .command('keyring')
+    .description('token vault keyring (T4.03)')
+    .command('init <file>')
+    .description(
+      'write a new keyring with one random 32-byte key (file mode 0600); keep it outside the database and backups',
+    )
+    .action(
+      run(async (file: string) => {
+        if (existsSync(file)) throw new Error(`${file} exists; refusing to overwrite a keyring`);
+        writeFileSync(
+          file,
+          `${JSON.stringify({ current: 'k1', keys: { k1: randomBytes(32).toString('base64') } })}
+`,
+          { mode: 0o600 },
+        );
+        console.log(`keyring written to ${file}`);
+        return 0;
       }),
     );
 }

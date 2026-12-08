@@ -86,6 +86,7 @@ beforeAll(async () => {
           clientIdEnv: 'ACME_CLIENT_ID',
           clientSecretEnv: null,
           scopes: ['mail.read', 'offline_access'],
+          authorizeParams: { access_type: 'offline', prompt: 'consent' },
         },
       ],
     }),
@@ -129,6 +130,8 @@ describe('OAuth connection service (T4.04)', () => {
       redirect_uri: 'https://wingman.example/runtime/v1/connections/acme/callback',
       scope: 'mail.read offline_access',
       code_challenge_method: 'S256',
+      access_type: 'offline',
+      prompt: 'consent',
     });
   });
 

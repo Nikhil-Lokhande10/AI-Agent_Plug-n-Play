@@ -19,6 +19,7 @@ export interface ConnectorConfig {
   clientId: string;
   clientSecret: string | null;
   scopes: string[];
+  authorizeParams?: Record<string, string>;
 }
 
 export interface OAuthDeps {
@@ -83,6 +84,7 @@ export async function startConnection(d: OAuthDeps, o: TokenOwner): Promise<{ au
     state,
     code_challenge: b64url(createHash('sha256').update(verifier).digest()),
     code_challenge_method: 'S256',
+    ...c.authorizeParams,
   }).toString();
   return { authorizeUrl: u.toString() };
 }

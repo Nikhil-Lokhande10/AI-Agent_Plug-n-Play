@@ -144,3 +144,7 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 
 - `apps/cli/src/bundle.ts`: `bundle manifest <dir> --release` (SHA-256 per file, no symlinks) and `bundle verify <dir> [--public-key]` (missing/changed/extra files refused; signature over the canonical manifest). Sovereign mode (`WINGMAN_SOVEREIGN=true`) now also refuses any model outside the local network at boot (connectors were already refused). Tests `bundle.test.ts` (3), sovereign case in `licence.int.test.ts`. CLI gains `canonicalize` (already pinned in the workspace).
 - Left for T6.03 (blocked on keys): building image tars into the bundle, signing in CI, `install --offline` loading images.
+
+## 2026-12-08 — Google connector configuration
+
+- Human provided a Google OAuth client id (kept in local `.env`). Connector schema gains allowlisted `authorizeParams` (Google needs `access_type=offline`); `deploy/dev/connections.example.yaml`; `wingman keyring init`; setup steps in `connections-v1.md`. M365 and the Windows VM parked by the human.

@@ -74,6 +74,19 @@ const ConnectorFileSchema = Type.Object(
           clientIdEnv: Type.String({ pattern: '^[A-Z][A-Z0-9_]*$' }),
           clientSecretEnv: Type.Union([Type.String({ pattern: '^[A-Z][A-Z0-9_]*$' }), Type.Null()]),
           scopes: Type.Array(Type.String({ minLength: 1, maxLength: 200 }), { minItems: 1, maxItems: 30 }),
+          /** Extra sign-in parameters a provider needs (e.g. Google: access_type=offline, prompt=consent). */
+          authorizeParams: Type.Optional(
+            Type.Object(
+              {
+                access_type: Type.Optional(Type.Union([Type.Literal('offline'), Type.Literal('online')])),
+                prompt: Type.Optional(
+                  Type.Union([Type.Literal('consent'), Type.Literal('select_account'), Type.Literal('login')]),
+                ),
+                include_granted_scopes: Type.Optional(Type.Union([Type.Literal('true'), Type.Literal('false')])),
+              },
+              { additionalProperties: false },
+            ),
+          ),
         },
         { additionalProperties: false },
       ),

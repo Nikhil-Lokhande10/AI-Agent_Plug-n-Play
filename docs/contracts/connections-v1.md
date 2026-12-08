@@ -8,6 +8,13 @@ Code: `packages/secrets` (vault), `apps/core/src/connections/{tokens,oauth,egres
 - `deploy/<env>/connections.yaml` (or `local/connections.yaml`): `connectors: [{ id, name, authorizeUrl, tokenUrl, revokeUrl|null, clientIdEnv, clientSecretEnv|null, scopes[] }]`. Client id and secret are read from the named environment variables, never from the file.
 - Required when any connector exists: `WINGMAN_KEYRING_FILE` (vault keyring, outside the database: `{ "current": "k1", "keys": { "k1": "<32 bytes base64>" } }`) and `WINGMAN_PUBLIC_URL` (the redirect URI is `<public>/runtime/v1/connections/<id>/callback`; register exactly that at the provider). `WINGMAN_SOVEREIGN=true` refuses any connector.
 
+### Google (T4.06) setup
+
+1. Google Cloud console: OAuth consent screen in *Testing* mode with your test users; an OAuth client of type **Web application** with the authorised redirect URI `<WINGMAN_PUBLIC_URL>/runtime/v1/connections/google/callback` (dev: `http://127.0.0.1:8443/runtime/v1/connections/google/callback`); enable the Gmail and Google Calendar APIs.
+2. `.env` (git-ignored): `WINGMAN_GOOGLE_CLIENT_ID=…`, `WINGMAN_GOOGLE_CLIENT_SECRET=…` (a Web client needs the secret even with PKCE), `WINGMAN_KEYRING_FILE=.wingman/keyring.json`, `WINGMAN_PUBLIC_URL=http://127.0.0.1:8443`.
+3. `pnpm wingman keyring init .wingman/keyring.json`, then copy `deploy/dev/connections.example.yaml` to `deploy/dev/local/connections.yaml`.
+4. Optional per connector: `authorizeParams` (allowlisted: `access_type`, `prompt`, `include_granted_scopes`). Google returns a refresh token only with `access_type: offline` (and `prompt: consent` on re-consent).
+
 ## 2. Endpoints (bearer session, except the callback)
 
 | Method | Path | Result |
