@@ -88,7 +88,7 @@ export function assertionVerifier(config: VerifierConfig, clock: Clock) {
     }
     const { jti, sub, tenant, roles, iat, exp, aud } = payload;
     if (Array.isArray(aud)) throw new AssertionRejected('audience_list');
-    if (typeof iat !== 'number' || typeof exp !== 'number' || exp - iat > MAX_ASSERTION_SECONDS)
+    if (typeof iat !== 'number' || typeof exp !== 'number' || exp <= iat || exp - iat > MAX_ASSERTION_SECONDS)
       throw new AssertionRejected('lifetime');
     if (typeof jti !== 'string' || !JTI.test(jti)) throw new AssertionRejected('jti');
     if (typeof sub !== 'string' || !SUBJECT.test(sub)) throw new AssertionRejected('sub');

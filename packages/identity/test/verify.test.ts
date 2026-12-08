@@ -91,6 +91,7 @@ describe('assertion verification (T3.04)', () => {
     expect(await rejected(sign(claims({ exp: NOW - 31 })))).toBe('ERR_JWT_EXPIRED');
     expect(await rejected(sign(claims({ iat: NOW - 400, exp: NOW + 10 })))).not.toBe('jti');
     expect(await rejected(sign(claims({ iat: NOW - 10, exp: NOW + 300 })))).toBe('lifetime');
+    expect(await rejected(sign(claims({ iat: NOW + 10, exp: NOW + 5 })))).toBe('lifetime'); // negative duration
     await rejected(sign(claims({ iat: NOW + 120, exp: NOW + 200 })));
     await verify(await sign(claims({ exp: NOW - 20 }))); // inside the 30 s clock tolerance
   });
