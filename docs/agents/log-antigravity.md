@@ -63,3 +63,11 @@ Each entry records completed Wave tasks, verification gates, decisions, and devi
   - `llama3.2:3b`: `56.0%` accuracy (`56.9%` dev / `54.5%` holdout), `87.5%` coverage, `38.5%` wrong-answer rate, `85.7%` refusal precision, `50.0%` follow-ups, `1.14 s / 3.57 s` p50/p95 plan, `98.9%` stability.
 - **Data-Quality & Redacted Reports:** Ran aggregate-only `12 §4.6.5` checks (`0` null/future timestamps, `0` orphan FKs, `1` negative session duration out of `6,543`, IST daytime hour-of-day peaks), wrote `docs/trials/pdrl-trial-1/report.md` (zero confidential names/values) and updated `docs/evals/models.md`. Filed a `BOARD.md` request for `CellValueSchema` boolean support.
 - **Gate:** `pnpm -w build`, `pnpm -w typecheck`, `pnpm -w lint`, `pnpm -w test`, `scripts/vocab-check.ts` (0 hits), `scripts/check-confidential.ts` (0 violations).
+
+
+## 2026-12-08 — Wave 2 Security Reviews (`T4.03`, `T4.04`, `T4.02`) & Wave 1 Kickoff (`ag/W1-board-reviews`)
+
+- **Security Reviews Completed & Approved in `docs/agents/BOARD.md`:**
+  - `claude/T4.03-token-vault`: verified AES-256-GCM envelope encryption, per-secret 32-byte DEK zeroing, JSON-tuple owner AAD (`[tenantId, userRef, connector]`), DEK-only key rotation, hard delete on disconnect, and zero token leakage (`@wingman/secrets` 4/4, `token-vault.int.test.ts` 2/2).
+  - `claude/T4.04-oauth`: verified PKCE S256, hashed single-use 10-min `oauth_states` with sealed verifier, exact redirect URI, 60 s pre-expiry refresh, revoke + hard delete, `WINGMAN_SOVEREIGN` refusal, and HTTPS-only allowlisted `egressFetch` (`redirect: 'manual'`, 10 s timeout) (`connections.int.test.ts` 6/6). Confirmed `connections-v1.md` §3 fits M365/Google and noted optional safe headers (`ConsistencyLevel` / `Prefer`) + `\\.` regex escape.
+  - `claude/T4.02-confirmations`: verified `risk !== 'read'` gate after `decideTool`, RFC 8785 `canonicalize` + SHA-256 `argsDigest` re-verification on approve, single-use 10-min owner-scoped transition, `untrustedOutput` taint overriding `preapproved`, and digest-only audit entries (`confirmations.int.test.ts` 3/3).
