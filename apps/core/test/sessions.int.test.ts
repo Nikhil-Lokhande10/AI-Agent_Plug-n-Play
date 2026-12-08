@@ -187,6 +187,9 @@ describe('identity configuration (T3.04)', () => {
     WINGMAN_CORE_DB_URL: 'postgres://x@127.0.0.1/x',
     WINGMAN_LLM_PROVIDER: 'scripted',
     WINGMAN_HTTP_HOST: '0.0.0.0',
+    WINGMAN_LICENCE_FILE: 'licence.json', // T6.05: required outside dev mode (only presence is checked here)
+    WINGMAN_LICENCE_PUBLIC_KEY_FILE: 'licence.pub',
+    WINGMAN_INSTALL_ID: 'install-0001',
   };
   it('production identity lifts the loopback-only rule; partial or unsafe settings refuse to start', () => {
     const id = { WINGMAN_ID_ISSUER: ISS, WINGMAN_ID_AUDIENCE: AUD, WINGMAN_ID_KEYS: keysPath };

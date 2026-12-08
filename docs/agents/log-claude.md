@@ -101,3 +101,9 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 ## 2026-12-08 — T4.01 multi-step loop
 
 - `apps/core/src/loop/steps.ts` (step planner prompt: column metadata only, tool schemas with `$dataset`), `toolSteps` in the loop (≤ 3 steps, policy + schema checks, dataset chaining, 80% budget degradation, audit `steps`/`budget`/`stepError`), executor handle from `WINGMAN_EXECUTOR_SOCKET`, `WINGMAN_TURN_TOKEN_BUDGET`. Tests `steps.int.test.ts` (4, real executor over a socket). Native provider tool-calling formats and model roles deferred: one JSON-schema step call works on every provider.
+
+## 2026-12-08 — T6.05 licensing
+
+- `packages/license`: signed JSON licence (Ed25519 over RFC 8785 canonical JSON), offline verification, install binding, 30-day grace, `unlicensedPacks`, `mayRun` (sovereign keeps answering when restricted; enterprise stops new runs), offline renewal request/accept. 100% lines.
+- Core: `WINGMAN_LICENCE_FILE` / `_PUBLIC_KEY_FILE` / `WINGMAN_INSTALL_ID` (all or none; required outside dev mode); boot refuses unlicensed packs; loop refuses runs with `LICENCE_REQUIRED` (403) when restricted. Tests `licence.test.ts` (4), `licence.int.test.ts` (2); sessions config test given licence settings.
+- Human gate: who holds the production licence-signing key (PARALLEL-PLAN §5.6).

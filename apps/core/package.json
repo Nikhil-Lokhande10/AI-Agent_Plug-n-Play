@@ -24,6 +24,7 @@
     "@wingman/broker": "workspace:*",
     "@wingman/executor": "workspace:*",
     "@wingman/identity": "workspace:*",
+    "@wingman/license": "workspace:*",
     "@wingman/llm": "workspace:*",
     "@wingman/policy": "workspace:*",
     "@wingman/pack-calc": "workspace:*",

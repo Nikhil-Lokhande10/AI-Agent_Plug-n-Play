@@ -1,4 +1,5 @@
 import { appendAudit } from '@wingman/audit';
+import { type LicenceState, mayRun } from '@wingman/license';
 import type { ChatModel } from '@wingman/llm';
 import { type ExecutorHandle, invokeTool, type ToolContext } from '@wingman/pack-kit';
 import { type Decision, decideMetrics, decideTool, type Policy } from '@wingman/policy';
@@ -68,6 +69,8 @@ export interface LoopDeps {
   executor?: ExecutorHandle;
   /** T4.01: tokens per turn; at 80% no further tool steps are planned. Default 24,000. */
   turnTokenBudget?: number;
+  /** T6.05: the licence state; null in dev mode without a licence (no restriction). */
+  licence?: LicenceState | null;
   runTimeoutMs?: number;
   llmConfig?: { baseUrl: string; localHosts: string[] };
 }
@@ -128,6 +131,11 @@ export async function* handleMessage(
   try {
     if (text.length < 1 || text.length > 500)
       throw new WingmanError('INPUT_INVALID', 'the question must be 1–500 characters');
+    if (deps.licence && !mayRun(deps.licence))
+      throw new WingmanError(
+        'LICENCE_REQUIRED',
+        'This installation needs a valid licence. Ask your administrator to renew it.',
+      );
     const nowIso = deps.clock.now().toString();
     const ctxRec = await loadContext(deps.db, input.conversationId, identity.tenant.id);
     await deps.db.insert(schema.runs).values({

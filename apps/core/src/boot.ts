@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { Broker } from '@wingman/broker';
 import { executorQuery } from '@wingman/executor';
 import { assertionVerifier } from '@wingman/identity';
+import { type LicenceState, licenceState, unlicensedPacks } from '@wingman/license';
 import { type ChatModel, createChatModel } from '@wingman/llm';
 import { policyProblems } from '@wingman/policy';
 import { compileVerifyUnique, type LoadedLayer, layerSchemas, layerTables, loadSemanticLayer } from '@wingman/semantic';
@@ -65,6 +67,25 @@ export async function createCore(
     }
     await migrateCore(db);
     if (config.devMode) await upsertTenants(db, deployment.tenants);
+    // T6.05: verified offline; unlicensed packs refuse to start; an expired licence restricts runs (loop).
+    let licence: LicenceState | null = null;
+    if (config.licence) {
+      const read = (f: string) => readFileSync(f, 'utf8');
+      let raw: unknown = null;
+      try {
+        raw = JSON.parse(read(config.licence.file));
+      } catch {
+        raw = null;
+      }
+      licence = licenceState(raw, read(config.licence.publicKeyFile), config.clock, config.licence.installId);
+      const missing = unlicensedPacks(licence, config.packs);
+      if (licence.licence && missing.length > 0)
+        throw new WingmanError('CONFIG_INVALID', `packs not in the licence: ${missing.join(', ')}`);
+      logger.info(
+        { licence: licence.status, ...('daysLeft' in licence ? { daysLeft: licence.daysLeft } : {}) },
+        'licence',
+      );
+    }
     const registry = await loadRegistry(config.packs, config.home, { charts: {} });
     const problems = policyProblems(deployment.policy, {
       tools: new Set(registry.packs.flatMap((p) => p.manifest.tools.map((t) => `${p.manifest.id}/${t.name}`))),
@@ -181,6 +202,7 @@ export async function createCore(
       clock: config.clock,
       logger,
       policy: deployment.policy,
+      licence,
       turnTokenBudget: config.turnTokenBudget,
       ...(config.executorSocket
         ? { executor: { query: (q) => executorQuery(config.executorSocket as string, { op: 'query', ...q }) } }

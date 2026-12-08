@@ -443,6 +443,7 @@
                       "CONFIG_INVALID",
                       "UNAUTHENTICATED",
                       "FORBIDDEN",
+                      "LICENCE_REQUIRED",
                       "TENANT_UNKNOWN",
                       "INPUT_INVALID",
                       "NOT_FOUND",

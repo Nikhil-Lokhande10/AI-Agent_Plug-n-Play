@@ -96,6 +96,9 @@ importers:
       '@wingman/identity':
         specifier: workspace:*
         version: link:../../packages/identity
+      '@wingman/license':
+        specifier: workspace:*
+        version: link:../../packages/license
       '@wingman/llm':
         specifier: workspace:*
         version: link:../../packages/llm
@@ -247,6 +250,18 @@ importers:
       jose:
         specifier: 6.3.0
         version: 6.3.0
+
+  packages/license:
+    dependencies:
+      '@wingman/shared':
+        specifier: workspace:*
+        version: link:../shared
+      canonicalize:
+        specifier: 5.1.0
+        version: 5.1.0
+      typebox:
+        specifier: 1.4.7
+        version: 1.4.7
 
   packages/llm:
     dependencies:

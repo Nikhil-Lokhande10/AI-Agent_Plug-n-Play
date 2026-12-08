@@ -66,7 +66,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | T6.02 doctor, backup, upgrade, audit export | Claude | todo | | |
 | T6.03 images, signing, supply chain | Claude | blocked (signing keys) | | |
 | T6.04 offline bundle, sovereign build | Claude | todo | | |
-| T6.05 licensing | Claude | todo | | |
+| T6.05 licensing | Claude | done | `claude/T6.05-licensing` | `packages/license` (Ed25519, offline), boot entitlement check, restricted mode; **production licence-signing key is a human gate** |
 | T6.08 security gates (backend) | Claude | todo | | |
 | T6.01 setup, packs, agent install | Antigravity | todo | | |
 | T6.06 geospatial bundle | Antigravity | todo | | |

@@ -46,6 +46,9 @@ const EnvSchema = Type.Object({
   WINGMAN_HOME: Type.Optional(Type.String()),
   WINGMAN_EXECUTOR_SOCKET: Type.Optional(Type.String({ minLength: 1 })),
   WINGMAN_TURN_TOKEN_BUDGET: Type.Optional(Int),
+  WINGMAN_LICENCE_FILE: Type.Optional(Type.String({ minLength: 1 })),
+  WINGMAN_LICENCE_PUBLIC_KEY_FILE: Type.Optional(Type.String({ minLength: 1 })),
+  WINGMAN_INSTALL_ID: Type.Optional(Type.String({ pattern: '^[A-Za-z0-9-]{8,64}$' })),
   WINGMAN_ID_ISSUER: Type.Optional(Type.String()),
   WINGMAN_ID_AUDIENCE: Type.Optional(Type.String()),
   WINGMAN_ID_KEYS: Type.Optional(Type.String()),
@@ -80,6 +83,8 @@ export interface CoreConfig {
   home: string;
   /** Host assertions and runtime sessions (T3.04); null means the dev identity resolver. */
   identity: VerifierConfig | null;
+  /** T6.05: licence file, PDRL's public key and this install's id; required outside dev mode. */
+  licence: { file: string; publicKeyFile: string; installId: string } | null;
   /** T3.01: the executor's socket; null = no executor (calculation packs refuse to load). */
   executorSocket: string | null;
   /** T4.01: tokens per turn before tool steps stop. */
@@ -135,6 +140,10 @@ export function loadConfig(env: Record<string, string | undefined>): CoreConfig 
   if (provider !== 'scripted' && !e.WINGMAN_LLM_MODEL)
     fail('WINGMAN_LLM_MODEL is required unless the provider is scripted');
   if (e.WINGMAN_FIXED_NOW && !devMode) fail('WINGMAN_FIXED_NOW is only allowed in dev mode');
+  const licVars = [e.WINGMAN_LICENCE_FILE, e.WINGMAN_LICENCE_PUBLIC_KEY_FILE, e.WINGMAN_INSTALL_ID];
+  if (licVars.some(Boolean) && !licVars.every(Boolean))
+    fail('WINGMAN_LICENCE_FILE, WINGMAN_LICENCE_PUBLIC_KEY_FILE and WINGMAN_INSTALL_ID must be set together');
+  if (!devMode && !licVars.every(Boolean)) fail('a licence is required outside dev mode (WINGMAN_LICENCE_FILE …)');
   let clock = systemClock;
   if (e.WINGMAN_FIXED_NOW) {
     try {
@@ -174,6 +183,14 @@ export function loadConfig(env: Record<string, string | undefined>): CoreConfig 
     logLevel: e.WINGMAN_LOG_LEVEL ?? 'info',
     home,
     identity,
+    licence:
+      e.WINGMAN_LICENCE_FILE && e.WINGMAN_LICENCE_PUBLIC_KEY_FILE && e.WINGMAN_INSTALL_ID
+        ? {
+            file: path(e.WINGMAN_LICENCE_FILE),
+            publicKeyFile: path(e.WINGMAN_LICENCE_PUBLIC_KEY_FILE),
+            installId: e.WINGMAN_INSTALL_ID,
+          }
+        : null,
     executorSocket: e.WINGMAN_EXECUTOR_SOCKET ?? null,
     turnTokenBudget: Number(e.WINGMAN_TURN_TOKEN_BUDGET ?? 24_000),
   };
