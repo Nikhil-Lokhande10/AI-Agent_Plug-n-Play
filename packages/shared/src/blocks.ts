@@ -129,6 +129,20 @@ export const ClarificationBlock = Type.Object(
   strict,
 );
 export const RefusalBlock = Type.Object({ type: Type.Literal('refusal'), reason: Type.String() }, strict);
+/** T4.02: a write the user must approve; `args` is exactly what will be sent, bound by its digest. */
+export const ConfirmationBlock = Type.Object(
+  {
+    type: Type.Literal('confirmation'),
+    confirmationId: Type.String(),
+    pack: Type.String(),
+    tool: Type.String(),
+    risk: Type.Union([Type.Literal('write'), Type.Literal('destructive')]),
+    title: Type.String(),
+    args: Type.Object({}, { additionalProperties: true }),
+    expiresAt: Type.String(),
+  },
+  strict,
+);
 export const ErrorBlock = Type.Object({ type: Type.Literal('error'), problem: ProblemSchema }, strict);
 
 export const ResultBlockSchema = Type.Union([
@@ -141,6 +155,7 @@ export const ResultBlockSchema = Type.Union([
   ClarificationBlock,
   RefusalBlock,
   ErrorBlock,
+  ConfirmationBlock,
 ]);
 export type ResultBlock = Static<typeof ResultBlockSchema>;
 export type BlockType = ResultBlock['type'];
@@ -154,4 +169,5 @@ export const BLOCK_TYPES: readonly BlockType[] = [
   'clarification',
   'refusal',
   'error',
+  'confirmation',
 ];

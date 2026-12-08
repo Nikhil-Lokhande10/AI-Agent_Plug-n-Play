@@ -1,0 +1,52 @@
+[
+  {
+    "event": "run.started",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000016",
+      "conversationId": "01938a6e-4c2a-7d10-8a00-000000000001"
+    }
+  },
+  {
+    "event": "block",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000016",
+      "block": {
+        "type": "confirmation",
+        "confirmationId": "01938a6e-6000-7c00-9000-000000000001",
+        "pack": "pdrl.m365",
+        "tool": "send_mail",
+        "risk": "write",
+        "title": "Send an email from the user's mailbox.",
+        "args": {
+          "to": [
+            "ops@example.com"
+          ],
+          "subject": "Weekly numbers",
+          "body": "Revenue last week: see attached table."
+        },
+        "expiresAt": "2026-11-15T15:10:05Z"
+      }
+    }
+  },
+  {
+    "event": "run.completed",
+    "data": {
+      "runId": "01938a6e-5000-7c00-9000-000000000016",
+      "outcome": "answered",
+      "timings": {
+        "planMs": 2100,
+        "queryMs": 0,
+        "totalMs": 2200
+      },
+      "llm": {
+        "calls": 2,
+        "inputTokens": 2000,
+        "outputTokens": 120,
+        "promptTokens": 2000,
+        "retrievalRetry": false,
+        "provider": "ollama",
+        "model": "example-model"
+      }
+    }
+  }
+]

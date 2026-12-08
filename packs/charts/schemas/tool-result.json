@@ -477,6 +477,49 @@
               }
             },
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["type", "confirmationId", "pack", "tool", "risk", "title", "args", "expiresAt"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "confirmation"
+              },
+              "confirmationId": {
+                "type": "string"
+              },
+              "pack": {
+                "type": "string"
+              },
+              "tool": {
+                "type": "string"
+              },
+              "risk": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "write"
+                  },
+                  {
+                    "type": "string",
+                    "const": "destructive"
+                  }
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "args": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              },
+              "expiresAt": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
           }
         ]
       }

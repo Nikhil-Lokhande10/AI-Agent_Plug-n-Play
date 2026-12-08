@@ -17,6 +17,8 @@ export const PolicySchema = Type.Object(
         {
           /** `pack/tool`, or `pack/*` for every tool of the pack. */
           tools: Type.Array(Type.String({ pattern: TOOL_REF }), { uniqueItems: true }),
+          /** T4.02: write tools this role may run without a confirmation, unless the turn read untrusted content. */
+          preapproved: Type.Optional(Type.Array(Type.String({ pattern: TOOL_REF }), { uniqueItems: true })),
           /** Per source id: `"*"` for every metric of its layer, or a list of metric names. */
           metrics: Type.Record(
             Type.String({ pattern: '^[a-z0-9-]{2,40}$' }),
@@ -52,7 +54,7 @@ export function policyProblems(
 ): string[] {
   const out: string[] = [];
   for (const [role, r] of Object.entries(policy.roles)) {
-    for (const t of r.tools) {
+    for (const t of [...r.tools, ...(r.preapproved ?? [])]) {
       const [pack, tool] = t.split('/') as [string, string];
       if (tool === '*' ? !known.packs.has(pack) : !known.tools.has(t)) out.push(`role "${role}": unknown tool ${t}`);
     }
@@ -122,4 +124,11 @@ export function decideMetrics(policy: Policy, roles: string[], source: string, m
     };
   const used = [...new Set(metrics.map((m) => grantedBy(m) as string))];
   return { allow: true, subject, role: used[0] ?? null, reason: `granted by ${roleList(used)} on ${source}` };
+}
+
+/** T4.02: is this write tool pre-approved for any of these roles? (The taint rule is applied by the caller.) */
+export function isPreapproved(policy: Policy, roles: string[], pack: string, tool: string): boolean {
+  return roles.some(
+    (r) => grantOf(policy, r)?.preapproved?.some((t) => t === `${pack}/${tool}` || t === `${pack}/*`) ?? false,
+  );
 }

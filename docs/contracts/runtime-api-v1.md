@@ -42,6 +42,8 @@ The chat app should import **types only**: `import type { Turn, RuntimeEvent } f
 | 12 | DELETE | `/runs/:runId/feedback` | — | 204 | — |
 | 13 | POST | `/sessions` | `{ assertion }` | 201 | `CreateSessionBodySchema` → `SessionResponseSchema` (identity-v1 §4) |
 | 14 | DELETE | `/sessions/current` | — | 204 | — (identity-v1 §4) |
+| 15 | POST | `/confirmations/:id/approve` | — | 200 `{ status, blocks }` | T4.02: runs the write once with exactly the shown `args` |
+| 16 | POST | `/confirmations/:id/deny` | — | 200 `{ status: "denied", blocks: [] }` | T4.02 |
 
 ### 2.1 `GET /me`
 
@@ -128,6 +130,7 @@ Exactly one terminal event per stream; the server closes the stream after it. If
 - `sql` shows the SQL with `$n` placeholders and a parameter list. Never substitute the values into the SQL text for display.
 - `text` is plain text, never HTML. Render it as text (or through the safe Markdown renderer with HTML disabled). A text block with `origin: "general"` (T3.09, ADR-125) was written by the model from general knowledge: show it labelled, e.g. "General answer, not from your data".
 - `clarification.options` are buttons that send the option text (§2.8).
+- `confirmation` (T4.02): a card showing `title`, `risk` and **every field of `args` exactly** (this is what will be sent), with Approve / Deny buttons calling endpoints 15/16 before `expiresAt` (10 min). A second click gets `404`; arguments changed after display give `403 FORBIDDEN` and nothing is sent. Render the approval's returned blocks under the card.
 
 ## 4. Error codes the UI should handle
 
@@ -178,3 +181,4 @@ The dev playground (`/dev/playground`) is a working reference client for the str
 | `stream.cancelled.json` | events: a cancelled plan step, `run.cancelled` |
 | `problem.not-found.json` | `ProblemSchema` |
 | `session.created.json` | `SessionResponseSchema` |
+| `stream.confirmation.json` | events: a confirmation card |

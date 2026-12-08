@@ -24,6 +24,8 @@ export const ToolEntrySchema = Type.Object(
     ),
     resultBlocks: Type.Array(Type.Enum(BLOCK_TYPES), { minItems: 1, uniqueItems: true }),
     modelHint: Type.Optional(Type.String({ minLength: 1 })),
+    /** T4.02: the output carries text from outside (mail, chat, documents): later writes in the turn need confirmation. */
+    untrustedOutput: Type.Optional(Type.Boolean()),
   },
   strict,
 );
