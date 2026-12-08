@@ -37,7 +37,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | Task | Owner | Status | Branch | Notes |
 |---|---|---|---|---|
 | C — connection service + confirmation block | Claude | todo | | |
-| T4.01 multi-step loop | Claude | todo | | |
+| T4.01 multi-step loop | Claude | done | `claude/T4.01-multi-step` | ≤ 3 calculation steps after the data answer (or instead of a general answer), token budget with 80% degradation; enable with `WINGMAN_PACKS=sql,charts,calc` + `WINGMAN_EXECUTOR_SOCKET` |
 | T4.02 confirmations + taint | Claude | todo | | review before merge |
 | T4.03 token vault | Claude | todo | | review before merge |
 | T4.04 OAuth service + egress | Claude | todo | | review before merge |

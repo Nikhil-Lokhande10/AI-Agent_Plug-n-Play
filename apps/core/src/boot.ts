@@ -1,4 +1,5 @@
 import { Broker } from '@wingman/broker';
+import { executorQuery } from '@wingman/executor';
 import { assertionVerifier } from '@wingman/identity';
 import { type ChatModel, createChatModel } from '@wingman/llm';
 import { policyProblems } from '@wingman/policy';
@@ -180,6 +181,10 @@ export async function createCore(
       clock: config.clock,
       logger,
       policy: deployment.policy,
+      turnTokenBudget: config.turnTokenBudget,
+      ...(config.executorSocket
+        ? { executor: { query: (q) => executorQuery(config.executorSocket as string, { op: 'query', ...q }) } }
+        : {}),
       datasets: new DatasetCache<Dataset>(),
       storeQuestionText: config.storeQuestionText,
       llmConfig: {

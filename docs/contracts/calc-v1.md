@@ -30,7 +30,9 @@ Refused with a plain sentence (`status: refused`, a refusal block): division by 
 
 `auditDetails` carry the operation, function names, statistic, column key, and counts. Never values (tested).
 
-## 5. Not in this version
+## 5. Routing (T4.01)
 
-- The core does not route questions to this pack yet: choosing between packs and passing a conversation's dataset to a tool is the multi-step loop (T4.01) with the tool selector (T3.10). Until then the pack is enabled nowhere by default (`WINGMAN_PACKS`), and the golden set grades the tools on the expected calls.
+Enabled with `WINGMAN_PACKS=sql,charts,calc`, `WINGMAN_EXECUTOR_SOCKET` and a policy granting `pdrl.calc/*`. After a data answer (or instead of a general answer) the core asks the model, with column keys/labels/kinds only and never values, whether one more tool is needed (`apps/core/src/loop/steps.ts`): at most 3 steps per turn; `"$dataset"` in an input is replaced by the latest dataset; each tool is policy-checked and schema-validated; an invalid input or unknown tool stops the steps and the data answer stands. Steps stop once the turn used 80% of `WINGMAN_TURN_TOKEN_BUDGET` (default 24,000; audit `budget: degraded`) or all of it (`exhausted`). Audit `run.finished` carries `steps`, `budget`, `stepError`. Each step adds one model call.
+
+## 6. Not in this version
 - Converting a whole column, temperature (affine) units, currency conversion (needs rates), and dates arithmetic beyond CAGR's period span.

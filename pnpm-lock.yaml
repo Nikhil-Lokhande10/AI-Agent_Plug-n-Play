@@ -90,6 +90,9 @@ importers:
       '@wingman/broker':
         specifier: workspace:*
         version: link:../../packages/broker
+      '@wingman/executor':
+        specifier: workspace:*
+        version: link:../executor
       '@wingman/identity':
         specifier: workspace:*
         version: link:../../packages/identity

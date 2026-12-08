@@ -97,3 +97,7 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 
 - Migration `0005_plan_cache`; `plan-cache.ts` (canonical key over tenant/source/layer/policy/question/previous; approved-only reuse with hit count; pending candidates from answered model plans); loop step `plan_cache`; audit `planCache`; problem code `FORBIDDEN` (403); admin routes (`admin-v1.md`). Tests `plan-cache.int.test.ts` (5: approval required, tenant/wording/previous isolation, reject, audit, key collisions, feedback queue).
 - Deferred: pgvector semantic candidates, L1/L3 result caches (need embeddings / HMAC keys; not required for G3 functionality).
+
+## 2026-12-08 — T4.01 multi-step loop
+
+- `apps/core/src/loop/steps.ts` (step planner prompt: column metadata only, tool schemas with `$dataset`), `toolSteps` in the loop (≤ 3 steps, policy + schema checks, dataset chaining, 80% budget degradation, audit `steps`/`budget`/`stepError`), executor handle from `WINGMAN_EXECUTOR_SOCKET`, `WINGMAN_TURN_TOKEN_BUDGET`. Tests `steps.int.test.ts` (4, real executor over a socket). Native provider tool-calling formats and model roles deferred: one JSON-schema step call works on every provider.

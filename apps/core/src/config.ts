@@ -44,6 +44,8 @@ const EnvSchema = Type.Object({
     Type.Union(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent'].map((l) => Type.Literal(l))),
   ),
   WINGMAN_HOME: Type.Optional(Type.String()),
+  WINGMAN_EXECUTOR_SOCKET: Type.Optional(Type.String({ minLength: 1 })),
+  WINGMAN_TURN_TOKEN_BUDGET: Type.Optional(Int),
   WINGMAN_ID_ISSUER: Type.Optional(Type.String()),
   WINGMAN_ID_AUDIENCE: Type.Optional(Type.String()),
   WINGMAN_ID_KEYS: Type.Optional(Type.String()),
@@ -78,6 +80,10 @@ export interface CoreConfig {
   home: string;
   /** Host assertions and runtime sessions (T3.04); null means the dev identity resolver. */
   identity: VerifierConfig | null;
+  /** T3.01: the executor's socket; null = no executor (calculation packs refuse to load). */
+  executorSocket: string | null;
+  /** T4.01: tokens per turn before tool steps stop. */
+  turnTokenBudget: number;
 }
 
 /** The repo root (holds pnpm-workspace.yaml), or WINGMAN_HOME. Relative config paths resolve against it. */
@@ -168,5 +174,7 @@ export function loadConfig(env: Record<string, string | undefined>): CoreConfig 
     logLevel: e.WINGMAN_LOG_LEVEL ?? 'info',
     home,
     identity,
+    executorSocket: e.WINGMAN_EXECUTOR_SOCKET ?? null,
+    turnTokenBudget: Number(e.WINGMAN_TURN_TOKEN_BUDGET ?? 24_000),
   };
 }

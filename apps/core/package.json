@@ -22,6 +22,7 @@
   "dependencies": {
     "@wingman/audit": "workspace:*",
     "@wingman/broker": "workspace:*",
+    "@wingman/executor": "workspace:*",
     "@wingman/identity": "workspace:*",
     "@wingman/llm": "workspace:*",
     "@wingman/policy": "workspace:*",

@@ -1,6 +1,6 @@
 import { appendAudit } from '@wingman/audit';
 import type { ChatModel } from '@wingman/llm';
-import { invokeTool, type ToolContext } from '@wingman/pack-kit';
+import { type ExecutorHandle, invokeTool, type ToolContext } from '@wingman/pack-kit';
 import { type Decision, decideMetrics, decideTool, type Policy } from '@wingman/policy';
 import {
   assertModelAllowed,
@@ -27,6 +27,7 @@ import { type RegisteredPack, type Registry, selectTools } from '../registry/ind
 import { generalAnswer } from './general.js';
 import { approvedPlan, cacheKey, proposePlan } from './plan-cache.js';
 import { plan, planFromAnswer } from './planner.js';
+import { DEGRADE_AT, MAX_STEPS, nextStep, STEP_TOOLS } from './steps.js';
 
 /** The SSE events of docs/contracts/runtime-api-v1.md §3. */
 export type SseEvent = RuntimeEvent;
@@ -63,6 +64,10 @@ export interface LoopDeps {
   storeQuestionText: boolean;
   /** T3.05: who may use which pack, tool and metric. */
   policy: Policy;
+  /** T3.01/T4.01: the executor, for packs with the executor permission. */
+  executor?: ExecutorHandle;
+  /** T4.01: tokens per turn; at 80% no further tool steps are planned. Default 24,000. */
+  turnTokenBudget?: number;
   runTimeoutMs?: number;
   llmConfig?: { baseUrl: string; localHosts: string[] };
 }
@@ -174,6 +179,7 @@ export async function* handleMessage(
       logger: log,
       config: pack === dsPack ? sqlPackConfig : pack.config,
       broker: source.broker.handle(identity.tenant.dataKey),
+      ...(deps.executor ? { executor: deps.executor } : {}),
       signal: abort.signal,
     });
 
@@ -288,6 +294,10 @@ export async function* handleMessage(
       });
       await saveContext(deps.db, input.conversationId, identity.tenant.id, keep, deps.clock);
       outcome = 'refused';
+    } else if (p.outcome.kind === 'general' && (yield* toolSteps(null, turn.question, toolCtx))) {
+      // T4.01: a calculation on numbers from the question answered it.
+      await saveContext(deps.db, input.conversationId, identity.tenant.id, keep, deps.clock);
+      outcome = 'answered';
     } else if (p.outcome.kind === 'general') {
       // T3.09: answered by the model from the question alone, and labelled as not from the user's data.
       const id = startStep('plan', 'general_answer');
@@ -345,6 +355,7 @@ export async function* handleMessage(
           yield endStep(cid, 'ok');
           for (const b of chart.blocks) yield block(b);
         }
+        yield* toolSteps(result.dataset, turn.question, toolCtx);
         await saveContext(
           deps.db,
           input.conversationId,
@@ -400,6 +411,89 @@ export async function* handleMessage(
   function block(b: ResultBlock): SseEvent {
     sent.push(b);
     return { event: 'block', data: { runId, block: b } };
+  }
+
+  /**
+   * T4.01: let the model chain up to MAX_STEPS calculation tools, one at a time, on the latest dataset (or on
+   * numbers from the question when there is none). Each tool is policy-checked and schema-validated; a step
+   * planning call is skipped once the turn has used DEGRADE_AT of its token budget. Returns whether a tool ran.
+   */
+  async function* toolSteps(
+    start: Dataset | null,
+    question: string,
+    ctxFor: (pack: RegisteredPack) => ToolContext,
+  ): AsyncGenerator<SseEvent, boolean> {
+    const offered = deps.registry.packs
+      .filter((pk) => pk.manifest.permissions.executor === true)
+      .flatMap((pk) =>
+        STEP_TOOLS.filter((t) => pk.manifest.tools.some((x) => x.name === t) && (start || t === 'calculate')).map(
+          (name) => ({ pack: pk, name }),
+        ),
+      );
+    if (offered.length === 0) return false;
+    const budget = deps.turnTokenBudget ?? 24_000;
+    const used = () => llm.inputTokens + llm.outputTokens;
+    const steps: string[] = [];
+    let ds = start;
+    for (let i = 0; i < MAX_STEPS; i++) {
+      if (used() >= DEGRADE_AT * budget) {
+        audit.budget = 'degraded';
+        break;
+      }
+      const sid = startStep('plan', 'step_planner');
+      yield { event: 'step', data: open.get(sid)!.data };
+      const c = await guard(
+        nextStep(model, {
+          question,
+          columns: ds ? ds.columns.map((col) => ({ key: col.key, label: col.label, kind: col.kind })) : null,
+          tools: offered,
+          signal: abort.signal,
+          timeoutMs: Math.max(1, Math.min(60_000, Math.floor(started + (deps.runTimeoutMs ?? 60_000) - monotonicMs()))),
+        }),
+      );
+      yield endStep(sid, 'ok');
+      Object.assign(llm, {
+        calls: llm.calls + 1,
+        inputTokens: llm.inputTokens + c.inputTokens,
+        outputTokens: llm.outputTokens + c.outputTokens,
+      });
+      if (c.action === 'finish') break;
+      const t = offered.find((o) => o.name === c.tool);
+      if (!t || !permit(decideTool(deps.policy, identity.roles, t.pack.manifest.id, t.name))) {
+        audit.stepError = t ? 'denied' : 'unknown_tool';
+        break;
+      }
+      const stepInput = { ...c.input } as Record<string, unknown>;
+      if (stepInput.dataset === '$dataset') {
+        if (!ds) break;
+        stepInput.dataset = ds;
+      }
+      const tid = startStep('tool', t.name);
+      yield { event: 'step', data: open.get(tid)!.data };
+      let r: ToolResult;
+      try {
+        r = await guard(invokeTool(t.pack, t.name, stepInput, ctxFor(t.pack)));
+      } catch (e) {
+        if (!(e instanceof WingmanError) || e.code !== 'REQUEST_INVALID') throw e;
+        yield endStep(tid, 'error');
+        audit.stepError = 'invalid_input';
+        break;
+      }
+      yield endStep(tid, 'ok');
+      for (const b of r.blocks) yield block(b);
+      steps.push(t.name);
+      if (r.dataset) {
+        ds = r.dataset;
+        deps.datasets.set(identity.tenant.id, input.conversationId, ds.id, ds);
+      }
+      if (r.status !== 'ok') break;
+      if (used() >= budget) {
+        audit.budget = 'exhausted';
+        break;
+      }
+    }
+    audit.steps = steps;
+    return steps.length > 0;
   }
 
   function startStep(kind: StepData['kind'], name: string): string {
@@ -458,6 +552,9 @@ export async function* handleMessage(
           llmCalls: llm.calls,
           assertionId: identity.assertionId,
           planCache: audit.planCache ?? null,
+          steps: audit.steps ?? [],
+          budget: audit.budget ?? null,
+          stepError: audit.stepError ?? null,
           policy: {
             version: deps.policy.policyVersion,
             decision: decisions.every((d) => d.allow) ? 'allow' : 'deny',
