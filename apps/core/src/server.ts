@@ -1,3 +1,4 @@
+import websocket from '@fastify/websocket';
 import type { Assertion } from '@wingman/identity';
 import type { ChatModel } from '@wingman/llm';
 import { problem, toProblem, WingmanError } from '@wingman/shared';
@@ -8,12 +9,15 @@ import { adminRoutes } from './routes/admin.js';
 import { confirmationRoutes } from './routes/confirmations.js';
 import { connectionRoutes } from './routes/connections.js';
 import { devRoutes } from './routes/dev.js';
+import { DeviceHub, deviceRoutes } from './routes/devices.js';
 import { runtimeRoutes } from './routes/runtime.js';
 import { sessionRoutes } from './routes/sessions.js';
 import type { TenantBinding } from './sources.js';
 
 export interface AppDeps extends LoopDeps {
   identity: IdentityResolver;
+  /** T5.02: live device channels, set by buildApp. */
+  devices?: DeviceHub;
   /** Set when production identity is configured (T3.04): enables the session routes. */
   verifyAssertion?: (token: string) => Promise<Assertion>;
   devMode: boolean;
@@ -66,6 +70,10 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   runtimeRoutes(app, deps);
   adminRoutes(app, deps);
+  const hub = new DeviceHub();
+  deps.devices = hub;
+  app.register(websocket, { options: { maxPayload: 64 * 1024 } });
+  app.register(async (scoped) => deviceRoutes(scoped, deps, hub));
   confirmationRoutes(app, deps);
   if (deps.oauth) connectionRoutes(app, { ...deps.oauth, identity: deps.identity });
   if (deps.verifyAssertion) sessionRoutes(app, { ...deps, verify: deps.verifyAssertion });

@@ -2,6 +2,7 @@ export * from './ajv.js';
 export * from './blocks.js';
 export * from './catalog.js';
 export * from './clock.js';
+export * from './computer-use.js';
 export * from './dataset.js';
 export * from './errors.js';
 export * from './ids.js';

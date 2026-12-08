@@ -202,3 +202,27 @@ export const confirmations = wingman.table('confirmations', {
   expiresAt: ts('expires_at').notNull(),
   decidedAt: ts('decided_at'),
 });
+
+/** T5.02: paired desktop agents. Each holds its own Ed25519 key; the core keeps only the public half. */
+export const devices = wingman.table('devices', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => tenants.id),
+  userRef: text('user_ref').notNull(),
+  name: text('name').notNull(),
+  publicKey: text('public_key').notNull(),
+  createdAt: ts('created_at').notNull(),
+  lastSeenAt: ts('last_seen_at'),
+  revokedAt: ts('revoked_at'),
+});
+
+/** T5.02: single-use pairing codes (stored hashed), 10 minutes. */
+export const pairingCodes = wingman.table('pairing_codes', {
+  codeHash: char('code_hash', { length: 64 }).primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => tenants.id),
+  userRef: text('user_ref').notNull(),
+  expiresAt: ts('expires_at').notNull(),
+});

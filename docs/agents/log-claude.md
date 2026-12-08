@@ -152,3 +152,7 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 ## 2026-12-08 — T6.03 images (unsigned part)
 
 - `apps/core/Dockerfile` (smoke-tested read-only, no capabilities: 3 packs load; refuses to start unconfigured), wider allowlist `.dockerignore`, `deploy/prod/compose.yml` + `env.example`, CI job `images` (build, smoke, SPDX SBOM via anchore/sbom-action, Trivy critical gate). Local Trivy: 0 critical. Signing waits on the key decision.
+## 2026-12-08 — Wave 3 contract + T5.02 pairing and channel (review)
+
+- Contract `computer-use-v1.md`; schemas in `packages/shared/src/computer-use.ts` (11 typed actions, key allowlist, tiers, bounds, channel messages, device proof string).
+- Core: dependency `@fastify/websocket` 11.3.8 (MIT, PROGRESS line); migration `0009_devices`; `routes/devices.ts` (pairing codes, pair with device public key, list, revoke, WebSocket channel with challenge–response, `DeviceHub` for T5.04). Tests `devices.int.test.ts` (5).

@@ -483,3 +483,4 @@ Hardware: RTX 4050 Laptop 6 GB, Ollama 0.40.18 in Docker, `num_ctx` 4096. Pagila
 - T3.04 and T3.05 were reviewed and approved by Antigravity before merge (BOARD, Reviews wanted).
 - T6.05 adds no external dependency (`packages/license` uses node:crypto Ed25519 and the existing `canonicalize`).
 | (override) cross-spawn | >=7.1.1 <8 | MIT | T6.08: patched version for GHSA-w3gc-668g-rf8f and two high advisories, reached only through testcontainers (dev) | `pnpm-workspace.yaml` overrides |
+| @fastify/websocket (+ ws 8, duplexify, fastify-plugin) | 11.3.8 (`npm view` 2026-12-08) | MIT | The authenticated device channel for the desktop agent (T5.02, FR-CU-01) | `apps/core` |
