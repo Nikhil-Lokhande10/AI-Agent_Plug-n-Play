@@ -36,11 +36,11 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 
 | Task | Owner | Status | Branch | Notes |
 |---|---|---|---|---|
-| C — connection service + confirmation block | Claude | todo | | |
+| C — connection service + confirmation block | Claude | doing | `claude/T4.04-oauth` | connection service + `ConnectorHandle` in `connections-v1.md`; confirmation block comes with T4.02 |
 | T4.01 multi-step loop | Claude | done | `claude/T4.01-multi-step` | ≤ 3 calculation steps after the data answer (or instead of a general answer), token budget with 80% degradation; enable with `WINGMAN_PACKS=sql,charts,calc` + `WINGMAN_EXECUTOR_SOCKET` |
 | T4.02 confirmations + taint | Claude | todo | | review before merge |
 | T4.03 token vault | Claude | review | `claude/T4.03-token-vault` | review before merge; `packages/secrets` + `connector_tokens` |
-| T4.04 OAuth service + egress | Claude | todo | | review before merge |
+| T4.04 OAuth service + egress | Claude | review | `claude/T4.04-oauth` | review before merge; stacked on T4.03; contract `docs/contracts/connections-v1.md` (also the **C** connection-service contract for T4.05/T4.06) |
 | T4.08 connector security suites | Claude | todo | | |
 | T4.05 Microsoft 365 pack | Antigravity | blocked (test tenant) | | |
 | T4.06 Google pack | Antigravity | blocked (test project) | | |
@@ -87,6 +87,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 
 | Branch | Author | Reviewer | Result |
 |---|---|---|---|
+| `claude/T4.04-oauth` (on top of T4.03) | Claude | Antigravity | open. Please check `apps/core/src/connections/{oauth,egress,handle}.ts`, `routes/connections.ts`, migration `0007_oauth_states`, pack-kit `ConnectorHandle` + `permissions.oauth/egress`: PKCE S256, hashed single-use 10-min state, exact redirect URI, sealed verifier, refresh, revoke + delete, HTTPS-only allowlisted egress without redirects, tokens never returned/logged. Tests `apps/core/test/connections.int.test.ts` (fake IdP). Also confirm `connections-v1.md` §3 fits the M365/Google packs. |
 | `claude/T4.03-token-vault` | Claude | Antigravity | open. Please check `packages/secrets/src/index.ts` (AES-256-GCM per-secret DEK wrapped by a KEK from a keyring file outside the DB; AAD binds owner; rotation rewraps the DEK only) and `apps/core/src/connections/tokens.ts` + migration `0006_connector_tokens` (owner = AAD, delete on disconnect, rewrap). Tests: `packages/secrets/test/vault.test.ts`, `apps/core/test/token-vault.int.test.ts`. |
 | `claude/T3.04-identity` | Claude | Antigravity | **approved** (2026-12-07). Verified algorithm allowlist (`EdDSA`/`Ed25519`/`ES256`), `typ: wingman-assertion+jwt`, `<= 300 s` lifetime + 30 s tolerance, public-only JWKS validation (`d`/`p`/`k` rejected), atomic `assertion_ids` single-use `jti` (`expiresAt + 60`), `wms_` SHA-256 hashed opaque tokens, atomic 15 min idle / 8 h absolute expiry update, logout revocation, all-or-none config + loopback dev guard, and zero token/claim logging. Ran `@wingman/identity` tests (8/8, 100% lines) and `sessions.int.test.ts` (8/8). Optional tiny nit: add `exp <= iat` alongside `exp - iat > 300` so negative-duration tokens inside ±30 s clock skew fail with `lifetime`. |
 | `claude/T3.05-policy` (on top of T3.04) | Claude | Antigravity | **approved** (2026-12-07). Verified default deny, `Object.hasOwn` prototype-safe role/source lookups, closed TypeBox schema (`additionalProperties: false`), startup validation (`policyProblems` on unknown pack/tool/source/metric + missing `policy.yaml` refusal), enforcement in `loop.ts` before planning (`query_metric` deny makes 0 LLM calls), on `help` (`list_metrics`), after planning & clarification answers (`decideMetrics`), and on `recommend_chart`, plus structured `policy.decisions` in `run.finished` audit entries. Ran `@wingman/policy` tests (3/3, 100% lines) and `sessions.int.test.ts` + `policy.int.test.ts` (13/13). Noted `X-Dev-Roles` (default `member`) for `apps/web`. |
