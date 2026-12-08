@@ -131,3 +131,5 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 ## 2026-12-08 — T6.02 operations
 
 - `wingman doctor` (11 checks with fixes), `backup`/`restore` (consistent snapshot of every core table; restore into an empty migrated DB with audit verification), `upgrade` (backup + transactional migrations), `audit export` (jsonl / RFC 5424 syslog after verification), `retention purge` (≥ 180 days, dry run, never audit), `support-bundle` (secrets withheld). Core exports `migrationStatus`. Tests `ops.int.test.ts` (5, incl. the restore drill). Contract `ops-v1.md`.
+
+- CI fix: `.nvmrc` pinned to `24.23.0` (it said `24`, so CI ran an older 24.x than `engines.node >=24.23.0`; `wingman doctor` flagged it in the T6.02 test).
