@@ -21,6 +21,7 @@ import {
   sourceProfileCommand,
   sourceRlsScriptCommand,
 } from './commands.js';
+import { opsCommands } from './ops-commands.js';
 
 const program = new Command('wingman').description('Wingman developer & onboarding CLI');
 const run =
@@ -199,12 +200,12 @@ program
   .description('validate pack manifests and the pack set (01 §4.5)')
   .action(run((dirs: string[]) => packValidate(dirs)));
 
-program
-  .command('audit')
-  .description('audit log tools')
+const audit = program.command('audit').description('audit log tools');
+audit
   .command('verify')
   .description('verify the hash-chained audit log (01 §19)')
   .action(run(() => auditVerify()));
+opsCommands(program, audit, run);
 
 const evalCmd = program
   .command('eval')

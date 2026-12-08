@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
@@ -32,4 +34,13 @@ export async function upsertTenants(
       .values({ id: t.id, slug: t.slug, ...values })
       .onConflictDoUpdate({ target: schema.tenants.slug, set: values });
   }
+}
+
+/** T6.02: migrations shipped with this build vs applied to the core database. */
+export async function migrationStatus(pool: pg.Pool): Promise<{ available: number; applied: number }> {
+  const journal = JSON.parse(readFileSync(join(MIGRATIONS, 'meta', '_journal.json'), 'utf8')) as { entries: unknown[] };
+  const r = await pool
+    .query<{ n: number }>('SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations')
+    .catch(() => ({ rows: [{ n: 0 }] }));
+  return { available: journal.entries.length, applied: r.rows[0]?.n ?? 0 };
 }

@@ -63,7 +63,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 
 | Task | Owner | Status | Branch | Notes |
 |---|---|---|---|---|
-| T6.02 doctor, backup, upgrade, audit export | Claude | todo | | |
+| T6.02 doctor, backup, upgrade, audit export | Claude | done | `claude/T6.02-ops` | `docs/contracts/ops-v1.md`; image rollback + signature check wait for T6.03 (signing keys) |
 | T6.03 images, signing, supply chain | Claude | blocked (signing keys) | | |
 | T6.04 offline bundle, sovereign build | Claude | todo | | |
 | T6.05 licensing | Claude | done | `claude/T6.05-licensing` | `packages/license` (Ed25519, offline), boot entitlement check, restricted mode; **production licence-signing key is a human gate** |

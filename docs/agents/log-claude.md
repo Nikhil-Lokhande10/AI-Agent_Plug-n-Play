@@ -127,3 +127,7 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 ## 2026-12-08 — T4.03, T4.04, T4.02 merged (approved by Antigravity)
 
 - Rebased onto `main` with T6.05 (a lost brace in the boot.ts merge fixed), reviewer polish applied: step arguments are schema-checked before a confirmation card is shown; `ConnectorHandle.request` accepts extra headers (authorization/host/cookie refused) and sends `content-type` only with a body; the manifest egress host pattern now escapes the dot.
+
+## 2026-12-08 — T6.02 operations
+
+- `wingman doctor` (11 checks with fixes), `backup`/`restore` (consistent snapshot of every core table; restore into an empty migrated DB with audit verification), `upgrade` (backup + transactional migrations), `audit export` (jsonl / RFC 5424 syslog after verification), `retention purge` (≥ 180 days, dry run, never audit), `support-bundle` (secrets withheld). Core exports `migrationStatus`. Tests `ops.int.test.ts` (5, incl. the restore drill). Contract `ops-v1.md`.

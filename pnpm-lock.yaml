@@ -44,6 +44,12 @@ importers:
       '@wingman/core':
         specifier: workspace:*
         version: link:../core
+      '@wingman/executor':
+        specifier: workspace:*
+        version: link:../executor
+      '@wingman/license':
+        specifier: workspace:*
+        version: link:../../packages/license
       '@wingman/llm':
         specifier: workspace:*
         version: link:../../packages/llm
@@ -53,6 +59,9 @@ importers:
       '@wingman/pack-kit':
         specifier: workspace:*
         version: link:../../packages/pack-kit
+      '@wingman/secrets':
+        specifier: workspace:*
+        version: link:../../packages/secrets
       '@wingman/semantic':
         specifier: workspace:*
         version: link:../../packages/semantic
