@@ -46,7 +46,20 @@ export class OpenAiCompatModel implements ChatModel {
       : req.system;
     const body = {
       model: this.model,
-      messages: [{ role: 'system', content: system }, ...req.messages],
+      messages: [
+        { role: 'system', content: system },
+        ...req.messages.map((m) =>
+          m.images?.length
+            ? {
+                role: m.role,
+                content: [
+                  { type: 'text', text: m.content },
+                  ...m.images.map((b64) => ({ type: 'image_url', image_url: { url: `data:image/png;base64,${b64}` } })),
+                ],
+              }
+            : { role: m.role, content: m.content },
+        ),
+      ],
       temperature: req.temperature,
       max_tokens: req.maxOutputTokens,
       response_format: jsonObject

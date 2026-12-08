@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   allowedMetricNames,
+  appTier,
   decideMetrics,
   decideTool,
   type Policy,
@@ -97,5 +98,28 @@ describe('policy (T3.05): default deny per pack, tool and metric', () => {
     expect(allowedMetricNames(policy, ['viewer', 'analyst'], 'shop-a')).toBe('*');
     expect(allowedMetricNames(policy, ['viewer', 'analyst'], 'shop-b')).toEqual(['revenue']);
     expect(allowedMetricNames(policy, ['nothing', 'constructor'], 'shop-a')).toEqual([]);
+  });
+});
+
+describe('appTier', () => {
+  const p = parsePolicy({
+    policyVersion: '2026-12-08.1',
+    roles: {
+      a: { tools: [], metrics: {}, apps: { Notepad: 'view', Browser: 'click' } },
+      b: { tools: [], metrics: {}, apps: { Notepad: 'full' } },
+    },
+  });
+  it('takes the highest tier across roles and denies unlisted apps', () => {
+    expect(appTier(p, ['a', 'b'], 'Notepad')).toBe('full');
+    expect(appTier(p, ['a'], 'Browser')).toBe('click');
+    expect(appTier(p, ['a', 'b'], 'Terminal')).toBe('none');
+    expect(appTier(p, ['a'], 'constructor')).toBe('none');
+    expect(appTier(p, ['ghost'], 'Notepad')).toBe('none');
+    expect(appTier(p, ['b'], null)).toBe('none');
+  });
+  it('refuses unknown tiers', () => {
+    expect(() =>
+      parsePolicy({ policyVersion: '1', roles: { a: { tools: [], metrics: {}, apps: { X: 'admin' } } } }),
+    ).toThrow();
   });
 });

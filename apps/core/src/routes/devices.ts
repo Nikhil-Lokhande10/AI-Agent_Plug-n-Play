@@ -6,6 +6,7 @@ import {
   type CoreMessage,
   createAjv,
   deviceProof,
+  MAX_FRAME_BYTES,
   newId,
   sha256,
   WingmanError,
@@ -39,8 +40,12 @@ export class DeviceHub {
     s.send(JSON.stringify(m));
     return true;
   }
-  onMessage(listener: (deviceId: string, m: AgentMessage) => void) {
+  onMessage(listener: (deviceId: string, m: AgentMessage) => void): () => void {
     this.listeners.push(listener);
+    return () => {
+      const i = this.listeners.indexOf(listener);
+      if (i >= 0) this.listeners.splice(i, 1);
+    };
   }
   connected(deviceId: string) {
     return this.sockets.has(deviceId);
@@ -127,7 +132,7 @@ export async function deviceRoutes(
       } catch {
         return close(1008, 'not json');
       }
-      if (data.length > 64 * 1024 || !checkAgent(m)) return close(1008, 'invalid message');
+      if (data.length > MAX_FRAME_BYTES || !checkAgent(m)) return close(1008, 'invalid message');
       const msg = m as AgentMessage;
       if (deviceId === null) {
         if (msg.type !== 'hello' || !UUID.test(msg.deviceId)) return close(4001, 'hello first');

@@ -19,6 +19,14 @@ export const PolicySchema = Type.Object(
           tools: Type.Array(Type.String({ pattern: TOOL_REF }), { uniqueItems: true }),
           /** T4.02: write tools this role may run without a confirmation, unless the turn read untrusted content. */
           preapproved: Type.Optional(Type.Array(Type.String({ pattern: TOOL_REF }), { uniqueItems: true })),
+          /** T5.04/T5.05: computer-use tier per application name; unlisted apps are `none`. */
+          apps: Type.Optional(
+            Type.Record(
+              Type.String({ pattern: '^[A-Za-z0-9._ -]{1,128}$' }),
+              Type.Union([Type.Literal('none'), Type.Literal('view'), Type.Literal('click'), Type.Literal('full')]),
+              { additionalProperties: false },
+            ),
+          ),
           /** Per source id: `"*"` for every metric of its layer, or a list of metric names. */
           metrics: Type.Record(
             Type.String({ pattern: '^[a-z0-9-]{2,40}$' }),
@@ -142,4 +150,17 @@ export function allowedMetricNames(policy: Policy, roles: string[], source: stri
     for (const m of list ?? []) names.add(m);
   }
   return [...names].sort();
+}
+
+const TIER_ORDER = ['none', 'view', 'click', 'full'] as const;
+/** T5.04: the highest computer-use tier any of these roles grants for an application (default `none`). */
+export function appTier(policy: Policy, roles: string[], app: string | null): (typeof TIER_ORDER)[number] {
+  if (!app) return 'none';
+  let best = 0;
+  for (const r of roles) {
+    const apps = grantOf(policy, r)?.apps;
+    const t = apps && Object.hasOwn(apps, app) ? apps[app] : undefined;
+    if (t) best = Math.max(best, TIER_ORDER.indexOf(t));
+  }
+  return TIER_ORDER[best] ?? 'none';
 }

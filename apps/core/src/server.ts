@@ -1,11 +1,12 @@
 import websocket from '@fastify/websocket';
 import type { Assertion } from '@wingman/identity';
 import type { ChatModel } from '@wingman/llm';
-import { problem, toProblem, WingmanError } from '@wingman/shared';
+import { MAX_FRAME_BYTES, problem, toProblem, WingmanError } from '@wingman/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { IdentityResolver } from './identity/index.js';
 import type { LoopDeps } from './loop/loop.js';
 import { adminRoutes } from './routes/admin.js';
+import { computerRoutes } from './routes/computer.js';
 import { confirmationRoutes } from './routes/confirmations.js';
 import { connectionRoutes } from './routes/connections.js';
 import { devRoutes } from './routes/dev.js';
@@ -18,6 +19,8 @@ export interface AppDeps extends LoopDeps {
   identity: IdentityResolver;
   /** T5.02: live device channels, set by buildApp. */
   devices?: DeviceHub;
+  /** T5.04: the local vision model for computer use. */
+  vision?: import('./computer/session.js').CuDeps['vision'];
   /** Set when production identity is configured (T3.04): enables the session routes. */
   verifyAssertion?: (token: string) => Promise<Assertion>;
   devMode: boolean;
@@ -72,8 +75,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   adminRoutes(app, deps);
   const hub = new DeviceHub();
   deps.devices = hub;
-  app.register(websocket, { options: { maxPayload: 64 * 1024 } });
+  app.register(websocket, { options: { maxPayload: MAX_FRAME_BYTES } });
   app.register(async (scoped) => deviceRoutes(scoped, deps, hub));
+  computerRoutes(app, deps, hub); // reads deps at request time (policy, vision)
   confirmationRoutes(app, deps);
   if (deps.oauth) connectionRoutes(app, { ...deps.oauth, identity: deps.identity });
   if (deps.verifyAssertion) sessionRoutes(app, { ...deps, verify: deps.verifyAssertion });
