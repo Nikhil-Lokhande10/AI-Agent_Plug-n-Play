@@ -172,6 +172,9 @@ importers:
       '@wingman/pack-charts':
         specifier: workspace:*
         version: link:../../packs/charts
+      '@wingman/pack-google':
+        specifier: workspace:*
+        version: link:../../packs/google
       '@wingman/pack-kit':
         specifier: workspace:*
         version: link:../../packages/pack-kit

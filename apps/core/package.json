@@ -28,6 +28,7 @@
     "@wingman/license": "workspace:*",
     "@wingman/llm": "workspace:*",
     "@wingman/pack-calc": "workspace:*",
+    "@wingman/pack-google": "workspace:*",
     "@wingman/pack-charts": "workspace:*",
     "@wingman/pack-kit": "workspace:*",
     "@wingman/pack-sql": "workspace:*",

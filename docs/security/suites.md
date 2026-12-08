@@ -12,7 +12,8 @@
 | Device pairing and channel (forged/replayed hello, revoke) | `apps/core/test/devices.int.test.ts` | `pnpm test`, CI (after merge) |
 | Supply chain: dependency audit (high/critical fail the build) | `.github/workflows/ci.yml` | CI |
 | Supply chain: SBOM, image scan (Trivy), signing (cosign) | T6.03 | blocked on the signing-key decision |
-| Connector injection through real mail/chat content | T4.08 | blocked on the M365/Google test tenants |
+| Connector security, Google pack against a fake Google API (injection in mail and calendar never sends without a card, even pre-approved; approved recipients exact, header injection and bad addresses refused; pack hosts only, HTTPS, no redirects, own token; tokens absent from logs, prompts, answers, audit, confirmations) | `apps/core/test/connector-security.int.test.ts` (T4.08) | `pnpm test`, CI |
+| Same suite on a live Google account and on M365 (mail, Teams chat) | T4.08 follow-up | needs the Google client secret; M365 parked (tenant refused) |
 | External pen test | T6.08 | needs a vendor and a date (human) |
 
 Known and accepted: 4 moderate advisories in `glob`/`minimatch` reached only through `testcontainers` in the dev-only demo package (fix needs a major version of a transitive dependency; not shipped).

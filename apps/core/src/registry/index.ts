@@ -7,6 +7,7 @@ const KNOWN: Record<string, { dir: string; load: () => Promise<PackModule> }> = 
   sql: { dir: 'packs/sql', load: async () => (await import('@wingman/pack-sql')).sqlPack },
   charts: { dir: 'packs/charts', load: async () => (await import('@wingman/pack-charts')).chartsPack },
   calc: { dir: 'packs/calc', load: async () => (await import('@wingman/pack-calc')).calcPack },
+  google: { dir: 'packs/google', load: async () => (await import('@wingman/pack-google')).googlePack },
 };
 
 export interface RegisteredPack extends LoadedPack {
