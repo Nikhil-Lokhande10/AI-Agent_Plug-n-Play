@@ -51,8 +51,8 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 
 | Task | Owner | Status | Branch | Notes |
 |---|---|---|---|---|
-| C — action schema + device channel | Claude | review | `claude/W3-contract-pairing` | `docs/contracts/computer-use-v1.md`; Antigravity can build T5.03 against it now |
-| T5.02 pairing and channel | Claude | review | `claude/W3-contract-pairing` | review before merge |
+| C — action schema + device channel | Claude | done | `claude/W3-contract-pairing` | approved; `docs/contracts/computer-use-v1.md` |
+| T5.02 pairing and channel | Claude | done | `claude/W3-contract-pairing` | approved by Antigravity |
 | T5.04 planner loop | Claude | todo | | |
 | T5.05 permissions and safety | Claude | todo | | review before merge |
 | T5.01 spikes (input libs, vision models) | Antigravity | todo | | GPU |
