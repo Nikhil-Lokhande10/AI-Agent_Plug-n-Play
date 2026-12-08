@@ -174,3 +174,7 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 ## 2026-12-08 — Antigravity requests: boolean cells, map block, UI serving, init
 
 - Boolean dimensions compile to `CAST(x AS text)` (failing test first). `MapBlock` added to the block union with bounded GeoJSON. `routes/ui.ts` serves the built chat app and console from a start-up file map (no path joins from requests), CSP with configured embed and map origins (validated as exact origins at boot). `wingman init` shows the diff and writes only with `--yes`. Gate green (611 tests).
+
+## 2026-12-09 — T4.08 connector security suites
+
+- Google pack registered in core (`WINGMAN_PACKS=...,google`). Suite runs the real pack against a fake Google API (fetch intercepted): injection in a mail snippet or calendar event cannot send mail, even with `gmail_send` pre-approved (taint → card); approved recipients are exactly the sent To header, CRLF in subject collapsed, CRLF in an address refused before a card; handle refuses non-pack hosts, plain HTTP, userinfo, look-alike hosts and other connectors, follows no redirect, overrides pack-supplied Authorization/Host/Cookie; tokens absent from logs, prompts, SSE/answers, audit and confirmations. Found: step prompts never carry tool output text, so content cannot reach the model at all. Gate green (616).

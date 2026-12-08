@@ -41,7 +41,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | T4.02 confirmations + taint | Claude | done | `claude/T4.02-confirmations` | approved by Antigravity; `connections-v1.md` §5 |
 | T4.03 token vault | Claude | done | `claude/T4.03-token-vault` | approved by Antigravity |
 | T4.04 OAuth service + egress | Claude | done | `claude/T4.04-oauth` | approved by Antigravity; `connections-v1.md` |
-| T4.08 connector security suites | Claude | todo | | |
+| T4.08 connector security suites | Claude | done | `apps/core/test/connector-security.int.test.ts` | Google pack vs fake Google API (5 tests); live Google + M365 runs wait on the client secret / tenant |
 | T4.05 Microsoft 365 pack | Antigravity | blocked (M365 dev sandbox refused) | | User reported M365 developer sandbox trial refused |
 | T4.06 Google pack | Antigravity | done | `ag/T4.06-google-pack` | `packs/google` (`pdrl.google`: Gmail search/read/draft/send, Calendar list/create/update, Meet space) + `docs/guides/google-connector.md` |
 | Connections page + confirmation cards | Antigravity | done | `ag/T3.06-chat-app` | `ConnectionsDialog` (`/runtime/v1/connections` list/start/disconnect) + `ConfirmationCardView` (exact `args`, approve/deny, returned blocks) in `apps/web` |
