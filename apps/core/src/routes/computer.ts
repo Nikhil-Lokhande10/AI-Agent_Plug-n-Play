@@ -1,20 +1,21 @@
 import { WingmanError } from '@wingman/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { type CuDeps, runComputerSession } from '../computer/session.js';
+import { CuConfirmations, type CuDeps, runComputerSession } from '../computer/session.js';
 import { schema } from '../db/index.js';
 import type { IdentityResolver } from '../identity/index.js';
 import type { LoopDeps } from '../loop/loop.js';
 
 // T5.04: start a computer-use session on one of the caller's paired devices; progress streams as SSE
-// (`cu.step`, `cu.rejected`, `cu.done`). Closing the stream stops the session.
+// (`cu.step`, `cu.rejected`, `cu.confirm`, `cu.done`). Closing the stream stops the session.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function computerRoutes(
   app: FastifyInstance,
   deps: LoopDeps & { identity: IdentityResolver; vision?: CuDeps['vision'] },
   hub: CuDeps['hub'],
-) {
+): CuConfirmations {
+  const confirmations = new CuConfirmations();
   app.post<{ Body: { deviceId?: unknown; goal?: unknown } }>('/runtime/v1/computer/sessions', async (req, reply) => {
     if (!String(req.headers.accept ?? '').includes('text/event-stream'))
       throw new WingmanError('INPUT_INVALID', 'Accept must include text/event-stream', { status: 406 });
@@ -33,7 +34,7 @@ export function computerRoutes(
     if (!deps.vision) throw new WingmanError('CONFIG_INVALID', 'computer use needs WINGMAN_VISION_MODEL');
     const stop = new AbortController();
     const session = runComputerSession(
-      { hub, corePool: deps.corePool, clock: deps.clock, policy: deps.policy, vision: deps.vision },
+      { hub, corePool: deps.corePool, clock: deps.clock, policy: deps.policy, vision: deps.vision, confirmations },
       {
         deviceId,
         goal: goal.trim(),
@@ -63,4 +64,14 @@ export function computerRoutes(
       res.end();
     }
   });
+
+  // T5.05: the user's answer to a `cu.confirm` card of their own running session.
+  for (const decision of ['approve', 'deny'] as const)
+    app.post<{ Params: { id: string } }>(`/runtime/v1/computer/confirmations/:id/${decision}`, async (req) => {
+      const id = await deps.identity.resolve(req.headers);
+      if (!confirmations.settle(req.params.id, `${id.tenant.id}|${id.user.ref}`, decision === 'approve'))
+        throw new WingmanError('NOT_FOUND', 'no pending confirmation; it may have expired or been answered');
+      return { status: decision === 'approve' ? 'approved' : 'denied' };
+    });
+  return confirmations;
 }

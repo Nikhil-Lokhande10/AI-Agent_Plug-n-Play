@@ -21,6 +21,7 @@ export interface AppDeps extends LoopDeps {
   devices?: DeviceHub;
   /** T5.04: the local vision model for computer use. */
   vision?: import('./computer/session.js').CuDeps['vision'];
+  cuConfirmations?: import('./computer/session.js').CuConfirmations;
   /** Set when production identity is configured (T3.04): enables the session routes. */
   verifyAssertion?: (token: string) => Promise<Assertion>;
   devMode: boolean;
@@ -77,7 +78,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   deps.devices = hub;
   app.register(websocket, { options: { maxPayload: MAX_FRAME_BYTES } });
   app.register(async (scoped) => deviceRoutes(scoped, deps, hub));
-  computerRoutes(app, deps, hub); // reads deps at request time (policy, vision)
+  deps.cuConfirmations = computerRoutes(app, deps, hub); // reads deps at request time (policy, vision)
   confirmationRoutes(app, deps);
   if (deps.oauth) connectionRoutes(app, { ...deps.oauth, identity: deps.identity });
   if (deps.verifyAssertion) sessionRoutes(app, { ...deps, verify: deps.verifyAssertion });

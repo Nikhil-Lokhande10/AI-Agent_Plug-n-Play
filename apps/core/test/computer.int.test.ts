@@ -4,7 +4,7 @@ import type { Policy } from '@wingman/policy';
 import { deviceProof } from '@wingman/shared';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CU_SYSTEM, runComputerSession } from '../src/computer/session.js';
+import { CU_SYSTEM, CuConfirmations, riskOf, runComputerSession } from '../src/computer/session.js';
 import type { DeviceHub } from '../src/routes/devices.js';
 import { type Harness, parseSse, startHarness } from './harness.js';
 
@@ -15,7 +15,8 @@ const visionCalls: ChatRequest[] = [];
 const script = (r: ChatRequest) => {
   if (r.system !== CU_SYSTEM) return undefined;
   visionCalls.push(r);
-  return plan.shift() ?? { done: true, action: null, reason: 'nothing left' };
+  const p = plan.shift() as object | undefined;
+  return { effect: 'none', ...(p ?? { done: true, action: null, reason: 'nothing left' }) };
 };
 let h: Harness & { stop(): Promise<void> };
 const user = { 'x-dev-tenant': 'krishi', 'x-dev-user': 'dev1' };
@@ -31,7 +32,13 @@ const POLICY: Policy = {
 };
 
 type WS = { on(e: string, f: (...a: never[]) => void): void; send(s: string): void; close(): void };
-const agent = { app: 'Notepad', received: [] as Record<string, unknown>[], ws: null as WS | null, deviceId: '' };
+const agent = {
+  secure: false,
+  app: 'Notepad',
+  received: [] as Record<string, unknown>[],
+  ws: null as WS | null,
+  deviceId: '',
+};
 
 beforeAll(async () => {
   h = await startHarness(script);
@@ -77,7 +84,7 @@ beforeAll(async () => {
             error: null,
             frontmostApp: agent.app,
             screen,
-            ...(m.capture ? { pixels: PNG } : {}),
+            ...(m.capture ? { pixels: PNG, secureField: agent.secure } : {}),
           }),
         );
       }
@@ -195,6 +202,7 @@ describe('computer-use planner (T5.04)', () => {
         corePool: h.core.deps.corePool,
         clock: h.core.deps.clock,
         policy: POLICY,
+        confirmations: new CuConfirmations(),
         vision: { model: remote as never, baseUrl: 'https://api.vision.example/v1', localHosts: [] },
       },
       {
@@ -219,6 +227,7 @@ describe('computer-use planner (T5.04)', () => {
         corePool: h.core.deps.corePool,
         clock: h.core.deps.clock,
         policy: POLICY,
+        confirmations: new CuConfirmations(),
         vision: { model: h.model, baseUrl: '', localHosts: [] },
       },
       {
@@ -233,5 +242,95 @@ describe('computer-use planner (T5.04)', () => {
     ))
       events.push(e);
     expect(events.at(-1)).toMatchObject({ type: 'done', outcome: 'limit', steps: 3 });
+  });
+});
+
+describe('computer-use safety (T5.05)', () => {
+  const cards: string[] = [];
+  beforeAll(() => {
+    const c = h.core.deps.cuConfirmations as CuConfirmations;
+    const wait = c.wait.bind(c);
+    c.wait = (id, ...rest) => {
+      cards.push(id);
+      return wait(id, ...rest);
+    };
+  });
+  const answer = async (decision: 'approve' | 'deny', who = user) => {
+    while (cards.length === 0) await new Promise((r) => setTimeout(r, 20));
+    const id = cards.shift() as string;
+    const bad = await h.core.app.inject({
+      method: 'POST',
+      url: `/runtime/v1/computer/confirmations/${id}/approve`,
+      headers: { ...user, 'x-dev-user': 'mallory' },
+    });
+    expect(bad.statusCode).toBe(404); // only the owner answers; text on screen never can
+    const r = await h.core.app.inject({
+      method: 'POST',
+      url: `/runtime/v1/computer/confirmations/${id}/${decision}`,
+      headers: who,
+    });
+    expect(r.statusCode).toBe(200);
+    const again = await h.core.app.inject({
+      method: 'POST',
+      url: `/runtime/v1/computer/confirmations/${id}/approve`,
+      headers: who,
+    });
+    expect(again.statusCode).toBe(404); // single use
+  };
+
+  it('classifies risk in code; the model can raise it but not lower it', () => {
+    const t = (text: string) => ({ kind: 'type', text }) as const;
+    expect(riskOf(t('4111 1111 1111 1111'), 'none', false)).toMatchObject({ level: 'handback' });
+    expect(riskOf(t('4111 1111 1111 1112'), 'none', false)).toMatchObject({ level: 'none' });
+    expect(riskOf(t('hello'), 'none', true)).toMatchObject({ level: 'handback' });
+    expect(riskOf(t('hello'), 'captcha', false)).toMatchObject({ level: 'handback', why: 'captcha' });
+    expect(riskOf(click(1, 1) as never, 'send', false)).toMatchObject({ level: 'confirm', why: 'send' });
+    expect(riskOf({ kind: 'key', keys: ['shift', 'delete'] } as never, 'none', false)).toMatchObject({
+      level: 'confirm',
+    });
+    expect(riskOf({ kind: 'close_app', app: 'Notepad' }, 'none', false)).toMatchObject({ level: 'confirm' });
+    expect(riskOf(click(1, 1) as never, 'none', false)).toMatchObject({ level: 'none' });
+  });
+
+  it('a risky action waits for the owner approval, then runs once the same app is still in front', async () => {
+    agent.app = 'Notepad';
+    agent.secure = false;
+    agent.received = [];
+    plan = [{ done: false, action: click(5, 5), effect: 'send', reason: 'press Send' }];
+    const [r] = await Promise.all([session('Send it'), answer('approve')]);
+    expect(r.events.map((e) => e.event)).toEqual(['cu.confirm', 'cu.step', 'cu.done']);
+    expect(r.events[0]).toMatchObject({ effect: 'send', app: 'Notepad', action: { kind: 'click', x: 5, y: 5 } });
+    expect(agent.received.map((m) => [(m.action as { kind: string }).kind, m.capture ?? false])).toEqual([
+      ['screenshot', true],
+      ['screenshot', false],
+      ['click', false],
+      ['screenshot', true],
+    ]);
+  });
+
+  it('a denied card ends the session without acting', async () => {
+    agent.received = [];
+    plan = [{ done: false, action: { kind: 'key', keys: ['delete'] }, effect: 'none', reason: 'remove' }];
+    const [r] = await Promise.all([session('Tidy up'), answer('deny')]);
+    expect(r.events.at(-1)).toMatchObject({ outcome: 'stopped', reason: 'the user did not confirm: delete' });
+    expect(agent.received.some((m) => (m.action as { kind: string }).kind === 'key')).toBe(false);
+  });
+
+  it('passwords, card numbers and CAPTCHAs are handed back to the user, never typed', async () => {
+    for (const [secure, step, reason] of [
+      [true, { action: { kind: 'type', text: 'hunter2' }, effect: 'none' }, 'typing into a password field'],
+      [false, { action: { kind: 'type', text: '4111-1111-1111-1111' }, effect: 'none' }, 'entering a card number'],
+      [false, { action: click(9, 9), effect: 'captcha' }, 'captcha'],
+    ] as const) {
+      agent.secure = secure;
+      agent.received = [];
+      plan = [{ done: false, reason: 'go', ...step }];
+      const r = await session('Log in');
+      expect(r.events.at(-1)).toMatchObject({ outcome: 'handback' });
+      expect(JSON.stringify(r.events.at(-1))).toContain(reason);
+      expect(agent.received.map((m) => (m.action as { kind: string }).kind)).toEqual(['screenshot']);
+      expect(JSON.stringify(r.events)).not.toContain('hunter2');
+    }
+    agent.secure = false;
   });
 });
