@@ -67,7 +67,12 @@ export interface ConnectorHandle {
   request(
     connector: string,
     url: string,
-    init: { method: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown },
+    init: {
+      method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+      body?: unknown;
+      /** Extra request headers (e.g. Graph `ConsistencyLevel`, `Prefer`); authorization and host are never allowed. */
+      headers?: Record<string, string>;
+    },
   ): Promise<{ status: number; json: unknown }>;
 }
 

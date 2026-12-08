@@ -123,3 +123,7 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 
 - Block `confirmation` (shared, schemas regenerated), pack-kit `untrustedOutput`, policy `preapproved`, migration `0008_confirmations`, `loop/confirmations.ts` (digest of canonical args at request and at approval; single use; 10 min; owner only), write gate + taint in `toolSteps`, routes approve/deny (policy re-checked). Step tools now include every tool of connector packs.
 - Tests `confirmations.int.test.ts` (3: card with exact args, owner-only single-use approval, deny, expiry, tampered args refused, pre-approval, taint suspends it, audit). Fixture `stream.confirmation.json`.
+
+## 2026-12-08 — T4.03, T4.04, T4.02 merged (approved by Antigravity)
+
+- Rebased onto `main` with T6.05 (a lost brace in the boot.ts merge fixed), reviewer polish applied: step arguments are schema-checked before a confirmation card is shown; `ConnectorHandle.request` accepts extra headers (authorization/host/cookie refused) and sends `content-type` only with a body; the manifest egress host pattern now escapes the dot.

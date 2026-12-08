@@ -36,11 +36,11 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 
 | Task | Owner | Status | Branch | Notes |
 |---|---|---|---|---|
-| C — connection service + confirmation block | Claude | review | `claude/T4.04-oauth`, `claude/T4.02-confirmations` | `connections-v1.md` (handle, routes, confirmations) + `confirmation` block in the runtime contract |
+| C — connection service + confirmation block | Claude | done | `claude/T4.04-oauth`, `claude/T4.02-confirmations` | `connections-v1.md` + `confirmation` block |
 | T4.01 multi-step loop | Claude | done | `claude/T4.01-multi-step` | ≤ 3 calculation steps after the data answer (or instead of a general answer), token budget with 80% degradation; enable with `WINGMAN_PACKS=sql,charts,calc` + `WINGMAN_EXECUTOR_SOCKET` |
-| T4.02 confirmations + taint | Claude | review | `claude/T4.02-confirmations` | review before merge; stacked on T4.04; `connections-v1.md` §5 |
-| T4.03 token vault | Claude | review | `claude/T4.03-token-vault` | review before merge; `packages/secrets` + `connector_tokens` |
-| T4.04 OAuth service + egress | Claude | review | `claude/T4.04-oauth` | review before merge; stacked on T4.03; contract `docs/contracts/connections-v1.md` (also the **C** connection-service contract for T4.05/T4.06) |
+| T4.02 confirmations + taint | Claude | done | `claude/T4.02-confirmations` | approved by Antigravity; `connections-v1.md` §5 |
+| T4.03 token vault | Claude | done | `claude/T4.03-token-vault` | approved by Antigravity |
+| T4.04 OAuth service + egress | Claude | done | `claude/T4.04-oauth` | approved by Antigravity; `connections-v1.md` |
 | T4.08 connector security suites | Claude | todo | | |
 | T4.05 Microsoft 365 pack | Antigravity | blocked (test tenant) | | |
 | T4.06 Google pack | Antigravity | blocked (test project) | | |

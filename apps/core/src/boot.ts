@@ -87,6 +87,7 @@ export async function createCore(
         { licence: licence.status, ...('daysLeft' in licence ? { daysLeft: licence.daysLeft } : {}) },
         'licence',
       );
+    }
     // T4.04: connectors need the vault keyring and a public URL; a sovereign build has none.
     let oauth: AppDeps['oauth'];
     if (deployment.connectors.length > 0) {

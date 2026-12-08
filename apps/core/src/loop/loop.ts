@@ -6,6 +6,7 @@ import { type Decision, decideMetrics, decideTool, isPreapproved, type Policy } 
 import {
   assertModelAllowed,
   type Clock,
+  createAjv,
   type Dataset,
   type Logger,
   monotonicMs,
@@ -38,6 +39,8 @@ export type SseEvent = RuntimeEvent;
 type StepData = Extract<SseEvent, { event: 'step' }>['data'];
 
 const NO_ACCESS = "You don't have access to this. Ask your administrator if you need it.";
+
+const stepAjv = createAjv();
 
 /** Thrown inside the loop when the user cancels the run (contract §2.10). */
 class Cancelled extends Error {}
@@ -495,6 +498,12 @@ export async function* handleMessage(
         stepInput.dataset = ds;
       }
       const entry = t.pack.manifest.tools.find((x) => x.name === t.name);
+      // Malformed arguments stop here, before any confirmation card is shown (T4.02 review).
+      const inputSchema = t.pack.schemas[t.name]?.input;
+      if (!inputSchema || !stepAjv.validate(inputSchema, stepInput)) {
+        audit.stepError = 'invalid_input';
+        break;
+      }
       if (entry && entry.risk !== 'read') {
         const pre = isPreapproved(deps.policy, identity.roles, t.pack.manifest.id, t.name);
         if (!pre || tainted) {
