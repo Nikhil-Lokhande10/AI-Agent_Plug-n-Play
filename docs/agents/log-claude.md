@@ -86,3 +86,9 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 
 - T3.04/T3.05 approved by Antigravity, rebased onto `main` (PROGRESS/log/BOARD conflicts resolved by keeping both sides), reviewer nit applied (`exp <= iat` refused), merged at `b2fd244` (492 tests).
 - T3.09: planner kind `general` (schema, types, consistency rule, prompt rule 10); `apps/core/src/loop/general.ts` makes one extra call with the question only; text block `origin: "general"` (shared block change, pack schemas regenerated); ADR-125. Tests `assistant.int.test.ts` (9). Requested from Antigravity: UI label and the 30-item routing eval set.
+
+## 2026-12-08 — T3.10 tool selector
+
+- `selectTools` (apps/core/src/registry): role tools first (data source planner tools, visualizer), then tools ranked by question words shared with name + description, ties in registry order, max 20. `tool-selector.test.ts`: overlap check over sql/charts/calc manifests in CI; selection with the real packs and a 43-tool installation.
+- Calc pack registered in the core (`WINGMAN_PACKS=...,calc`); not yet routed (T4.01).
+- Deviation: multilingual-e5 embeddings deferred: with 8 tools lexical selection is exact, and the model would have to be bundled into the no-network executor image (with T6.04 offline bundle).

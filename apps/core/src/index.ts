@@ -12,6 +12,6 @@ export {
 } from './identity/index.js';
 export { handleMessage, type SseEvent } from './loop/loop.js';
 export { CANNOT_MAP, plan, previousJson, questionTurn, systemPrompt, userTurn } from './loop/planner.js';
-export { loadRegistry, type Registry, validatePackConfig } from './registry/index.js';
+export { loadRegistry, type Registry, selectTools, validatePackConfig } from './registry/index.js';
 export { buildApp } from './server.js';
 export { loadDeployment, type SourceConfig, type TenantBinding, validateBindings } from './sources.js';

@@ -25,6 +25,7 @@
     "@wingman/identity": "workspace:*",
     "@wingman/llm": "workspace:*",
     "@wingman/policy": "workspace:*",
+    "@wingman/pack-calc": "workspace:*",
     "@wingman/pack-charts": "workspace:*",
     "@wingman/pack-kit": "workspace:*",
     "@wingman/pack-sql": "workspace:*",

@@ -6,6 +6,7 @@ import { ajvMessages, createAjv, WingmanError } from '@wingman/shared';
 const KNOWN: Record<string, { dir: string; load: () => Promise<PackModule> }> = {
   sql: { dir: 'packs/sql', load: async () => (await import('@wingman/pack-sql')).sqlPack },
   charts: { dir: 'packs/charts', load: async () => (await import('@wingman/pack-charts')).chartsPack },
+  calc: { dir: 'packs/calc', load: async () => (await import('@wingman/pack-calc')).calcPack },
 };
 
 export interface RegisteredPack extends LoadedPack {
@@ -82,6 +83,65 @@ function applyDefaults(schema: object, config: Record<string, unknown>): Record<
 }
 
 /** 01 §13 step 4: the enabled tools (≤ 20). Search-based selection comes in Milestone 2. */
-export function selectTools(_question: string, registry: Registry) {
-  return registry.packs.flatMap((p) => p.manifest.tools.map((t) => ({ pack: p.name, tool: t.name }))).slice(0, 20);
+const STOP = new Set([
+  'a',
+  'an',
+  'the',
+  'of',
+  'in',
+  'on',
+  'for',
+  'to',
+  'and',
+  'or',
+  'by',
+  'is',
+  'what',
+  'how',
+  'me',
+  'my',
+  'our',
+  'we',
+  'with',
+  'from',
+  'it',
+  'this',
+  'that',
+  'show',
+  'give',
+  'please',
+]);
+/** Lower-case words without stop words, with a light suffix strip so "totals" meets "total". */
+const words = (s: string) =>
+  s
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length > 1 && !STOP.has(w))
+    .map((w) => w.replace(/(ies|es|s|ing|ed)$/, '').padEnd(3, '_'));
+
+/**
+ * T3.10: at most `max` tools offered to one model call, chosen from the enabled packs. Each pack's
+ * own tools for its role (the data source's planner tool, the visualizer) always come first; the rest are
+ * ranked by how many question words their name and description share, ties in registry order.
+ */
+export function selectTools(question: string, registry: Registry, max = 20): { pack: string; tool: string }[] {
+  const q = new Set(words(question));
+  const always = new Set(
+    [registry.dataSource, registry.visualizer].flatMap((p) =>
+      p ? p.manifest.tools.map((t) => `${p.name}/${t.name}`) : [],
+    ),
+  );
+  const scored = registry.packs.flatMap((p, pi) =>
+    p.manifest.tools.map((t, ti) => {
+      const doc = new Set(words(`${t.name.replace(/_/g, ' ')} ${t.description}`));
+      const score = always.has(`${p.name}/${t.name}`)
+        ? Number.POSITIVE_INFINITY
+        : [...q].filter((w) => doc.has(w)).length;
+      return { pack: p.name, tool: t.name, score, order: pi * 100 + ti };
+    }),
+  );
+  return scored
+    .sort((a, b) => b.score - a.score || a.order - b.order)
+    .slice(0, max)
+    .map(({ pack, tool }) => ({ pack, tool }));
 }

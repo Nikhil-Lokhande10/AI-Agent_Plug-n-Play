@@ -96,6 +96,9 @@ importers:
       '@wingman/llm':
         specifier: workspace:*
         version: link:../../packages/llm
+      '@wingman/pack-calc':
+        specifier: workspace:*
+        version: link:../../packs/calc
       '@wingman/pack-charts':
         specifier: workspace:*
         version: link:../../packs/charts

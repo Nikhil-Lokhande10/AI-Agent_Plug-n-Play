@@ -25,7 +25,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | T3.01 executor | Claude | done | `claude/T3.01-executor` | `apps/executor`, contract `docs/contracts/executor-v1.md`, ADR-126; not yet called by the core (T3.02 is the first consumer) |
 | T3.02 calc pack | Claude | done | `claude/T3.02-calc-pack` | `packs/calc` (`pdrl.calc`), contract `docs/contracts/calc-v1.md`; routed by the core once T4.01/T3.10 land |
 | T3.09 assistant mode | Claude | done | `claude/T3.09-assistant-mode` | planner kind `general`, labelled text block `origin: "general"`, ADR-125 |
-| T3.10 tool selector + embeddings | Claude | todo | | |
+| T3.10 tool selector + embeddings | Claude | done | `claude/T3.10-tool-selector` | lexical selector (≤ 20 tools, role tools first) + CI overlap test over all first-party packs; calc pack registered. **Local embeddings deferred** (8 tools in total; the model needs bundling into the offline executor image, T6.04) |
 | T3.11 plan cache and review queue | Claude | todo | | |
 | T3.06–T3.08 chat app UI | Antigravity | todo | | assistant-ui |
 | T3.03 visualize UI | Antigravity | todo | | MapLibre |
