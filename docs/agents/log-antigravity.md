@@ -158,3 +158,12 @@ Each entry records completed Wave tasks, verification gates, decisions, and devi
   - `bundles/drone-ops/layer.yaml`: domain semantic layer (`flights`, `spray_jobs`, `drones`, `pilots`, metrics `sprayed_area_ha`, `missed_area_ha`, `overlap_area_ha`, `coverage_pct`, `no_fly_zone_violations`, and `mapLayers`: `flight_path`, `sprayed_area`, `missed_area`, `no_fly_zone`).
   - `evals/drone-ops-geo.yaml`: 8-item geospatial domain evaluation set.
 - **Verification:** `@wingman/pack-geo` built, typechecked, and passed 4/4 tests; `vocab-check` and `check-confidential` 0 violations.
+
+## 2026-12-08 — Wave 4: T6.07 (`ag/T6.07-observability-load`)
+
+- **Task:** OpenTelemetry traces with redaction, Prometheus metrics, and 100-session load/memory verification (`NFR-02, 03, 04, 05, 15`).
+- **Artifacts:**
+  - `packages/shared/src/observability.ts`: `RedactingTracer`, `RedactingMemoryExporter`, `redactAttributes` (W3C `traceparent` + automatic scrubbing of `authorization`, `db_url`, `token`, `secret`, Bearer/Postgres/key values), and `MetricsRegistry` Prometheus exposition (`# HELP`, `# TYPE`, counters, gauges, histograms, RSS footprint).
+  - `bench/load/k6-100-sessions.js` & `docs/perf/load-and-observability.md`.
+  - `packages/shared/test/observability.test.ts`: redaction + 100-concurrent-session + `< 4 GB` RSS + Prometheus exposition verification.
+- **Verification:** `@wingman/shared` built, typechecked, and passed all tests; `vocab-check` and `check-confidential` 0 violations.

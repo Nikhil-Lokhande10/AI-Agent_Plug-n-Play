@@ -8,5 +8,6 @@ export * from './errors.js';
 export * from './ids.js';
 export * from './logger.js';
 export * from './model-locality.js';
+export * from './observability.js';
 export * from './runtime-api.js';
 export * from './version.js';
