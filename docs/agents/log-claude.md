@@ -170,3 +170,7 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 ## 2026-12-08 — T5.05 computer-use safety (review)
 
 - Risk classified in code (`riskOf`), model `effect` only raises it. Hand-back for password fields (`secureField`), card numbers, credentials/payment details/CAPTCHAs; confirmation cards for send/submit/delete/pay/install/settings, delete key, close_app, answered by the owner only, single use, 2 min, frontmost app re-checked. Gate: build, typecheck, all tests green; lint red only on Antigravity files.
+
+## 2026-12-08 — Antigravity requests: boolean cells, map block, UI serving, init
+
+- Boolean dimensions compile to `CAST(x AS text)` (failing test first). `MapBlock` added to the block union with bounded GeoJSON. `routes/ui.ts` serves the built chat app and console from a start-up file map (no path joins from requests), CSP with configured embed and map origins (validated as exact origins at boot). `wingman init` shows the diff and writes only with `--yes`. Gate green (611 tests).
