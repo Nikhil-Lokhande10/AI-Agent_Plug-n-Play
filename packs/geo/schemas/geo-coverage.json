@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["targetPolygon"],
+  "properties": {
+    "targetPolygon": { "type": "array", "minItems": 1 },
+    "coveredPolygons": { "type": "array" },
+    "path": { "type": "array" },
+    "swathWidthMeters": { "type": "number", "exclusiveMinimum": 0, "maximum": 500 },
+    "exclusionZones": { "type": "array" },
+    "gridResolution": { "type": "integer", "minimum": 12, "maximum": 80 }
+  }
+}

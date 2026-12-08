@@ -1,0 +1,38 @@
+version: 1
+bundle: drone-ops
+description: T6.06 geospatial domain evaluation set for agricultural drone operations
+cases:
+  - id: geo-001
+    question: What is the total area in square meters of this 100m x 100m agricultural plot?
+    expectedTool: pdrl.geo/geo_area
+    expectMetricApprox: 10000
+  - id: geo-002
+    question: Compute sprayed coverage, overlap area, and missed area for flight path over plot B with 6m swath width.
+    expectedTool: pdrl.geo/geo_coverage
+    expectFields: [coveredAreaSqMeters, overlapAreaSqMeters, missedAreaSqMeters, coverageRatio]
+  - id: geo-003
+    question: Check whether the planned spray path enters any restricted no-fly zone around the substation.
+    expectedTool: pdrl.geo/geo_coverage
+    expectFields: [exclusionViolations]
+  - id: geo-004
+    question: Render the map layers showing flight path, sprayed area, missed area, and no-fly-zone polygons.
+    expectedTool: pdrl.geo/geo_coverage
+    expectMapLayers: [target, covered, exclusion, path]
+  - id: geo-005
+    question: Which crops had the lowest average spray coverage percentage last month?
+    expectedTool: pdrl.sql/query_metric
+    metric: coverage_pct
+    dimension: crop
+  - id: geo-006
+    question: Total missed hectares across all spray jobs this quarter.
+    expectedTool: pdrl.sql/query_metric
+    metric: missed_area_ha
+  - id: geo-007
+    question: Total overlap hectares by drone model.
+    expectedTool: pdrl.sql/query_metric
+    metric: overlap_area_ha
+    dimension: drone_model
+  - id: geo-008
+    question: How many spray flights violated a no-fly zone this month?
+    expectedTool: pdrl.sql/query_metric
+    metric: no_fly_zone_violations

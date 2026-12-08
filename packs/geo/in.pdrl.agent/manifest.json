@@ -1,0 +1,45 @@
+{
+  "manifestVersion": 1,
+  "id": "pdrl.geo",
+  "name": "Geospatial Geometry",
+  "version": "0.1.0",
+  "publisher": "PDRL",
+  "description": "Generic planar and spherical geometry tools for polygon area, path-swath coverage, overlap, missed area, exclusion intersections, and GeoJSON overlay styling.",
+  "engines": {
+    "core": ">=0.1.0 <1.0.0"
+  },
+  "sku": "edition:data-assistant",
+  "roles": [],
+  "permissions": {
+    "connections": [],
+    "egress": [],
+    "executor": false
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "skills": [],
+  "selfTest": "selfTest",
+  "tools": [
+    {
+      "name": "geo_area",
+      "description": "Compute spherical WGS84 polygon area (m^2) from GeoJSON ring coordinates.",
+      "risk": "read",
+      "inputSchema": { "$ref": "schemas/geo-area.json" },
+      "outputSchema": { "$ref": "schemas/tool-result.json" },
+      "cache": { "mode": "pure", "sideEffects": false },
+      "resultBlocks": ["kpi", "error"]
+    },
+    {
+      "name": "geo_coverage",
+      "description": "Compute target area, covered area, overlap area, missed area, coverage ratio, and exclusion zone intersections for paths and covered polygons.",
+      "risk": "read",
+      "inputSchema": { "$ref": "schemas/geo-coverage.json" },
+      "outputSchema": { "$ref": "schemas/tool-result.json" },
+      "cache": { "mode": "pure", "sideEffects": false },
+      "resultBlocks": ["kpi", "table", "text", "error"]
+    }
+  ]
+}

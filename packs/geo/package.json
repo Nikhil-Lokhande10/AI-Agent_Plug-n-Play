@@ -1,0 +1,26 @@
+{
+  "name": "@wingman/pack-geo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --config ../../vitest.config.ts --coverage.enabled --coverage.thresholds.lines=85"
+  },
+  "dependencies": {
+    "@wingman/pack-kit": "workspace:*",
+    "@wingman/shared": "workspace:*",
+    "typebox": "1.4.7"
+  },
+  "devDependencies": {
+    "yaml": "2.9.1"
+  }
+}

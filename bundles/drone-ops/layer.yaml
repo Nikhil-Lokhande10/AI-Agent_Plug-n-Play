@@ -1,0 +1,97 @@
+version: 2
+source: drone-ops
+description: >
+  Geospatial agricultural drone-operations domain bundle (T6.06).
+  Domain vocabulary lives strictly in this data layer and evals; core and pack tools remain domain-free.
+dialect: postgresql
+tenancy:
+  mode: shared_rls
+  column: tenant_id
+  sessionVar: app.tenant_id
+
+entities:
+  flights:
+    table: ops.flights
+    primaryKey: id
+    description: Completed or active agricultural drone flights with boundary and flight-path geometry.
+  spray_jobs:
+    table: ops.spray_jobs
+    primaryKey: id
+    description: Spray coverage outcomes per flight (target hectares, sprayed area, missed area, overlap area, no-fly-zone crossings).
+  drones:
+    table: ops.drones
+    primaryKey: id
+    description: Agricultural drone fleet registry.
+  pilots:
+    table: ops.pilots
+    primaryKey: id
+    description: Licensed drone pilots.
+
+joins:
+  - from: spray_jobs
+    to: flights
+    type: many_to_one
+    on: "spray_jobs.flight_id = flights.id"
+  - from: flights
+    to: drones
+    type: many_to_one
+    on: "flights.drone_id = drones.id"
+  - from: flights
+    to: pilots
+    type: many_to_one
+    on: "flights.pilot_id = pilots.id"
+
+metrics:
+  sprayed_area_ha:
+    sql: "SUM(spray_jobs.sprayed_area_ha)"
+    unit: hectares
+    description: Total sprayed area in hectares.
+  missed_area_ha:
+    sql: "SUM(spray_jobs.missed_area_ha)"
+    unit: hectares
+    description: Total missed area within target plot boundaries.
+  overlap_area_ha:
+    sql: "SUM(spray_jobs.overlap_area_ha)"
+    unit: hectares
+    description: Total double-sprayed overlap area in hectares.
+  coverage_pct:
+    sql: "ROUND((SUM(spray_jobs.sprayed_area_ha) / NULLIF(SUM(spray_jobs.target_area_ha), 0)) * 100, 2)"
+    unit: percent
+    description: Sprayed area as a percentage of target field area.
+  no_fly_zone_violations:
+    sql: "COUNT(*) FILTER (WHERE spray_jobs.no_fly_violations > 0)"
+    unit: count
+    description: Count of spray jobs intersecting a restricted no-fly zone.
+
+dimensions:
+  crop:
+    sql: spray_jobs.crop_name
+    type: string
+  drone_model:
+    sql: drones.model
+    type: string
+  pilot_name:
+    sql: pilots.full_name
+    type: string
+    sensitive: true
+  flight_date:
+    sql: "DATE_TRUNC('day', flights.started_at)"
+    type: date
+
+mapLayers:
+  - id: flight_path
+    label: Flight Path
+    geometry: LineString
+    layerKey: path
+  - id: sprayed_area
+    label: Sprayed Coverage
+    geometry: Polygon
+    layerKey: covered
+  - id: missed_area
+    label: Missed Patches
+    geometry: Polygon
+    layerKey: missed
+  - id: no_fly_zone
+    label: No-Fly Zones
+    geometry: Polygon
+    layerKey: exclusion

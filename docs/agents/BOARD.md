@@ -69,7 +69,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | T6.05 licensing | Claude | done | `claude/T6.05-licensing` | `packages/license` (Ed25519, offline), boot entitlement check, restricted mode; **production licence-signing key is a human gate** |
 | T6.08 security gates (backend) | Claude | done | `claude/T6.08-security` | SSRF + secret-leak suites, dependency audit in CI, `SECURITY.md`, advisory template, `docs/security/suites.md`. External pen test needs a vendor (human) |
 | T6.01 setup, packs, agent install | Antigravity | done | `ag/T6.01-setup-packs-agent` | `packages/onboarding/src/setup.ts` + `apps/cli/src/setup-commands.ts`: idempotent interactive/scripted `wingman setup` (`--config`, `--json`, `-y`, `0600` secret file writing, CLI secret refusal), `wingman packs list|add|remove`, and `wingman agent install` (Ed25519-signed skills, diff-first, drift check) |
-| T6.06 geospatial bundle | Antigravity | todo | | |
+| T6.06 geospatial bundle | Antigravity | done | `ag/T6.06-geospatial-bundle` | `packs/geo` (`@wingman/pack-geo`, `pdrl.geo`: `geo_area`, `geo_coverage`, WGS84 spherical-excess + swath overlap/missed/exclusion + styled map GeoJSON), `bundles/drone-ops/layer.yaml`, `evals/drone-ops-geo.yaml` (domain words strictly in data layers/evals, `vocab-check` 0 hits) |
 | T6.07 observability and load | Antigravity | todo | | |
 | T6.09 documentation and release | Antigravity | todo | | |
 

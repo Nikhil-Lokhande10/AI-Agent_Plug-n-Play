@@ -149,3 +149,12 @@ Each entry records completed Wave tasks, verification gates, decisions, and devi
   - `apps/cli/src/setup-commands.ts` & `apps/cli/src/main.ts`: registered `wingman setup`, `wingman packs`, and `wingman agent install`.
   - `packages/onboarding/test/setup.test.ts`: 4 unit tests covering CLI secret refusal, idempotent setup + `0600` secrets, `packs` mutations, and signed skill drift detection.
 - **Verification:** `@wingman/onboarding` 22/22 passed (90.19% lines), `@wingman/cli` built, typechecked, and tested, `vocab-check` and `check-confidential` 0 violations.
+
+## 2026-12-08 — Wave 4: T6.06 (`ag/T6.06-geospatial-bundle`)
+
+- **Task:** Geospatial domain bundle — Drone Ops as data (`FR-DRN-01–03; rule 11`).
+- **Artifacts:**
+  - `packs/geo`: generic WGS84 spherical-excess area (`geo_area`) and swath/overlap/missed/exclusion coverage + styled GeoJSON map overlays (`geo_coverage`), validated via `@wingman/pack-kit` with zero domain vocabulary in source/manifest.
+  - `bundles/drone-ops/layer.yaml`: domain semantic layer (`flights`, `spray_jobs`, `drones`, `pilots`, metrics `sprayed_area_ha`, `missed_area_ha`, `overlap_area_ha`, `coverage_pct`, `no_fly_zone_violations`, and `mapLayers`: `flight_path`, `sprayed_area`, `missed_area`, `no_fly_zone`).
+  - `evals/drone-ops-geo.yaml`: 8-item geospatial domain evaluation set.
+- **Verification:** `@wingman/pack-geo` built, typechecked, and passed 4/4 tests; `vocab-check` and `check-confidential` 0 violations.
