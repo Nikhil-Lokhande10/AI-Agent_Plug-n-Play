@@ -1,15 +1,19 @@
+import 'maplibre-gl/dist/maplibre-gl.css';
+import './styles.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { ChatApp } from './App.js';
 
-export function AppPlaceholder() {
-  return <main>Wingman</main>;
-}
+const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+const embedMode = params?.get('embed') === '1';
+const allowedParentOrigin = params?.get('parentOrigin') ?? null;
+const tileStyleUrl = (import.meta.env?.VITE_WINGMAN_MAP_STYLE_URL as string | undefined) ?? null;
 
 const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      <AppPlaceholder />
+      <ChatApp embedMode={embedMode} allowedParentOrigin={allowedParentOrigin} tileStyleUrl={tileStyleUrl} />
     </StrictMode>,
   );
 }
