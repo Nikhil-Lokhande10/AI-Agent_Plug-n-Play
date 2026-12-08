@@ -91,3 +91,11 @@ Each entry records completed Wave tasks, verification gates, decisions, and devi
   - **`T3.03` Visualize UI:** Sortable (`aria-sort`), paginated `TableBlockView` with `valueLabels`, truncation notice, and formula-safe RFC 4180 CSV download; `KpiBlockView` with `percent` / `points` deltas and accessible inline SVG trend sparklines; `MapBlockView` on `maplibre-gl` rendering GeoJSON points, tracks (`LineString`), and polygons with auto-bounds and offline/customer tile style config.
   - **`T3.08` Feedback, Starters, A11y & Usability + `T4.02`/`T4.04` UI:** Thumbs up/down + optional comment (`PUT/DELETE /runs/:runId/feedback`), starter chips from `GET /runtime/v1/starters`, light/dark themes, keyboard navigation, `ConfirmationCardView` (`POST /confirmations/:id/approve|deny`), `ConnectionsDialog` (`/runtime/v1/connections`), MSW contract mock (`src/mocks/runtime-mock.ts`), `axe-core` automated accessibility tests (`8/8` tests pass), and `docs/guides/chat-usability-and-migration.md`.
 - **Gate:** `pnpm -w build`, `pnpm -w typecheck`, `pnpm -w lint`, `pnpm -w test`, `scripts/vocab-check.ts` (0 hits), `scripts/check-confidential.ts` (0 violations).
+
+## 2026-12-08 — Wave 1: Embeddable Widget & Init (`T3.12`) (`ag/T3.12-widget`)
+
+- **Delivered:**
+  - `<wingman-widget>` Custom Element (`apps/web/src/widget.ts`, exported from `@wingman/web`) wrapping a sandboxed core-origin `<iframe>` (`?embed=1&parentOrigin=...`), validating `http(s)` `core-origin`, ignoring untrusted `postMessage` origins/sources, and handing over short-lived `wingman-assertion+jwt` tokens with strict `targetOrigin`.
+  - Sample React (`apps/web/examples/react-host.tsx`) and plain-HTML (`apps/web/examples/html-host.html`) host harnesses + jsdom tests (`apps/web/test/widget.test.tsx`).
+  - `init` framework detector (`nextjs`, `react-vite`, `react`, `html`), diff-first preview (`formatInitDiff`), and widget + server-side `jose` identity-bridge generator (`packages/onboarding/src/init.ts` + `test/init.test.ts`).
+- **Gate:** `pnpm -w build`, `pnpm -w typecheck`, `pnpm -w lint`, `pnpm -w test`, `scripts/vocab-check.ts` (0 hits), `scripts/check-confidential.ts` (0 violations).

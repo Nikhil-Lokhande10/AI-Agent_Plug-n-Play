@@ -29,8 +29,8 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | T3.11 plan cache and review queue | Claude | done | `claude/T3.11-plan-cache` | exact L2 plan cache (approved plans only), `/admin/v1/plans` + `/admin/v1/feedback` for the console; contract `docs/contracts/admin-v1.md`. Deferred: semantic candidates (pgvector), L1/L3 result caches |
 | T3.06–T3.08 chat app UI | Antigravity | done | `ag/T3.06-chat-app` | `apps/web` on `@assistant-ui/react`: conversations CRUD/search/reload, SSE steps + all blocks, `<= 2 s` Stop, dropped-stream recovery, edit/regenerate, feedback + comment, starters, light/dark themes, MSW mock, `axe-core` tests & usability/migration guide |
 | T3.03 visualize UI | Antigravity | done | `ag/T3.06-chat-app` | Sortable/paginated `table` + CSV export, `kpi` delta + SVG sparkline, MapLibre GL `map` (GeoJSON points/tracks/polygons, customer/offline vector tiles) |
-| T3.12 widget and init | Antigravity | doing | `ag/T3.12-widget` | |
-| T3.13 admin console UI | Antigravity | todo | | |
+| T3.12 widget and init | Antigravity | done | `ag/T3.12-widget` | `<wingman-widget>` web component (`apps/web/src/widget.ts`), strict origin `postMessage` assertion hand-over, React & HTML host examples, and `init` detector/diff/generator in `packages/onboarding/src/init.ts` |
+| T3.13 admin console UI | Antigravity | doing | `ag/T3.13-admin-console` | |
 
 ## Wave 2 — Phase 4
 

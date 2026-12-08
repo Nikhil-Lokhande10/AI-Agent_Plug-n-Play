@@ -1,6 +1,7 @@
 export * from './diff.js';
 export * from './draft.js';
 export * from './eval-tools.js';
+export * from './init.js';
 export * from './labels.js';
 export * from './lint.js';
 export * from './patterns.js';

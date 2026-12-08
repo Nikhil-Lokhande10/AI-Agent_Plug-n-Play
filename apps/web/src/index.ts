@@ -15,3 +15,12 @@ export { TableBlockView, type TableBlockViewProps } from './blocks/TableBlockVie
 export { TextBlockView, type TextBlockViewProps } from './blocks/TextBlockView.js';
 export { formatCellValue, formatInstant, formatNumber, tableToCsv } from './format.js';
 export type * from './types.js';
+export {
+  buildWidgetIframeUrl,
+  normalizeCoreOrigin,
+  registerWingmanWidget,
+  WIDGET_TAG,
+  type WidgetMessageFromFrame,
+  type WidgetMessageToFrame,
+  WingmanWidgetElement,
+} from './widget.js';

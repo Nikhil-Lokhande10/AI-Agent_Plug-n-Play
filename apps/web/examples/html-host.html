@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Wingman Plain-HTML Host Example</title>
+  </head>
+  <body>
+    <main>
+      <h1>Host Portal</h1>
+      <wingman-widget
+        id="assistant"
+        core-origin="https://wingman.example.com"
+        assertion-endpoint="/api/wingman/assertion"
+        height="640px"
+        title="Wingman Assistant"
+      ></wingman-widget>
+    </main>
+    <script type="module">
+      import { registerWingmanWidget } from '../dist/widget.js';
+
+      registerWingmanWidget();
+    </script>
+  </body>
+</html>
