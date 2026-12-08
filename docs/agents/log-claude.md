@@ -166,3 +166,7 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 ## 2026-12-08 — T5.04 computer-use planner (review)
 
 - Vision model must be local (`REMOTE_MODEL_FORBIDDEN`); pixels on request only, latest screen + last 5 action summaries to the model; never stored or logged. Each step schema-, bounds- and tier-checked; device stop, client disconnect, 30-step / 10-min limits end the session. `appTier` (highest across roles, unlisted = none). Gate: build, typecheck, tests green; lint red only on Antigravity files (request open).
+
+## 2026-12-08 — T5.05 computer-use safety (review)
+
+- Risk classified in code (`riskOf`), model `effect` only raises it. Hand-back for password fields (`secureField`), card numbers, credentials/payment details/CAPTCHAs; confirmation cards for send/submit/delete/pay/install/settings, delete key, close_app, answered by the owner only, single use, 2 min, frontmost app re-checked. Gate: build, typecheck, all tests green; lint red only on Antigravity files.
