@@ -102,14 +102,34 @@ describe('policy engine (T3.05)', () => {
     expect(okPolicy.decisions.at(-1)).toMatchObject({ subject: 'tool pdrl.charts/recommend_chart', allow: false });
 
     const hours = await askAs('counter', 'Flight hours last month');
-    expect(hours.b).toEqual([{ type: 'refusal', reason: expect.stringContaining('flight_hours') }]);
-    expect((await auditPolicy(hours.runId)).decisions.at(-1)).toMatchObject({ allow: false, denied: ['flight_hours'] });
+    // The metric is outside this role's catalog, so the plan is refused before any query (and never runs).
+    expect(hours.b).toEqual([{ type: 'refusal', reason: expect.any(String) }]);
+    expect(hours.b[0].reason).not.toContain('flight_hours');
+    expect((await auditPolicy(hours.runId)).decision).toBe('allow'); // only the tool check ran; no data was read
 
     const help = await askAs('counter', 'What can I ask?');
     expect(help.b).toEqual([{ type: 'refusal', reason: expect.stringMatching(/^You don't have access/) }]);
 
     // Roles combine: counter + member may do what member may.
     expect((await askAs('counter,member', 'Flight hours last month')).b.map((x) => x.type)).toContain('kpi');
+  });
+
+  it('the planner only sees the metrics the user may use', async () => {
+    const before = h.model.calls.length;
+    await askAs('counter', 'Flights by district last month');
+    const catalog = h.model.calls
+      .slice(before)
+      .flatMap((c) => c.messages)
+      .find((m) => m.content.startsWith('CATALOG'));
+    expect(catalog?.content).toContain('- flight_count |');
+    expect(catalog?.content).not.toContain('- flight_hours |');
+    const all = h.model.calls.length;
+    await askAs('member', 'Flights by district last month');
+    const full = h.model.calls
+      .slice(all)
+      .flatMap((c) => c.messages)
+      .find((m) => m.content.startsWith('CATALOG'));
+    expect(full?.content).toContain('- flight_hours |');
   });
 
   it('bad X-Dev-Roles is refused', async () => {

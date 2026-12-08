@@ -91,7 +91,7 @@ export const plannerContribution: NonNullable<PackModule['plannerContribution']>
     config: config.retrieval ?? { maxMetrics: 15, maxDimensions: 15, fullCatalogBelow: 40 },
     allowedValues: allowed,
   });
-  const fsKey = `${loaded.layer.id}:${loaded.layer.version}:${ctx.tenant.id}:${config.fewShotPath ?? ''}`;
+  const fsKey = `${loaded.layer.id}:${loaded.layer.version}:${ctx.tenant.id}:${config.fewShotPath ?? ''}:${config.allowedMetrics?.join(',') ?? '*'}`;
   let fewShots = fewShotCache.get(fsKey);
   if (!fewShots) {
     const curated = loadFewShots(config.fewShotPath);

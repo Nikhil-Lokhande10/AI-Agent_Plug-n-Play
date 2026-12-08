@@ -156,3 +156,6 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 
 - Contract `computer-use-v1.md`; schemas in `packages/shared/src/computer-use.ts` (11 typed actions, key allowlist, tiers, bounds, channel messages, device proof string).
 - Core: dependency `@fastify/websocket` 11.3.8 (MIT, PROGRESS line); migration `0009_devices`; `routes/devices.ts` (pairing codes, pair with device public key, list, revoke, WebSocket channel with challenge–response, `DeviceHub` for T5.04). Tests `devices.int.test.ts` (5).
+## 2026-12-08 — policy follow-up: planner catalog scoped to allowed metrics (review)
+
+- `allowedMetricNames` (policy), sql pack config `allowedMetrics` filters the effective layer (catalog, retrieval, few-shots keyed by it); the post-planning metric check still runs. A hidden metric proposed anyway is refused as unknown and is not named. Tests: policy unit (+1), `policy.int.test.ts` (+1, catalog contents per role).
