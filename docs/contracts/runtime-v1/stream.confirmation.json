@@ -18,9 +18,7 @@
         "risk": "write",
         "title": "Send an email from the user's mailbox.",
         "args": {
-          "to": [
-            "ops@example.com"
-          ],
+          "to": ["ops@example.com"],
           "subject": "Weekly numbers",
           "body": "Revenue last week: see attached table."
         },
