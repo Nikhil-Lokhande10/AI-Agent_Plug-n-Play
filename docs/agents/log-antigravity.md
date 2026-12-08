@@ -71,3 +71,14 @@ Each entry records completed Wave tasks, verification gates, decisions, and devi
   - `claude/T4.03-token-vault`: verified AES-256-GCM envelope encryption, per-secret 32-byte DEK zeroing, JSON-tuple owner AAD (`[tenantId, userRef, connector]`), DEK-only key rotation, hard delete on disconnect, and zero token leakage (`@wingman/secrets` 4/4, `token-vault.int.test.ts` 2/2).
   - `claude/T4.04-oauth`: verified PKCE S256, hashed single-use 10-min `oauth_states` with sealed verifier, exact redirect URI, 60 s pre-expiry refresh, revoke + hard delete, `WINGMAN_SOVEREIGN` refusal, and HTTPS-only allowlisted `egressFetch` (`redirect: 'manual'`, 10 s timeout) (`connections.int.test.ts` 6/6). Confirmed `connections-v1.md` §3 fits M365/Google and noted optional safe headers (`ConsistencyLevel` / `Prefer`) + `\\.` regex escape.
   - `claude/T4.02-confirmations`: verified `risk !== 'read'` gate after `decideTool`, RFC 8785 `canonicalize` + SHA-256 `argsDigest` re-verification on approve, single-use 10-min owner-scoped transition, `untrustedOutput` taint overriding `preapproved`, and digest-only audit entries (`confirmations.int.test.ts` 3/3).
+
+## 2026-12-08 — Wave 1: UI Packages & Dependencies (`ag/T3.06-ui-deps`)
+
+- **Dependencies Added (`CLAUDE.md` rule 5 & `PARALLEL-PLAN.md` §3.6, all verified via `npm view <pkg> version license`):**
+  - `react@19.3.1`, `react-dom@19.3.1`, `@types/react@19.3.3`, `@types/react-dom@19.3.0` (MIT) — `apps/web`, `apps/console`
+  - `vite@8.3.8` (matches existing lockfile version), `@vitejs/plugin-react@6.3.1` (MIT) — `apps/web`, `apps/console`
+  - `@assistant-ui/react@0.15.38` (MIT, `REUSABLE-SOURCES.md` §3, custom external-store runtime without Assistant Cloud) — `apps/web`
+  - `react-markdown@10.1.0` (MIT, `REUSABLE-SOURCES.md` §10, raw HTML disabled) — `apps/web`
+  - `maplibre-gl@6.21.0` (BSD-3-Clause, `REUSABLE-SOURCES.md` §10) — `apps/web`
+  - `vega@6.4.0`, `vega-lite@6.5.0`, `vega-embed@7.4.0`, `vega-interpreter@2.3.2` (BSD-3-Clause, already in lockfile) — `apps/web`
+  - Dev/test only: `msw@3.0.10`, `jsdom@31.0.1`, `@types/jsdom@30.0.0`, `@testing-library/react@16.3.3`, `@testing-library/dom@10.4.2`, `@testing-library/user-event@14.6.14` (MIT), `axe-core@4.14.1` (MPL-2.0, dev/test only for `T3.08` automated a11y checks) — `apps/web`, `apps/console`.

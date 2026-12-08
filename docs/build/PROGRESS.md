@@ -469,6 +469,13 @@ Hardware: RTX 4050 Laptop 6 GB, Ollama 0.40.18 in Docker, `num_ctx` 4096. Pagila
 | jose | 6.3.0 (no dependencies; `npm view` 2026-12-07) | MIT | Verify the host's signed identity assertions (JWS/JWT, EdDSA and ES256) for T3.04; also used by the Node identity-bridge reference code. Listed in REUSABLE-SOURCES §4 | `packages/identity` |
 | jose | 6.3.0 (no dependencies; `npm view` 2026-12-07) | MIT | Verify the host's signed identity assertions (JWS/JWT, EdDSA and ES256) for T3.04; also used by the Node identity-bridge reference code. Listed in REUSABLE-SOURCES §4 | `packages/identity` (runtime); `apps/core` (dev only: tests sign assertions) |
 | PyJWT, cryptography (Python, CI only) | 2.10.1, 46.0.1 (the versions on the dev machine) | MIT; Apache-2.0 or BSD | Test-only: CI installs them in a venv so `packages/identity/test/bridge.test.ts` checks the Python identity-bridge reference code. Not a product dependency | `.github/workflows/ci.yml` |
+| react, react-dom (+ @types/react, @types/react-dom) | 19.3.1 (19.3.3, 19.3.0; `npm view` 2026-12-08) | MIT | UI runtime for the chat web app and admin console (T3.06–T3.08, T3.13) | `apps/web`, `apps/console` |
+| vite, @vitejs/plugin-react | 8.3.8, 6.3.1 (`npm view` 2026-12-08; vite 8.3.8 shared with vitest) | MIT | Browser build and dev-server proxy for the chat web app, widget bundle and admin console (T3.06, T3.12, T3.13) | `apps/web`, `apps/console` |
+| @assistant-ui/react | 0.15.38 (`npm view` 2026-12-08) | MIT | Headless/composable React chat thread & external-store runtime primitives (T3.06–T3.08; REUSABLE-SOURCES §3, without Assistant Cloud) | `apps/web` |
+| react-markdown | 10.1.0 (`npm view` 2026-12-08) | MIT | Safe Markdown renderer with raw HTML disabled by default for assistant `text` blocks (T3.07; REUSABLE-SOURCES §10) | `apps/web` |
+| maplibre-gl | 6.21.0 (`npm view` 2026-12-08) | BSD-3-Clause | GeoJSON points/tracks/polygons map block renderer with customer/offline vector or raster tiles (T3.03; REUSABLE-SOURCES §10) | `apps/web` |
+| vega, vega-lite, vega-embed, vega-interpreter | 6.4.0, 6.5.0, 7.4.0, 2.3.2 (`npm view` 2026-12-08; already in lockfile) | BSD-3-Clause | Validated Vega-Lite chart block rendering with CSP-safe expression interpreter (no `unsafe-eval`, T3.07) | `apps/web` |
+| msw, jsdom (+ @types/jsdom), @testing-library/react, @testing-library/dom, @testing-library/user-event, axe-core | 3.0.10, 31.0.1 (30.0.0), 16.3.3, 10.4.2, 14.6.14, 4.14.1 (`npm view` 2026-12-08) | MIT (msw, jsdom, Testing Library); MPL-2.0 (axe-core, dev/test only) | Contract-fixture HTTP/SSE mock server (runtime-api-v1 §7), DOM component tests and automated WCAG/axe accessibility checks (T3.08, T3.13) | `apps/web`, `apps/console` (devDependencies) |
 
 ## Wave 1 — notes
 
