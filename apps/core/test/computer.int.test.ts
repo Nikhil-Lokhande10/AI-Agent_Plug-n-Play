@@ -1,0 +1,237 @@
+import { generateKeyPairSync, sign } from 'node:crypto';
+import { type ChatRequest, ScriptedModel } from '@wingman/llm';
+import type { Policy } from '@wingman/policy';
+import { deviceProof } from '@wingman/shared';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CU_SYSTEM, runComputerSession } from '../src/computer/session.js';
+import type { DeviceHub } from '../src/routes/devices.js';
+import { type Harness, parseSse, startHarness } from './harness.js';
+
+// T5.04 computer-use planner through a fake desktop agent on the real device channel.
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==';
+let plan: unknown[] = [];
+const visionCalls: ChatRequest[] = [];
+const script = (r: ChatRequest) => {
+  if (r.system !== CU_SYSTEM) return undefined;
+  visionCalls.push(r);
+  return plan.shift() ?? { done: true, action: null, reason: 'nothing left' };
+};
+let h: Harness & { stop(): Promise<void> };
+const user = { 'x-dev-tenant': 'krishi', 'x-dev-user': 'dev1' };
+const POLICY: Policy = {
+  policyVersion: '2026-12-08.3',
+  roles: {
+    member: {
+      tools: ['pdrl.sql/*', 'pdrl.charts/*'],
+      metrics: { 'demo-ops': '*', pagila: '*' },
+      apps: { Notepad: 'full', Browser: 'click' },
+    },
+  },
+};
+
+type WS = { on(e: string, f: (...a: never[]) => void): void; send(s: string): void; close(): void };
+const agent = { app: 'Notepad', received: [] as Record<string, unknown>[], ws: null as WS | null, deviceId: '' };
+
+beforeAll(async () => {
+  h = await startHarness(script);
+  await h.core.app.ready();
+  h.core.deps.policy = POLICY;
+  const k = generateKeyPairSync('ed25519');
+  const code = (
+    await h.core.app.inject({ method: 'POST', url: '/runtime/v1/devices/pairing-codes', headers: user })
+  ).json().code;
+  agent.deviceId = (
+    await h.core.app.inject({
+      method: 'POST',
+      url: '/device/v1/pair',
+      payload: { code, name: 'Test PC', publicKey: k.publicKey.export({ format: 'jwk' }).x },
+    })
+  ).json().deviceId;
+  let ready: () => void = () => {};
+  const isReady = new Promise<void>((r) => {
+    ready = r;
+  });
+  const onInit = (ws: WS) => {
+    ws.on('message', (d: Buffer) => {
+      const m = JSON.parse(d.toString());
+      if (m.type === 'challenge')
+        ws.send(
+          JSON.stringify({
+            type: 'hello',
+            deviceId: agent.deviceId,
+            signature: sign(null, Buffer.from(deviceProof(agent.deviceId, m.nonce)), k.privateKey).toString(
+              'base64url',
+            ),
+          }),
+        );
+      else if (m.type === 'ready') ready();
+      else if (m.type === 'action') {
+        agent.received.push(m);
+        const screen = { width: 1000, height: 800, sha256: 'a'.repeat(64) };
+        ws.send(
+          JSON.stringify({
+            type: 'result',
+            id: m.id,
+            ok: true,
+            error: null,
+            frontmostApp: agent.app,
+            screen,
+            ...(m.capture ? { pixels: PNG } : {}),
+          }),
+        );
+      }
+    });
+  };
+  const inject = (h.core.app as unknown as { injectWS(p: string, c: object, o: { onInit(ws: WS): void }): Promise<WS> })
+    .injectWS;
+  agent.ws = await inject.call(h.core.app, '/device/v1/channel', {}, { onInit });
+  await isReady;
+});
+afterAll(async () => h?.stop());
+
+const session = async (goal: string) => {
+  const r = await h.core.app.inject({
+    method: 'POST',
+    url: '/runtime/v1/computer/sessions',
+    headers: { ...user, accept: 'text/event-stream', 'content-type': 'application/json' },
+    payload: { deviceId: agent.deviceId, goal },
+  });
+  return { status: r.statusCode, events: parseSse(r.body).map((f) => ({ event: f.event, ...f.data })) };
+};
+const click = (x: number, y: number) => ({ kind: 'click', x, y, button: 'left', count: 1 });
+
+describe('computer-use planner (T5.04)', () => {
+  it('observes, acts one validated step at a time, and finishes; only the latest screen goes to the model', async () => {
+    agent.app = 'Notepad';
+    agent.received = [];
+    visionCalls.length = 0;
+    plan = [
+      { done: false, action: click(100, 200), reason: 'focus the editor' },
+      { done: false, action: { kind: 'type', text: 'secret note text' }, reason: 'type' },
+      { done: true, action: null, reason: 'typed it' },
+    ];
+    const r = await session('Write a note');
+    expect(r.status).toBe(200);
+    expect(r.events.map((e) => e.event)).toEqual(['cu.step', 'cu.step', 'cu.done']);
+    expect(r.events.at(-1)).toMatchObject({ outcome: 'completed', steps: 2 });
+    expect(JSON.stringify(r.events)).not.toContain('secret note text'); // typed text is masked in events
+    expect(agent.received.map((m) => [(m.action as { kind: string }).kind, m.capture ?? false])).toEqual([
+      ['screenshot', true],
+      ['click', false],
+      ['screenshot', true],
+      ['type', false],
+      ['screenshot', true],
+    ]);
+    expect(visionCalls.every((c) => c.messages.length === 1 && c.messages[0]?.images?.length === 1)).toBe(true);
+    expect(visionCalls[1]?.messages[0]?.content).toContain('1. click at 100,200 → ok');
+
+    const c = new pg.Client(h.db.url('wingman_core_owner', 'wingman_core'));
+    await c.connect();
+    const audit = JSON.stringify(
+      (await c.query("SELECT payload FROM wingman.audit_log WHERE action = 'cu.action'")).rows,
+    );
+    await c.end();
+    expect(audit).toContain('"textSha256"');
+    expect(audit).not.toContain('secret note text');
+    expect(audit).not.toContain(PNG);
+    expect(h.logs()).not.toContain(PNG);
+  });
+
+  it('refuses out-of-bounds points and actions above the app tier, then stops after three refusals', async () => {
+    agent.app = 'Browser'; // tier: click
+    plan = [
+      { done: false, action: click(5000, 10), reason: 'off screen' },
+      { done: false, action: click(10, 10), reason: 'ok' },
+      { done: false, action: { kind: 'type', text: 'x' }, reason: 'type in browser' },
+      { done: false, action: { kind: 'key', keys: ['enter'] }, reason: 'key' },
+      { done: false, action: { kind: 'open_app', app: 'Terminal' }, reason: 'escape' },
+    ];
+    const r = await session('Search something');
+    expect(r.events.map((e) => e.event)).toEqual([
+      'cu.rejected',
+      'cu.step',
+      'cu.rejected',
+      'cu.rejected',
+      'cu.rejected',
+      'cu.done',
+    ]);
+    expect(r.events[0]).toMatchObject({ reason: 'the point is outside the 1000×800 screen' });
+    expect(r.events[2]).toMatchObject({ reason: 'type is not allowed in Browser (tier click)' });
+    expect(r.events[4]).toMatchObject({ reason: 'open_app is not allowed in Terminal (tier none)' });
+    expect(r.events.at(-1)).toMatchObject({ outcome: 'refused' });
+  });
+
+  it('a stop from the device ends the session; unknown devices and remote vision models are refused', async () => {
+    agent.app = 'Notepad';
+    const hub = (h.core.deps as unknown as { devices: DeviceHub }).devices;
+    plan = [
+      { done: false, action: click(1, 1), reason: 'a' },
+      { done: false, action: click(2, 2), reason: 'b' },
+    ];
+    const off = hub.onMessage((_d, m) => {
+      if (m.type === 'result' && plan.length === 1) {
+        const sid = (agent.received.at(-1) as { sessionId: string }).sessionId;
+        agent.ws?.send(JSON.stringify({ type: 'stopped', sessionId: sid, by: 'hotkey' }));
+      }
+    });
+    const r = await session('Keep clicking');
+    off();
+    expect(r.events.at(-1)).toMatchObject({ outcome: 'stopped', reason: 'stopped on the device (hotkey)' });
+
+    const other = await h.core.app.inject({
+      method: 'POST',
+      url: '/runtime/v1/computer/sessions',
+      headers: { ...user, 'x-dev-user': 'mallory', accept: 'text/event-stream', 'content-type': 'application/json' },
+      payload: { deviceId: agent.deviceId, goal: 'x' },
+    });
+    expect(other.statusCode).toBe(404);
+
+    const remote = new ScriptedModel(new Map()) as unknown as { provider: string };
+    Object.defineProperty(remote, 'provider', { value: 'openai_compat' });
+    const gen = runComputerSession(
+      {
+        hub,
+        corePool: h.core.deps.corePool,
+        clock: h.core.deps.clock,
+        policy: POLICY,
+        vision: { model: remote as never, baseUrl: 'https://api.vision.example/v1', localHosts: [] },
+      },
+      {
+        deviceId: agent.deviceId,
+        goal: 'x',
+        tenantId: 't',
+        userRef: 'u',
+        roles: ['member'],
+        signal: new AbortController().signal,
+      },
+    );
+    await expect(gen.next()).rejects.toMatchObject({ code: 'REMOTE_MODEL_FORBIDDEN' });
+  });
+
+  it('stops at the step limit', async () => {
+    const hub = (h.core.deps as unknown as { devices: DeviceHub }).devices;
+    plan = Array.from({ length: 10 }, (_, i) => ({ done: false, action: click(i, i), reason: 'again' }));
+    const events = [];
+    for await (const e of runComputerSession(
+      {
+        hub,
+        corePool: h.core.deps.corePool,
+        clock: h.core.deps.clock,
+        policy: POLICY,
+        vision: { model: h.model, baseUrl: '', localHosts: [] },
+      },
+      {
+        deviceId: agent.deviceId,
+        goal: 'loop',
+        tenantId: (await h.core.deps.db.query.tenants.findFirst())!.id,
+        userRef: 'dev1',
+        roles: ['member'],
+        signal: new AbortController().signal,
+        limits: { maxSteps: 3 },
+      },
+    ))
+      events.push(e);
+    expect(events.at(-1)).toMatchObject({ type: 'done', outcome: 'limit', steps: 3 });
+  });
+});
