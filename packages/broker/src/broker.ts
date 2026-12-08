@@ -34,7 +34,10 @@ export class Broker {
   }
 
   /** shared_rls needs the tenant's key; a single-tenant source takes none (11 §4.1). */
-  async run(tenantKey: string | null, q: { sql: string; params: unknown[]; rowCap: number }): Promise<QueryRows> {
+  async run(
+    tenantKey: string | null,
+    q: { sql: string; params: unknown[]; rowCap: number; signal?: AbortSignal },
+  ): Promise<QueryRows> {
     const t = this.opts.tenancy;
     if (t.mode === 'shared_rls' && (typeof tenantKey !== 'string' || tenantKey === ''))
       throw new WingmanError('INPUT_INVALID', 'a tenant is required');

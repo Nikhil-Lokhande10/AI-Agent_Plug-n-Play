@@ -159,3 +159,6 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 ## 2026-12-08 — policy follow-up: planner catalog scoped to allowed metrics (review)
 
 - `allowedMetricNames` (policy), sql pack config `allowedMetrics` filters the effective layer (catalog, retrieval, few-shots keyed by it); the post-planning metric check still runs. A hidden metric proposed anyway is refused as unknown and is not named. Tests: policy unit (+1), `policy.int.test.ts` (+1, catalog contents per role).
+## 2026-12-08 — broker cancels a stopped run's statement (review)
+
+- `runReadOnly` takes an `AbortSignal`; on abort it calls `pg_cancel_backend` for its connection and reports `QUERY_FAILED: the run was stopped` (a real timeout stays `QUERY_TIMEOUT`); `BrokerHandle.runReadOnly` and the sql pack pass the run's signal. Test in `broker.int.test.ts` (stopped in < 2 s, no active statement left, pool healthy). Closes the gap in runtime contract §5.

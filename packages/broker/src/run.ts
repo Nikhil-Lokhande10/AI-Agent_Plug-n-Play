@@ -10,6 +10,8 @@ export interface ReadOnlyQuery {
   rowCap: number;
   timeoutMs: number;
   maxCost?: number | null;
+  /** When it aborts, the running statement is cancelled on the server (pg_cancel_backend). */
+  signal?: AbortSignal;
 }
 
 const SETTING = /^[a-z_]+\.[a-z_]+$/;
@@ -30,8 +32,17 @@ export async function runReadOnly(pool: pg.Pool, q: ReadOnlyQuery, logger?: Logg
   const timeout = int(q.timeoutMs, 100, 60_000, 'statement timeout');
   const cap = int(q.rowCap, 1, 100_000, 'row cap');
 
+  if (q.signal?.aborted) throw new WingmanError('QUERY_FAILED', 'the run was stopped');
   const client = await pool.connect();
   let broken: Error | undefined;
+  let stopped = false;
+  // A stopped run releases its database work at once instead of waiting for the statement timeout.
+  const pid = (client as unknown as { processID?: number }).processID;
+  const onAbort = () => {
+    stopped = true;
+    if (pid) pool.query('SELECT pg_cancel_backend($1)', [pid]).catch(() => undefined);
+  };
+  q.signal?.addEventListener('abort', onAbort, { once: true });
   const started = monotonicMs();
   try {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -78,9 +89,11 @@ export async function runReadOnly(pool: pg.Pool, q: ReadOnlyQuery, logger?: Logg
     if (e instanceof WingmanError) throw e;
     const code = (e as { code?: string }).code ?? 'unknown';
     logger?.debug({ pgCode: code }, 'query failed'); // never the message: it can quote values
+    if (code === '57014' && stopped) throw new WingmanError('QUERY_FAILED', 'the run was stopped');
     if (code === '57014') throw new WingmanError('QUERY_TIMEOUT', 'the query took too long');
     throw new WingmanError('QUERY_FAILED', `the query failed (PostgreSQL ${code})`);
   } finally {
+    q.signal?.removeEventListener('abort', onAbort);
     client.release(broken);
   }
 }
