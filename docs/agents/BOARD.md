@@ -55,9 +55,9 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 | T5.02 pairing and channel | Claude | done | `claude/W3-contract-pairing` | approved by Antigravity |
 | T5.04 planner loop | Claude | todo | | |
 | T5.05 permissions and safety | Claude | todo | | review before merge |
-| T5.01 spikes (input libs, vision models) | Antigravity | todo | | GPU |
-| T5.03 desktop agent app | Antigravity | todo | | |
-| T5.06 computer-use evaluation | Antigravity | blocked (Windows VM) | | |
+| T5.01 spikes (input libs, vision models) | Antigravity | done | `ag/T5.01-T5.03-desktop-agent` | `docs/adr/ADR-127.md` (Electron + RobotJS + Terminator) & `docs/adr/ADR-128.md` (Qwen3-VL / Phi-4-multimodal + local SHA-256 screenshot locality) |
+| T5.03 desktop agent app | Antigravity | done | `ag/T5.01-T5.03-desktop-agent` | `apps/desktop-agent`: Ed25519 pairing + `wingman-device-v1` WebSocket handshake, pluggable `DesktopDriver`, `inBounds` + frontmost-app tier guard, local SHA-256 screen digesting, `< 1 s` global stop/takeover |
+| T5.06 computer-use evaluation | Antigravity | blocked (Windows VM — user reported VM issues) | | Parked per user request until Windows test VM is available |
 
 ## Wave 4 — Phase 6
 

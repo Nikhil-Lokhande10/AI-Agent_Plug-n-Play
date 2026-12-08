@@ -135,3 +135,8 @@ Each entry records completed Wave tasks, verification gates, decisions, and devi
 - **Delivered `T4.07` (60-Task Assistant Tool-Use Evaluation):**
   - Created `evals/tool-use.yaml` (15 `pdrl.calc`, 15 Gmail, 15 Calendar, 10 Meet, 5 negative `finish` controls), grader `apps/cli/src/eval/tool-use.ts` (Ajv schema check + argument subset match + confirmation classification), and `apps/cli/test/tool-use-eval.test.ts` (`60/60` scripted).
   - Measured 3 local GPU models (`http://127.0.0.1:11435`, `WINGMAN_OLLAMA_NUM_CTX=4096`) and recorded in `docs/evals/models.md`: `qwen2.5-coder:7b` `76.7%` (`46/60`, `86.7%` schema-valid, `90.0%` confirm match), `phi4-mini` `65.0%` (`39/60`), `llama3.2:3b` `63.3%` (`38/60`).
+
+## 2026-12-08 — Wave 3 Spikes & Desktop Agent (`T5.01`, `T5.03`) (`ag/T5.01-T5.03-desktop-agent`)
+
+- **Delivered `T5.01` (`docs/adr/ADR-127.md`, `docs/adr/ADR-128.md`):** Recorded architecture decisions for Electron + RobotJS + Terminator (Windows UI Automation accessibility tree) and local VLM candidates (`Qwen3-VL` Apache-2.0 / `Phi-4 multimodal` MIT + YOLOv9-E `OmniParser`) with local-only screenshot pixel retention.
+- **Delivered `T5.03` (`apps/desktop-agent`, `@wingman/desktop-agent`):** Implemented Ed25519 device key management (`crypto.ts`), `POST /device/v1/pair` + `GET /device/v1/channel` challenge-response WebSocket agent (`agent.ts`), agent-side `inBounds` + frontmost-app `tierAllows` enforcement + local SHA-256 screenshot digesting (`safety.ts`), global stop hotkey / user take-over abort (`stopped`), and unit/protocol tests (`test/desktop-agent.test.ts`). Marked `T5.06` `blocked (Windows VM — user reported VM issues)` per user update.

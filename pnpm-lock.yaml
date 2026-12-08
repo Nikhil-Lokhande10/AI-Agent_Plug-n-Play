@@ -237,6 +237,12 @@ importers:
         specifier: 4.23.15
         version: 4.23.15
 
+  apps/desktop-agent:
+    dependencies:
+      '@wingman/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+
   apps/executor:
     dependencies:
       '@duckdb/node-api':
