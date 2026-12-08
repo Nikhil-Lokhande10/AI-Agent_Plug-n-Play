@@ -1,5 +1,6 @@
 export { type Core, createCore, type DataSource } from './boot.js';
 export { type CoreConfig, findHome, loadConfig } from './config.js';
+export { deleteToken, getToken, putToken, rewrapTokens, type TokenOwner } from './connections/tokens.js';
 export { DatasetCache, interpret, loadContext } from './context/index.js';
 export { createCoreDb, migrateCore, schema, upsertTenants } from './db/index.js';
 export {

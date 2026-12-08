@@ -101,3 +101,9 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 ## 2026-12-08 — T4.01 multi-step loop
 
 - `apps/core/src/loop/steps.ts` (step planner prompt: column metadata only, tool schemas with `$dataset`), `toolSteps` in the loop (≤ 3 steps, policy + schema checks, dataset chaining, 80% budget degradation, audit `steps`/`budget`/`stepError`), executor handle from `WINGMAN_EXECUTOR_SOCKET`, `WINGMAN_TURN_TOKEN_BUDGET`. Tests `steps.int.test.ts` (4, real executor over a socket). Native provider tool-calling formats and model roles deferred: one JSON-schema step call works on every provider.
+
+## 2026-12-08 — T4.01 merged (`cc3697e`, 512 tests); T4.03 token vault (review)
+
+- `packages/secrets` (no dependency: node:crypto): keyring file (current + old 32-byte keys), `encryptSecret` (random DEK per secret, AES-256-GCM, DEK wrapped by the KEK, AAD = owner), `decryptSecret`, `rewrapSecret` (rotation touches the wrapped DEK only). Errors never say why decryption failed.
+- Core: migration `0006_connector_tokens`, `connections/tokens.ts` (put/get/delete/rewrap; owner = `[tenant, user, connector]` as AAD). Wiring to the OAuth flow comes with T4.04.
+- Tests: vault (4), token-vault integration (2: ciphertext only in the DB, copied row undecryptable for another owner, delete, no sentinel in logs, rotation).

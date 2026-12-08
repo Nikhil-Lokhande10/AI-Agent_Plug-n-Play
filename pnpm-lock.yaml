@@ -114,6 +114,9 @@ importers:
       '@wingman/policy':
         specifier: workspace:*
         version: link:../../packages/policy
+      '@wingman/secrets':
+        specifier: workspace:*
+        version: link:../../packages/secrets
       '@wingman/semantic':
         specifier: workspace:*
         version: link:../../packages/semantic
@@ -311,6 +314,12 @@ importers:
       typebox:
         specifier: 1.4.7
         version: 1.4.7
+
+  packages/secrets:
+    dependencies:
+      '@wingman/shared':
+        specifier: workspace:*
+        version: link:../shared
 
   packages/semantic:
     dependencies:
