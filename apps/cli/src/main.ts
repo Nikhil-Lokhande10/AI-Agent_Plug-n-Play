@@ -22,6 +22,7 @@ import {
   sourceRlsScriptCommand,
 } from './commands.js';
 import { opsCommands } from './ops-commands.js';
+import { setupCommands } from './setup-commands.js';
 
 const program = new Command('wingman').description('Wingman developer & onboarding CLI');
 const run =
@@ -245,5 +246,7 @@ evalCmd
   .action(
     run((sourceId: string, csvFile: string, opts: { out?: string }) => evalImportCommand(sourceId, csvFile, opts)),
   );
+
+setupCommands(program, run);
 
 await program.parseAsync();

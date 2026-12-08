@@ -5,5 +5,6 @@ export * from './init.js';
 export * from './labels.js';
 export * from './lint.js';
 export * from './patterns.js';
+export * from './setup.js';
 export * from './source.js';
 export * from './types.js';

@@ -140,3 +140,12 @@ Each entry records completed Wave tasks, verification gates, decisions, and devi
 
 - **Delivered `T5.01` (`docs/adr/ADR-127.md`, `docs/adr/ADR-128.md`):** Recorded architecture decisions for Electron + RobotJS + Terminator (Windows UI Automation accessibility tree) and local VLM candidates (`Qwen3-VL` Apache-2.0 / `Phi-4 multimodal` MIT + YOLOv9-E `OmniParser`) with local-only screenshot pixel retention.
 - **Delivered `T5.03` (`apps/desktop-agent`, `@wingman/desktop-agent`):** Implemented Ed25519 device key management (`crypto.ts`), `POST /device/v1/pair` + `GET /device/v1/channel` challenge-response WebSocket agent (`agent.ts`), agent-side `inBounds` + frontmost-app `tierAllows` enforcement + local SHA-256 screenshot digesting (`safety.ts`), global stop hotkey / user take-over abort (`stopped`), and unit/protocol tests (`test/desktop-agent.test.ts`). Marked `T5.06` `blocked (Windows VM — user reported VM issues)` per user update.
+
+## 2026-12-08 — Wave 4: T6.01 (`ag/T6.01-setup-packs-agent`)
+
+- **Task:** Implement `wingman setup`, `wingman packs`, and `wingman agent install` (`FR-INST-02, 03, 07; FR-PACK-02, 03`).
+- **Artifacts:**
+  - `packages/onboarding/src/setup.ts`: `assertNoCliSecrets` (refuses `--secret`, `--api-key`, `--password`, `--token`, inline URL credentials), `writeOwnerOnlyFile` (`0700` dir / `0600` file), idempotent `runSetup` (interactive + `--config` + `-y`), `managePacks` (`list`/`add`/`remove`), and `installAgentSkills` (Ed25519-signed skill files for Claude/Codex/Cursor/Antigravity, unified line diff before overwrite, drift detection).
+  - `apps/cli/src/setup-commands.ts` & `apps/cli/src/main.ts`: registered `wingman setup`, `wingman packs`, and `wingman agent install`.
+  - `packages/onboarding/test/setup.test.ts`: 4 unit tests covering CLI secret refusal, idempotent setup + `0600` secrets, `packs` mutations, and signed skill drift detection.
+- **Verification:** `@wingman/onboarding` 22/22 passed (90.19% lines), `@wingman/cli` built, typechecked, and tested, `vocab-check` and `check-confidential` 0 violations.
