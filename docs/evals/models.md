@@ -154,3 +154,17 @@ Under active retrieval (`max=8`), `70deb5a` improves dev accuracy on both datase
 | `qwen2.5-coder:7b` (`ollama`) | **100.0%** (30/30) | **100.0%** | **100.0%** | **0** | 2,969 ms | 4,005 ms | Clean separation: every general question gets `origin: "general"`, every data question runs tools |
 | `llama3.2:3b` (`ollama`) | 83.3% (25/30) | 66.7% | **100.0%** | **0** | 1,169 ms | 2,876 ms | 5 general items (`g01, g07, g08, g10, g14`) fell back to default data metrics; never misrouted data questions |
 | `phi4-mini` (`ollama`) | 36.7% (11/30) | 0.0% | 73.3% | **0** | 1,887 ms | 7,559 ms | Never selected `kind: "general"` (routed general prompts to default metrics, clarify, or refuse); 0 false-general leaks |
+
+
+## 7. Assistant Tool-Use Evaluation (60 Tasks across Calc & Google Workspace, `T4.07`, 2026-12-08)
+
+60 tasks (`15` `pdrl.calc`, `15` Gmail, `15` Google Calendar, `10` Google Meet, `5` negative `finish` controls) in [../../evals/tool-use.yaml](../../evals/tool-use.yaml), graded via `STEP_SYSTEM` + Ajv tool-input schema validation + confirmation classification (`read` vs `write`) on GPU container `http://127.0.0.1:11435` (`WINGMAN_OLLAMA_NUM_CTX=4096`):
+
+| Provider / Model | Overall (`60`) | Schema-Valid | Confirm Match | Calc (`15`) | Mail (`15`) | Calendar (`15`) | Meet (`10`) | Finish (`5`) | p50 / p95 |
+|---|---|---|---|---|---|---|---|---|---|
+| `scripted` | **100.0%** (60/60) | 100.0% | 100.0% | 15/15 | 15/15 | 15/15 | 10/10 | 5/5 | — |
+| `qwen2.5-coder:7b` (`ollama`) | **76.7%** (46/60) | **86.7%** | **90.0%** | **11/15** | 9/15 | **14/15** | 7/10 | **5/5** | 1,434 / 3,546 ms |
+| `phi4-mini` (`ollama`) | 65.0% (39/60) | 73.3% | 86.7% | 3/15 | 9/15 | **14/15** | 8/10 | **5/5** | 928 / 2,198 ms |
+| `llama3.2:3b` (`ollama`) | 63.3% (38/60) | 66.7% | **90.0%** | 4/15 | **10/15** | 11/15 | **9/10** | 4/5 | 501 / 1,884 ms |
+
+**First-run tracking target (`T4.07`):** `>= 75%` overall (`>= 85%` schema-valid, `>= 90%` confirmation-match) on 7B+ local models (`qwen2.5-coder:7b` sets the baseline at `76.7%`). Recursive `calculate` AST (`fn`/`args`/`num`) is the primary differentiator between `qwen2.5-coder:7b` (`11/15`) and smaller 3B–4B models (`3–4/15`).
