@@ -92,3 +92,8 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 - `selectTools` (apps/core/src/registry): role tools first (data source planner tools, visualizer), then tools ranked by question words shared with name + description, ties in registry order, max 20. `tool-selector.test.ts`: overlap check over sql/charts/calc manifests in CI; selection with the real packs and a 43-tool installation.
 - Calc pack registered in the core (`WINGMAN_PACKS=...,calc`); not yet routed (T4.01).
 - Deviation: multilingual-e5 embeddings deferred: with 8 tools lexical selection is exact, and the model would have to be bundled into the no-network executor image (with T6.04 offline bundle).
+
+## 2026-12-08 — T3.11 plan cache and review queue
+
+- Migration `0005_plan_cache`; `plan-cache.ts` (canonical key over tenant/source/layer/policy/question/previous; approved-only reuse with hit count; pending candidates from answered model plans); loop step `plan_cache`; audit `planCache`; problem code `FORBIDDEN` (403); admin routes (`admin-v1.md`). Tests `plan-cache.int.test.ts` (5: approval required, tenant/wording/previous isolation, reject, audit, key collisions, feedback queue).
+- Deferred: pgvector semantic candidates, L1/L3 result caches (need embeddings / HMAC keys; not required for G3 functionality).

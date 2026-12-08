@@ -129,3 +129,24 @@ export const sessions = wingman.table('sessions', {
   expiresAt: ts('expires_at').notNull(),
   revokedAt: ts('revoked_at'),
 });
+
+/** T3.11 exact plan cache: a plan is reused only for the same tenant, layer, policy and canonical intent, and only once an admin approved it. */
+export const planCache = wingman.table('plan_cache', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => tenants.id),
+  cacheKey: char('cache_key', { length: 64 }).notNull(),
+  sourceId: text('source_id').notNull(),
+  layerVersion: text('layer_version').notNull(),
+  policyVersion: text('policy_version').notNull(),
+  /** Normalised question text; null when question text is not stored. */
+  question: text('question'),
+  plannerOutput: jsonb('planner_output').notNull(),
+  status: text('status').notNull(),
+  fromRun: uuid('from_run').notNull(),
+  hits: integer('hits').notNull().default(0),
+  createdAt: ts('created_at').notNull(),
+  decidedAt: ts('decided_at'),
+  decidedBy: text('decided_by'),
+});

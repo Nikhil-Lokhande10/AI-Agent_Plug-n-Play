@@ -442,6 +442,7 @@
                     "enum": [
                       "CONFIG_INVALID",
                       "UNAUTHENTICATED",
+                      "FORBIDDEN",
                       "TENANT_UNKNOWN",
                       "INPUT_INVALID",
                       "NOT_FOUND",

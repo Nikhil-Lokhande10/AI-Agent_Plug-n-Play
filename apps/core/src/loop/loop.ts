@@ -25,6 +25,7 @@ import { type CoreDb, schema } from '../db/index.js';
 import type { Identity } from '../identity/index.js';
 import { type RegisteredPack, type Registry, selectTools } from '../registry/index.js';
 import { generalAnswer } from './general.js';
+import { approvedPlan, cacheKey, proposePlan } from './plan-cache.js';
 import { plan, planFromAnswer } from './planner.js';
 
 /** The SSE events of docs/contracts/runtime-api-v1.md §3. */
@@ -189,8 +190,24 @@ export async function* handleMessage(
     );
     if (contribution.retrieval) audit.retrieval = contribution.retrieval;
     let p: Awaited<ReturnType<typeof plan>>;
+    const scope = {
+      tenantId: identity.tenant.id,
+      sourceId: source.config.id,
+      layerVersion: source.loaded.layer.version,
+      policyVersion: deps.policy.policyVersion,
+    };
+    const key = cacheKey(scope, turn.question, turn.previous);
+    const cached = turn.answer === undefined ? await approvedPlan(deps.db, identity.tenant.id, key) : null;
     if (turn.answer !== undefined) p = await planFromAnswer(contribution, turn.answer);
-    else {
+    else if (cached !== null) {
+      // T3.11: an admin-approved plan for this exact intent; still validated and policy-checked below.
+      const id = startStep('plan', 'plan_cache');
+      yield { event: 'step', data: open.get(id)!.data };
+      p = await planFromAnswer(contribution, cached);
+      audit.planCache = 'hit';
+      yield endStep(id, 'ok');
+    } else {
+      audit.planCache = 'miss';
       const id = startStep('plan', 'planner');
       yield { event: 'step', data: open.get(id)!.data };
       p = await guard(
@@ -347,6 +364,13 @@ export async function* handleMessage(
     }
 
     timings.totalMs = Math.round(monotonicMs() - started);
+    if (audit.planCache === 'miss' && outcome === 'answered' && p.outcome.kind === 'query' && p.calls > 0)
+      await proposePlan(deps.db, deps.clock, scope, {
+        key,
+        question: deps.storeQuestionText ? turn.question : null,
+        plannerOutput: p.output,
+        runId,
+      });
     await finish(outcome, p.output, p.outcome.kind === 'query' ? p.outcome.request : null);
     yield { event: 'run.completed', data: { runId, outcome, timings, llm } };
   } catch (e) {
@@ -433,6 +457,7 @@ export async function* handleMessage(
           provider: llm.provider,
           llmCalls: llm.calls,
           assertionId: identity.assertionId,
+          planCache: audit.planCache ?? null,
           policy: {
             version: deps.policy.policyVersion,
             decision: decisions.every((d) => d.allow) ? 'allow' : 'deny',

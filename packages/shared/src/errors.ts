@@ -1,6 +1,7 @@
 export const PROBLEM_CODES = [
   'CONFIG_INVALID',
   'UNAUTHENTICATED',
+  'FORBIDDEN',
   'TENANT_UNKNOWN',
   'INPUT_INVALID',
   'NOT_FOUND',
@@ -39,6 +40,7 @@ export interface Problem {
 const META: Record<ProblemCode, [status: number, title: string]> = {
   CONFIG_INVALID: [500, 'Configuration is invalid'],
   UNAUTHENTICATED: [401, 'Not authenticated'],
+  FORBIDDEN: [403, 'Not allowed'],
   TENANT_UNKNOWN: [401, 'Unknown tenant'],
   INPUT_INVALID: [400, 'Input is invalid'],
   NOT_FOUND: [404, 'Not found'],
