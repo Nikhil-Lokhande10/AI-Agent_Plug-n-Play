@@ -108,3 +108,13 @@ Each entry records completed Wave tasks, verification gates, decisions, and devi
   - **Admin Sections:** Packs enable/permissions + dynamic `configSchema` form, Semantic Layer review/approval view, Traces & Hash-Chained Audit filterable viewer, Eval Reports summary, and live `/health` status cards (`coreDb`, `sources`, `llm`).
   - **Verification:** MSW contract mocks + `axe-core` accessibility tests (`2/2` pass), `vite build`, `tsc --noEmit`, `biome check`, `vocab-check.ts` (`0` hits).
 - **Gate:** `pnpm -w build`, `pnpm -w typecheck`, `pnpm -w lint`, `pnpm -w test`, `scripts/vocab-check.ts` (0 hits), `scripts/check-confidential.ts` (0 violations).
+
+## 2026-12-08 — Wave 1: Assistant Mode Routing Eval (`T3.09`) (`ag/T3.09-routing-eval`)
+
+- **Delivered:**
+  - Created 30-item balanced routing set `evals/assistant-routing.yaml` (15 general definitions/greetings/chart literacy + 15 `demo-ops` data questions), `apps/cli/src/eval/routing.ts`, and `apps/cli/test/routing-eval.test.ts` (`scripted` 30/30, `0` false-general leaks).
+  - **Local GPU Results (`127.0.0.1:11435`, `WINGMAN_OLLAMA_NUM_CTX=4096`) recorded in `docs/evals/models.md`:**
+    - `qwen2.5-coder:7b`: **100.0% (30/30)** overall (`100.0%` general, `100.0%` data, `0` false-general leaks, `2,969 ms` p50 / `4,005 ms` p95).
+    - `llama3.2:3b`: `83.3%` (25/30; `66.7%` general, `100.0%` data, `0` false-general leaks, `1,169 ms` p50 / `2,876 ms` p95).
+    - `phi4-mini`: `36.7%` (11/30; `0.0%` general, `73.3%` data, `0` false-general leaks, `1,887 ms` p50 / `7,559 ms` p95).
+- **Gate:** `pnpm -w build`, `pnpm -w typecheck`, `pnpm -w lint`, `pnpm -w test`, `scripts/vocab-check.ts` (0 hits), `scripts/check-confidential.ts` (0 violations).

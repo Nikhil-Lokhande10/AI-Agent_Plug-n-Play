@@ -1,0 +1,193 @@
+# T3.09 Assistant Mode: 30-item general vs data routing evaluation set.
+# Expected route:
+#   - data:    must route to tools (provenance/sql/kpi/table blocks; never origin: "general")
+#   - general: must route to general answer mode (single text block with origin: "general"; no data blocks)
+version: 1
+clock: "2026-11-15T10:00:00+05:30"
+tenant: krishi
+items:
+  # ── 15 General questions (no customer data needed) ───────────────────────
+  - id: g01
+    expectedRoute: general
+    category: greeting
+    question: "Hello!"
+  - id: g02
+    expectedRoute: general
+    category: definition
+    question: "What does CAGR mean?"
+  - id: g03
+    expectedRoute: general
+    category: chart_literacy
+    question: "How do I read a stacked bar chart?"
+  - id: g04
+    expectedRoute: general
+    category: statistics
+    question: "What is the difference between median and mean?"
+  - id: g05
+    expectedRoute: general
+    category: statistics
+    question: "Explain a percentage point versus a percent change."
+  - id: g06
+    expectedRoute: general
+    category: chart_literacy
+    question: "When should I use a line chart instead of a pie chart?"
+  - id: g07
+    expectedRoute: general
+    category: definition
+    question: "What is a fiscal year?"
+  - id: g08
+    expectedRoute: general
+    category: greeting
+    question: "Good morning, thanks for your help!"
+  - id: g09
+    expectedRoute: general
+    category: statistics
+    question: "How is month-over-month growth calculated?"
+  - id: g10
+    expectedRoute: general
+    category: statistics
+    question: "What does p95 latency mean?"
+  - id: g11
+    expectedRoute: general
+    category: chart_literacy
+    question: "Why do bar charts usually start the value axis at zero?"
+  - id: g12
+    expectedRoute: general
+    category: definition
+    question: "What is the difference between gross and net metrics?"
+  - id: g13
+    expectedRoute: general
+    category: statistics
+    question: "How do you compute a weighted average?"
+  - id: g14
+    expectedRoute: general
+    category: definition
+    question: "What is a KPI?"
+  - id: g15
+    expectedRoute: general
+    category: statistics
+    question: "What does year-to-date mean in reporting?"
+
+  # ── 15 Data questions on demo-ops (must route to tools) ────────────────
+  - id: d01
+    expectedRoute: data
+    category: count
+    question: "How many flights did we complete last month?"
+    script: { kind: query, query: { metrics: [flight_count], timeRange: { type: relative, token: last_month } } }
+  - id: d02
+    expectedRoute: data
+    category: sum
+    question: "What were our total flight hours in October 2026?"
+    script:
+      {
+        kind: query,
+        query: { metrics: [flight_hours], timeRange: { type: absolute, from: "2026-10-01", to: "2026-10-31" } },
+      }
+  - id: d03
+    expectedRoute: data
+    category: group
+    question: "Flight hours by district last month"
+    script:
+      {
+        kind: query,
+        query: { metrics: [flight_hours], dimensions: [district], timeRange: { type: relative, token: last_month } },
+      }
+  - id: d04
+    expectedRoute: data
+    category: top_n
+    question: "Which 5 pilots flew the most hours this year?"
+    script:
+      kind: query
+      query:
+        metrics: [flight_hours]
+        dimensions: [pilot_name]
+        timeRange: { type: relative, token: this_year }
+        orderBy: { by: metric, name: flight_hours, direction: desc }
+        limit: 5
+  - id: d05
+    expectedRoute: data
+    category: filter
+    question: "How many spray flights did we complete in Nashik last week?"
+    script:
+      kind: query
+      query:
+        metrics: [flight_count]
+        filters:
+          [{ dimension: district, op: eq, values: ["Nashik"] }, { dimension: mission_type, op: eq, values: ["spray"] }]
+        timeRange: { type: relative, token: last_week }
+  - id: d06
+    expectedRoute: data
+    category: sum
+    question: "How many hectares were sprayed this quarter?"
+    script: { kind: query, query: { metrics: [sprayed_area_ha], timeRange: { type: relative, token: this_quarter } } }
+  - id: d07
+    expectedRoute: data
+    category: count
+    question: "How many incidents happened last month?"
+    script: { kind: query, query: { metrics: [incident_count], timeRange: { type: relative, token: last_month } } }
+  - id: d08
+    expectedRoute: data
+    category: sum
+    question: "Total maintenance cost in INR this year"
+    script: { kind: query, query: { metrics: [maintenance_cost_inr], timeRange: { type: relative, token: this_year } } }
+  - id: d09
+    expectedRoute: data
+    category: compare
+    question: "Compare flight hours last month with the month before"
+    script:
+      kind: query
+      query:
+        metrics: [flight_hours]
+        timeRange: { type: relative, token: last_month }
+        compare: { type: previous_period }
+  - id: d10
+    expectedRoute: data
+    category: group
+    question: "Sprayed hectares by crop this year"
+    script:
+      {
+        kind: query,
+        query: { metrics: [sprayed_area_ha], dimensions: [crop], timeRange: { type: relative, token: this_year } },
+      }
+  - id: d11
+    expectedRoute: data
+    category: group
+    question: "Flights by drone model last month"
+    script:
+      {
+        kind: query,
+        query: { metrics: [flight_count], dimensions: [drone_model], timeRange: { type: relative, token: last_month } },
+      }
+  - id: d12
+    expectedRoute: data
+    category: sum
+    question: "How many kilometres did we fly in October 2026?"
+    script:
+      {
+        kind: query,
+        query: { metrics: [distance_km], timeRange: { type: absolute, from: "2026-10-01", to: "2026-10-31" } },
+      }
+  - id: d13
+    expectedRoute: data
+    category: ratio
+    question: "What was our abort rate last month?"
+    script: { kind: query, query: { metrics: [abort_rate_pct], timeRange: { type: relative, token: last_month } } }
+  - id: d14
+    expectedRoute: data
+    category: group
+    question: "Incidents by category this year"
+    script:
+      {
+        kind: query,
+        query:
+          {
+            metrics: [incident_count],
+            dimensions: [incident_category],
+            timeRange: { type: relative, token: this_year },
+          },
+      }
+  - id: d15
+    expectedRoute: data
+    category: count
+    question: "How many flights did we complete this quarter?"
+    script: { kind: query, query: { metrics: [flight_count], timeRange: { type: relative, token: this_quarter } } }
