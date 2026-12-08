@@ -262,6 +262,24 @@ export async function createCore(
       ...(config.identity ? { verifyAssertion: assertionVerifier(config.identity, config.clock) } : {}),
       devMode: config.devMode,
       tenants: deployment.tenants,
+      ...(config.visionModel || config.llm.provider === 'scripted'
+        ? {
+            vision: {
+              model:
+                config.visionModel && config.llm.provider !== 'scripted'
+                  ? createChatModel({
+                      provider: config.llm.provider,
+                      model: config.visionModel,
+                      baseUrl: config.llm.baseUrl,
+                      apiKey: config.llm.apiKey,
+                      structured: config.llm.structured,
+                    })
+                  : model,
+              baseUrl: config.llm.baseUrl,
+              localHosts: config.llm.localHosts,
+            },
+          }
+        : {}),
       llmProbe: llmProbe(model, config.llm.baseUrl),
     };
     return { app: buildApp(deps), deps, close };

@@ -49,6 +49,7 @@ const EnvSchema = Type.Object({
   WINGMAN_LICENCE_FILE: Type.Optional(Type.String({ minLength: 1 })),
   WINGMAN_LICENCE_PUBLIC_KEY_FILE: Type.Optional(Type.String({ minLength: 1 })),
   WINGMAN_INSTALL_ID: Type.Optional(Type.String({ pattern: '^[A-Za-z0-9-]{8,64}$' })),
+  WINGMAN_VISION_MODEL: Type.Optional(Type.String({ minLength: 1 })),
   WINGMAN_KEYRING_FILE: Type.Optional(Type.String({ minLength: 1 })),
   WINGMAN_PUBLIC_URL: Type.Optional(Type.String({ pattern: '^https?://' })),
   WINGMAN_SOVEREIGN: Type.Optional(Bool),
@@ -92,6 +93,8 @@ export interface CoreConfig {
   executorSocket: string | null;
   /** T4.01: tokens per turn before tool steps stop. */
   turnTokenBudget: number;
+  /** T5.04: the local vision model name (same provider and base URL as the LLM); null = no computer use. */
+  visionModel: string | null;
   /** T4.03: keyring file for the token vault (outside the database). */
   keyringFile: string | null;
   /** T4.04: the core's public base URL, for OAuth redirect URIs. */
@@ -202,6 +205,7 @@ export function loadConfig(env: Record<string, string | undefined>): CoreConfig 
         : null,
     executorSocket: e.WINGMAN_EXECUTOR_SOCKET ?? null,
     turnTokenBudget: Number(e.WINGMAN_TURN_TOKEN_BUDGET ?? 24_000),
+    visionModel: e.WINGMAN_VISION_MODEL ?? null,
     keyringFile: e.WINGMAN_KEYRING_FILE ? path(e.WINGMAN_KEYRING_FILE) : null,
     publicUrl: e.WINGMAN_PUBLIC_URL ?? null,
     sovereign: e.WINGMAN_SOVEREIGN === 'true',

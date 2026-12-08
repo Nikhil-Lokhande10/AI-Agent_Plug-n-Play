@@ -6,7 +6,8 @@ export interface ChatModel {
 
 export interface ChatRequest {
   system: string;
-  messages: { role: 'user' | 'assistant'; content: string }[];
+  /** `images`: base64 PNGs for a vision model (T5.04); only ever sent to a local model (computer-use-v1 §4). */
+  messages: { role: 'user' | 'assistant'; content: string; images?: string[] }[];
   /** Structured output is mandatory in Milestone 1. */
   jsonSchema: { name: string; schema: object };
   /** 0 for planning. */
