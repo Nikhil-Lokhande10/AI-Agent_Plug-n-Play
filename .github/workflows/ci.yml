@@ -56,16 +56,11 @@ jobs:
         run: |
           docker run --rm -i --read-only --cap-drop ALL --entrypoint node wingman-core:ci --input-type=module - < scripts/smoke-core-image.mjs
           ! docker run --rm --read-only wingman-core:ci
-      - name: SBOM (SPDX)
-        uses: anchore/sbom-action@v0
+      - name: SBOM (SPDX, Syft)
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock anchore/syft:v1.18.1 wingman-core:ci -o spdx-json > sbom-core.spdx.json
+      - name: Vulnerability scan (Trivy; fails on critical with a fix)
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --quiet --severity CRITICAL --ignore-unfixed --exit-code 1 wingman-core:ci
+      - uses: actions/upload-artifact@v4
         with:
-          image: wingman-core:ci
-          format: spdx-json
-          output-file: sbom-core.spdx.json
-      - name: Vulnerability scan (fails on critical)
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: wingman-core:ci
-          severity: CRITICAL
-          exit-code: "1"
-          ignore-unfixed: true
+          name: sbom
+          path: sbom-core.spdx.json
