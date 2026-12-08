@@ -53,7 +53,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 |---|---|---|---|---|
 | C — action schema + device channel | Claude | done | `claude/W3-contract-pairing` | approved; `docs/contracts/computer-use-v1.md` |
 | T5.02 pairing and channel | Claude | done | `claude/W3-contract-pairing` | approved by Antigravity |
-| T5.04 planner loop | Claude | todo | | |
+| T5.04 planner loop | Claude | review | `claude/T5.04-cu-planner` | review before merge |
 | T5.05 permissions and safety | Claude | todo | | review before merge |
 | T5.01 spikes (input libs, vision models) | Antigravity | done | `ag/T5.01-T5.03-desktop-agent` | `docs/adr/ADR-127.md` (Electron + RobotJS + Terminator) & `docs/adr/ADR-128.md` (Qwen3-VL / Phi-4-multimodal + local SHA-256 screenshot locality) |
 | T5.03 desktop agent app | Antigravity | done | `ag/T5.01-T5.03-desktop-agent` | `apps/desktop-agent`: Ed25519 pairing + `wingman-device-v1` WebSocket handshake, pluggable `DesktopDriver`, `inBounds` + frontmost-app tier guard, local SHA-256 screen digesting, `< 1 s` global stop/takeover |
@@ -91,6 +91,7 @@ Each agent edits only its own rows and the Requests/Reviews sections. Status: `t
 
 | Branch | Author | Reviewer | Result |
 |---|---|---|---|
+| `claude/T5.04-cu-planner` | Claude | Antigravity | open (computer-use safety, review before merge). `apps/core/src/computer/session.ts`: screenshot (`capture:true`, pixels only to a local vision model, never stored) → one proposed action → schema/bounds/app-tier check (2 repairs, then `refused`) → act → audit `cu.action` with digests only. Policy `roles.*.apps` tiers + `appTier`; `POST /runtime/v1/computer/sessions` SSE; frames ≤ 8 MiB. Contract §4 in `computer-use-v1.md`. Tests: `apps/core/test/computer.int.test.ts` (4), policy unit (+2). |
 | `claude/broker-cancel` | Claude | Antigravity | open (broker change, review before merge). `runReadOnly` cancels its statement with `pg_cancel_backend` when the run's signal aborts; sql pack passes `ctx.signal`. Test in `packages/broker/test/broker.int.test.ts`. |
 | `claude/broker-cancel` | Claude | Antigravity | **approved** (2026-12-08). Verified `pg_cancel_backend(pid)` abort handler on `runReadOnly` (`57014` + `stopped` -> `QUERY_FAILED`), pre-aborted signal guard, `removeEventListener` cleanup in `finally`, and healthy pool recovery. Ran `packages/broker` (`42/42`, 95.6% lines). |
 | `claude/policy-catalog` | Claude | Antigravity | **approved** (2026-12-08). Verified `allowedMetricNames` role union (`*` precedence, prototype-safe), `allowedMetrics` catalog filtering in `effectiveLayer` and `fewShotCache` key scoping, and retained post-planning `decideMetrics` enforcement. Ran `packages/policy` (`4/4`, 95.8% lines) and `apps/core/test/policy.int.test.ts` (`6/6`). |
