@@ -13,3 +13,10 @@ Code: `apps/cli/src/ops.ts`, `ops-commands.ts`. Tests: `apps/cli/test/ops.int.te
 | `wingman support-bundle <file>` | Doctor results, versions and settings; every value that could hold a secret or a URL is withheld |
 
 Restore drill (tested): backup → new database → migrate → restore → row-for-row identical `runs`, `conversations`, `audit_log`, valid chain.
+
+## Production images and stack (T6.03, unsigned part)
+
+- Images: `apps/core/Dockerfile` (uid 10002, read-only root works, packs' manifests/schemas under `/app/packs`, healthcheck on `/health`) and `apps/executor/Dockerfile`. Both use the digest-pinned `node:24.23.0-alpine`; the root `.dockerignore` is an allowlist (no `.env`, `local/`, evals, dumps or keyrings can enter a build).
+- `deploy/prod/compose.yml`: core (read-only, no capabilities, port 8443 on loopback for your TLS proxy), executor (no network), core database on an internal network; configuration via `deploy/prod/.env` (from `env.example`) and mounted `deploy/` and `secrets/` folders.
+- CI job `images`: builds both, smoke-tests the core image (all packs load; refuses to start unconfigured), writes an SPDX SBOM, and fails on critical CVEs with fixes (Trivy).
+- **Waiting on the release-key decision:** cosign signing in CI, signature verification in `wingman upgrade` and `wingman bundle verify`, signed `.deb`/`.rpm`/single-file CLI.

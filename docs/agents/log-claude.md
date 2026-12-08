@@ -148,3 +148,7 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 ## 2026-12-08 — Google connector configuration
 
 - Human provided a Google OAuth client id (kept in local `.env`). Connector schema gains allowlisted `authorizeParams` (Google needs `access_type=offline`); `deploy/dev/connections.example.yaml`; `wingman keyring init`; setup steps in `connections-v1.md`. M365 and the Windows VM parked by the human.
+
+## 2026-12-08 — T6.03 images (unsigned part)
+
+- `apps/core/Dockerfile` (smoke-tested read-only, no capabilities: 3 packs load; refuses to start unconfigured), wider allowlist `.dockerignore`, `deploy/prod/compose.yml` + `env.example`, CI job `images` (build, smoke, SPDX SBOM via anchore/sbom-action, Trivy critical gate). Local Trivy: 0 critical. Signing waits on the key decision.

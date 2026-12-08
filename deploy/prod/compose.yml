@@ -1,0 +1,64 @@
+# Wingman production stack (T6.03): core + executor + core database. Customer data sources are reached by
+# the core over the network with their own reader roles; nothing here stores them.
+#   docker compose -f deploy/prod/compose.yml --env-file deploy/prod/.env up -d
+# TLS: put the core behind your reverse proxy / load balancer (HTTPS to clients, WSS for the device
+# channel). Image signatures are verified with cosign once the release key decision (T6.03) is made.
+name: wingman
+services:
+  core-db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: ${CORE_DB_ADMIN_PASSWORD:?set in .env}
+      POSTGRES_USER: wingman_core_owner
+      POSTGRES_DB: wingman_core
+    volumes:
+      - core-db:/var/lib/postgresql
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wingman_core_owner -d wingman_core"]
+      interval: 5s
+      retries: 30
+    restart: unless-stopped
+
+  core:
+    image: ${WINGMAN_CORE_IMAGE:-wingman-core:latest}
+    env_file: .env # WINGMAN_* settings, licence, identity; see deploy/prod/env.example
+    environment:
+      WINGMAN_CORE_DB_URL: postgres://wingman_core_owner:${CORE_DB_ADMIN_PASSWORD}@core-db:5432/wingman_core
+      WINGMAN_DEPLOY_DIR: /etc/wingman/deploy
+      WINGMAN_EXECUTOR_SOCKET: /run/wingman/executor.sock
+    volumes:
+      - ./deploy:/etc/wingman/deploy:ro # sources, tenants, policy, semantic layers, connections
+      - ./secrets:/etc/wingman/secrets:ro # licence, identity keys, vault keyring (outside the database)
+      - executor-socket:/run/wingman
+    ports:
+      - "127.0.0.1:8443:8443" # expose through your TLS proxy only
+    networks: [internal, egress]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      core-db: { condition: service_healthy }
+      executor: { condition: service_started }
+    restart: unless-stopped
+
+  executor:
+    image: ${WINGMAN_EXECUTOR_IMAGE:-wingman-executor:latest}
+    network_mode: none
+    read_only: true
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 1g
+    volumes:
+      - executor-socket:/run/wingman
+    restart: unless-stopped
+
+networks:
+  internal: { internal: true }
+  egress: {}
+
+volumes:
+  core-db:
+  executor-socket:

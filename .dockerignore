@@ -1,14 +1,18 @@
 # Allowlist: a build context gets only what an image needs. Confidential files (dumps, local/ dirs,
-# reports, .env) can never enter it, whichever checkout the build runs in.
+# reports, .env, keyrings) can never enter it, whichever checkout the build runs in.
 *
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
 !tsconfig.base.json
-!packages/shared/
+!packages/
+!packs/
+!apps/core/
 !apps/executor/
 **/node_modules
 **/dist
 **/coverage
 **/test
+**/evals
 **/.env*
+**/local
