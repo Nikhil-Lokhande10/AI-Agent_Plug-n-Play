@@ -49,7 +49,7 @@ export const INVALID: Record<string, { mutate: (m: M) => void; files?: Record<st
   },
   CACHE_TTL_MISSING: { mutate: (m) => Object.assign(tool(m), { cache: { mode: 'ttl', sideEffects: false } }) },
   EGRESS_NOT_SUPPORTED: {
-    mutate: (m) => Object.assign(m, { permissions: { connections: [], egress: ['https://x.example'] } }),
+    mutate: (m) => Object.assign(m, { permissions: { connections: [], egress: ['x.example'] } }),
   },
   PATH_ESCAPE: { mutate: (m) => Object.assign(m, { skills: ['../outside/SKILL.md'] }) },
   SKILL_FILE_MISSING: { mutate: (m) => Object.assign(m, { skills: ['skills/none/SKILL.md'] }) },

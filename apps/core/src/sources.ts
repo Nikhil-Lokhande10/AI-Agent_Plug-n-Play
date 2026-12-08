@@ -60,6 +60,31 @@ export type SourceConfig = Static<typeof SourceSchema> & {
   layerPath: string;
   fewshotPath: string | null;
 };
+const Url = Type.String({ pattern: '^https?://' });
+const ConnectorFileSchema = Type.Object(
+  {
+    connectors: Type.Array(
+      Type.Object(
+        {
+          id: Type.String({ pattern: '^[a-z][a-z0-9-]{1,31}$' }),
+          name: S,
+          authorizeUrl: Url,
+          tokenUrl: Url,
+          revokeUrl: Type.Union([Url, Type.Null()]),
+          clientIdEnv: Type.String({ pattern: '^[A-Z][A-Z0-9_]*$' }),
+          clientSecretEnv: Type.Union([Type.String({ pattern: '^[A-Z][A-Z0-9_]*$' }), Type.Null()]),
+          scopes: Type.Array(Type.String({ minLength: 1, maxLength: 200 }), { minItems: 1, maxItems: 30 }),
+        },
+        { additionalProperties: false },
+      ),
+      { maxItems: 20 },
+    ),
+  },
+  { additionalProperties: false },
+);
+export type ConnectorFile = Static<typeof ConnectorFileSchema>;
+const checkConnectors = createAjv().compile(ConnectorFileSchema);
+
 export type TenantBinding = Static<typeof TenantsSchema>['tenants'][number];
 
 const ajv = createAjv();
@@ -88,7 +113,12 @@ const yamlFiles = (dir: string) =>
 export function loadDeployment(
   deployDir: string,
   home: string,
-): { sources: Map<string, SourceConfig>; tenants: TenantBinding[]; policy: Policy } {
+): {
+  sources: Map<string, SourceConfig>;
+  tenants: TenantBinding[];
+  policy: Policy;
+  connectors: ConnectorFile['connectors'];
+} {
   const path = (p: string) => (isAbsolute(p) ? p : join(home, p));
   const sources = new Map<string, SourceConfig>();
   for (const file of [...yamlFiles(join(deployDir, 'sources')), ...yamlFiles(join(deployDir, 'local', 'sources'))]) {
@@ -118,7 +148,15 @@ export function loadDeployment(
   const policyFile = [join(deployDir, 'local', 'policy.yaml'), join(deployDir, 'policy.yaml')].find(existsSync);
   if (!policyFile) bad(`${join(deployDir, 'policy.yaml')} is missing: without a policy every request is denied`);
   const policy = parsePolicy(parse(readFileSync(policyFile as string, 'utf8')));
-  return { sources, tenants, policy };
+  // T4.04: `connections.yaml` (or `local/connections.yaml`) lists the OAuth connectors; none by default.
+  const connFile = [join(deployDir, 'local', 'connections.yaml'), join(deployDir, 'connections.yaml')].find(existsSync);
+  let connectors: ConnectorFile['connectors'] = [];
+  if (connFile) {
+    const raw: unknown = parse(readFileSync(connFile, 'utf8'));
+    if (!checkConnectors(raw)) bad(`${connFile}: ${ajvMessages(checkConnectors.errors).join('; ')}`);
+    connectors = (raw as ConnectorFile).connectors;
+  }
+  return { sources, tenants, policy, connectors };
 }
 
 export function validateBindings(sources: Map<string, { layer: SemanticLayer }>, tenants: TenantBinding[]): void {

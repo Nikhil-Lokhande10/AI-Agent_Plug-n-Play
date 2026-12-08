@@ -5,10 +5,12 @@ import { assertionVerifier } from '@wingman/identity';
 import { type LicenceState, licenceState, unlicensedPacks } from '@wingman/license';
 import { type ChatModel, createChatModel } from '@wingman/llm';
 import { policyProblems } from '@wingman/policy';
+import { loadKeyring } from '@wingman/secrets';
 import { compileVerifyUnique, type LoadedLayer, layerSchemas, layerTables, loadSemanticLayer } from '@wingman/semantic';
 import type { DestinationStream } from '@wingman/shared';
 import { assertModelAllowed, createLogger, type Dataset, type Logger, toProblem, WingmanError } from '@wingman/shared';
 import type { CoreConfig } from './config.js';
+import type { ConnectorConfig } from './connections/oauth.js';
 import { DatasetCache } from './context/index.js';
 import { createCoreDb, migrateCore, upsertTenants } from './db/index.js';
 import { DevIdentityResolver, SessionIdentityResolver } from './identity/index.js';
@@ -85,6 +87,32 @@ export async function createCore(
         { licence: licence.status, ...('daysLeft' in licence ? { daysLeft: licence.daysLeft } : {}) },
         'licence',
       );
+    // T4.04: connectors need the vault keyring and a public URL; a sovereign build has none.
+    let oauth: AppDeps['oauth'];
+    if (deployment.connectors.length > 0) {
+      if (config.sovereign) throw new WingmanError('CONFIG_INVALID', 'a sovereign build cannot have connectors');
+      if (!config.keyringFile || !config.publicUrl)
+        throw new WingmanError('CONFIG_INVALID', 'connectors need WINGMAN_KEYRING_FILE and WINGMAN_PUBLIC_URL');
+      const connectors = new Map<string, ConnectorConfig>();
+      for (const c of deployment.connectors) {
+        const clientId = config.env[c.clientIdEnv];
+        const clientSecret = c.clientSecretEnv ? config.env[c.clientSecretEnv] : null;
+        if (!clientId || (c.clientSecretEnv && !clientSecret))
+          throw new WingmanError(
+            'CONFIG_INVALID',
+            `connector "${c.id}" needs ${c.clientIdEnv}${c.clientSecretEnv ? ` and ${c.clientSecretEnv}` : ''}`,
+          );
+        connectors.set(c.id, { ...c, clientId, clientSecret: clientSecret ?? null });
+      }
+      oauth = {
+        db,
+        corePool,
+        clock: config.clock,
+        ring: loadKeyring(config.keyringFile),
+        publicUrl: config.publicUrl,
+        devMode: config.devMode,
+        connectors,
+      };
     }
     const registry = await loadRegistry(config.packs, config.home, { charts: {} });
     const problems = policyProblems(deployment.policy, {
@@ -203,6 +231,7 @@ export async function createCore(
       logger,
       policy: deployment.policy,
       licence,
+      ...(oauth ? { oauth } : {}),
       turnTokenBudget: config.turnTokenBudget,
       ...(config.executorSocket
         ? { executor: { query: (q) => executorQuery(config.executorSocket as string, { op: 'query', ...q }) } }

@@ -5,6 +5,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import type { IdentityResolver } from './identity/index.js';
 import type { LoopDeps } from './loop/loop.js';
 import { adminRoutes } from './routes/admin.js';
+import { connectionRoutes } from './routes/connections.js';
 import { devRoutes } from './routes/dev.js';
 import { runtimeRoutes } from './routes/runtime.js';
 import { sessionRoutes } from './routes/sessions.js';
@@ -64,6 +65,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   runtimeRoutes(app, deps);
   adminRoutes(app, deps);
+  if (deps.oauth) connectionRoutes(app, { ...deps.oauth, identity: deps.identity });
   if (deps.verifyAssertion) sessionRoutes(app, { ...deps, verify: deps.verifyAssertion });
   if (deps.devMode) devRoutes(app, deps);
   return app;

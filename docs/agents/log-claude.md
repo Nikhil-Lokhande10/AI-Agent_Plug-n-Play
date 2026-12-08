@@ -112,3 +112,9 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 - `packages/secrets` (no dependency: node:crypto): keyring file (current + old 32-byte keys), `encryptSecret` (random DEK per secret, AES-256-GCM, DEK wrapped by the KEK, AAD = owner), `decryptSecret`, `rewrapSecret` (rotation touches the wrapped DEK only). Errors never say why decryption failed.
 - Core: migration `0006_connector_tokens`, `connections/tokens.ts` (put/get/delete/rewrap; owner = `[tenant, user, connector]` as AAD). Wiring to the OAuth flow comes with T4.04.
 - Tests: vault (4), token-vault integration (2: ciphertext only in the DB, copied row undecryptable for another owner, delete, no sentinel in logs, rotation).
+
+## 2026-12-08 — T4.04 OAuth service + egress (review, on T4.03)
+
+- `connections/egress.ts` (HTTPS + allowlist, loopback HTTP in dev, no redirects, 10 s), `oauth.ts` (start/finish with PKCE S256 and hashed single-use state, refresh, revoke + delete, audit), `handle.ts` (pack `ConnectorHandle`), routes, migration `0007_oauth_states`, config `WINGMAN_KEYRING_FILE`/`WINGMAN_PUBLIC_URL`/`WINGMAN_SOVEREIGN`, `deploy/<env>/connections.yaml`.
+- pack-kit: `permissions.oauth` + host-only `permissions.egress` (both or neither), `ConnectorHandle` stripped by `packContext` unless declared.
+- Tests: `connections.int.test.ts` (6, local fake IdP: URL, code exchange once, no tokens in DB/audit/logs/page, bad verifier, expiry, unknown connector, refresh, revoke, handle limits, egress rules). Contract `connections-v1.md`.

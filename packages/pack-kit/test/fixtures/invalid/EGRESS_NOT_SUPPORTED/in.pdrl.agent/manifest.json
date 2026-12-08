@@ -37,7 +37,7 @@
   "permissions": {
     "connections": [],
     "egress": [
-      "https://x.example"
+      "x.example"
     ]
   },
   "configSchema": {

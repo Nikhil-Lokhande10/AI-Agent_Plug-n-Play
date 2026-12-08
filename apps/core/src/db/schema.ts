@@ -167,3 +167,15 @@ export const connectorTokens = wingman.table(
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.userRef, t.connector] })],
 );
+
+/** T4.04: pending OAuth sign-ins; the state is stored hashed and the PKCE verifier sealed; single use, 10 minutes. */
+export const oauthStates = wingman.table('oauth_states', {
+  stateHash: char('state_hash', { length: 64 }).primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => tenants.id),
+  userRef: text('user_ref').notNull(),
+  connector: text('connector').notNull(),
+  verifierSealed: text('verifier_sealed').notNull(),
+  expiresAt: ts('expires_at').notNull(),
+});

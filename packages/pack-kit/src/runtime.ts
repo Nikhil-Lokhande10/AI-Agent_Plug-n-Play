@@ -59,6 +59,18 @@ export interface ExecutorHandle {
   }>;
 }
 
+/**
+ * T4.04: calls to a connector's API with the signed-in user's token. The core adds the token, refreshes it,
+ * and allows only the pack's declared connectors and egress hosts over HTTPS. Tokens never reach the pack.
+ */
+export interface ConnectorHandle {
+  request(
+    connector: string,
+    url: string,
+    init: { method: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown },
+  ): Promise<{ status: number; json: unknown }>;
+}
+
 export interface ToolContext {
   runId: string;
   tenant: { id: string; dataKey: string | null };
@@ -71,6 +83,8 @@ export interface ToolContext {
   broker?: BrokerHandle;
   /** Present only for packs whose manifest sets permissions.executor. */
   executor?: ExecutorHandle;
+  /** Present only for packs whose manifest lists permissions.oauth connectors. */
+  connector?: ConnectorHandle;
   signal: AbortSignal;
 }
 export type ToolHandler = (input: unknown, ctx: ToolContext) => Promise<ToolResult>;
@@ -125,15 +139,15 @@ export interface LoadedPack {
 }
 
 /** The context without the broker unless the manifest asks for a connection, and without the executor unless permitted. */
-export function packContext<T extends { broker?: BrokerHandle; executor?: ExecutorHandle }>(
-  manifest: PackManifest,
-  ctx: T,
-): T {
-  const { broker, executor, ...rest } = ctx;
+export function packContext<
+  T extends { broker?: BrokerHandle; executor?: ExecutorHandle; connector?: ConnectorHandle },
+>(manifest: PackManifest, ctx: T): T {
+  const { broker, executor, connector, ...rest } = ctx;
   return {
     ...rest,
     ...(manifest.permissions.connections.length > 0 && broker ? { broker } : {}),
     ...(manifest.permissions.executor === true && executor ? { executor } : {}),
+    ...((manifest.permissions.oauth?.length ?? 0) > 0 && connector ? { connector } : {}),
   } as T;
 }
 
