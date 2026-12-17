@@ -25,6 +25,8 @@ export interface ChatModelConfig {
   baseUrl: string;
   apiKey?: string | undefined;
   structured?: StructuredMode | undefined;
+  /** Ollama only: skip the thinking step of a model that has one. */
+  thinks?: boolean | undefined;
   script?: Script | undefined;
   fetch?: FetchFn | undefined;
 }
@@ -32,7 +34,7 @@ export interface ChatModelConfig {
 export function createChatModel(cfg: ChatModelConfig): ChatModel {
   switch (cfg.provider) {
     case 'ollama':
-      return new OllamaModel({ model: cfg.model, baseUrl: cfg.baseUrl, fetch: cfg.fetch });
+      return new OllamaModel({ model: cfg.model, baseUrl: cfg.baseUrl, thinks: cfg.thinks, fetch: cfg.fetch });
     case 'openai_compat':
       return new OpenAiCompatModel({
         model: cfg.model,

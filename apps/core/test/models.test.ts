@@ -47,6 +47,9 @@ describe('ModelCatalog', () => {
     expect((await catalog().vision()).model).toBe('eyes:4b');
     await expect(catalog().vision('chat:7b')).rejects.toMatchObject({ code: 'INPUT_INVALID' });
   });
+  it('the configured screen reader comes first', async () => {
+    expect((await catalog([], 'eyes:4b').list())[0]?.id).toBe('eyes:4b');
+  });
   it('an unreachable model server is a clear problem', async () => {
     const down = catalog([], null, async () => {
       throw new Error('ECONNREFUSED');

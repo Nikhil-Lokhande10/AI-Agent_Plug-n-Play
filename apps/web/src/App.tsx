@@ -599,7 +599,7 @@ export function ChatApp({
   const cannotSend = pc.on && (!pc.device?.connected || pc.granted.length === 0 || !pcModel);
   const hint =
     pc.on && models.length > 0 && !pcModel
-      ? 'PC control needs a model that can see. Install one, for example: ollama pull gemma3:4b'
+      ? 'PC control needs a model that can see. Install one, for example: ollama pull qwen3-vl:4b'
       : null;
 
   const composer = (

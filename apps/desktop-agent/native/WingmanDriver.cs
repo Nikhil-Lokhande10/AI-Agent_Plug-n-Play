@@ -134,9 +134,11 @@ static class Driver
         lock (OutLock) { output.WriteLine(Json.Serialize(o)); output.Flush(); }
     }
 
-    static void StopBy(string by)
+    /// `what` says which kind of input it was (never which key), so a surprising stop can be explained.
+    static void StopBy(string by, string what)
     {
         if (state == "ended") return;
+        Console.Error.WriteLine("stopped by the user: " + what);
         state = "ended";
         armed = false;
         halt = true;
@@ -155,10 +157,10 @@ static class Driver
             {
                 if (k.vk == 0x1B)
                 {
-                    if (Now() - lastEsc < 700) StopBy("hotkey");
+                    if (Now() - lastEsc < 700) StopBy("hotkey", "Esc twice");
                     lastEsc = Now();
                 }
-                else if (UserCounts()) StopBy("takeover");
+                else if (UserCounts()) StopBy("takeover", "key press");
             }
         }
         return Native.CallNextHookEx(IntPtr.Zero, code, w, l);
@@ -173,14 +175,14 @@ static class Driver
             {
                 int msg = (int)w;
                 bool down = msg == 0x201 || msg == 0x204 || msg == 0x207 || msg == 0x20B;
-                if (down && pill.Visible && pill.Bounds.Contains(m.pt.X, m.pt.Y)) StopBy("button");
-                else if ((down || msg == 0x20A || msg == 0x20E) && UserCounts()) StopBy("takeover");
+                if (down && pill.Visible && pill.Bounds.Contains(m.pt.X, m.pt.Y)) StopBy("button", "indicator clicked");
+                else if ((down || msg == 0x20A || msg == 0x20E) && UserCounts()) StopBy("takeover", down ? "mouse button" : "scroll wheel");
                 else if (msg == 0x200)
                 {
                     // A nudge is not a takeover; moving the pointer a clear distance within a second is.
                     if (Now() - travelFrom > 1000) { travelFrom = Now(); travel = 0; }
                     else travel += Math.Abs(m.pt.X - lastPt.X) + Math.Abs(m.pt.Y - lastPt.Y);
-                    if (travel > 250 && UserCounts()) StopBy("takeover");
+                    if (travel > 250 && UserCounts()) StopBy("takeover", "mouse moved");
                 }
             }
             lastPt = m.pt;
@@ -330,7 +332,7 @@ static class Driver
                     var r = e.Cached.BoundingRectangle;
                     if (r.IsEmpty || r.Width < 4 || r.Height < 4) continue;
                     // Title-bar buttons are left out: closing a window is the close_app action, which is confirmed.
-                    if (r.Top < RectOf(h).Top + 60 && TitleBar.Contains(e.Cached.AutomationId)) continue;
+                    if (r.Top < RectOf(h).Top + 60 && (TitleBar.Contains(e.Cached.AutomationId) || e.Cached.Name == "System")) continue;
                     found.Add(new Control1 {
                         Role = e.Cached.IsPassword ? "password" : Roles[e.Cached.ControlType.Id],
                         Name = e.Cached.Name ?? "", Password = e.Cached.IsPassword,

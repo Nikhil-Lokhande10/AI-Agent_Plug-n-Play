@@ -5,6 +5,8 @@ import { type ChatModel, type ChatRequest, type ChatResult, parseJsonOrNull } fr
 export interface OllamaOptions {
   model: string;
   baseUrl: string;
+  /** The model reasons before it answers. We ask for short structured output, so that step is skipped. */
+  thinks?: boolean | undefined;
   fetch?: FetchFn | undefined;
   sleep?: SleepFn | undefined;
 }
@@ -18,12 +20,14 @@ interface OllamaResponse {
 export class OllamaModel implements ChatModel {
   readonly provider = 'ollama';
   readonly model: string;
+  readonly #thinks: boolean;
   readonly #url: string;
   readonly #fetch: FetchFn;
   readonly #sleep: SleepFn;
 
   constructor(o: OllamaOptions) {
     this.model = o.model;
+    this.#thinks = o.thinks ?? false;
     this.#url = joinUrl(o.baseUrl, '/api/chat');
     this.#fetch = o.fetch ?? globalThis.fetch;
     this.#sleep = o.sleep ?? defaultSleep;
@@ -33,7 +37,13 @@ export class OllamaModel implements ChatModel {
     const started = monotonicMs();
     const body = {
       model: this.model,
-      messages: [{ role: 'system', content: req.system }, ...req.messages],
+      messages: [
+        { role: 'system', content: req.system },
+        ...req.messages,
+        // `think: false` alone is ignored by thinking-only builds; an already closed block is not.
+        ...(this.#thinks ? [{ role: 'assistant', content: '<think>\n\n</think>\n\n' }] : []),
+      ],
+      ...(this.#thinks ? { think: false } : {}),
       stream: false,
       format: req.jsonSchema.schema,
       options: {

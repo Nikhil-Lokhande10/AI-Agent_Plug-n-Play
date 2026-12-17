@@ -10,6 +10,14 @@ const openAiReply = json({
 });
 
 describe('ollama', () => {
+  it('skips the thinking step of a model that has one, and only then', async () => {
+    const { fetch, calls } = mockFetch(ollamaReply);
+    await new OllamaModel({ model: 'm', baseUrl: 'http://x', thinks: true, fetch }).complete(request());
+    const body = JSON.parse(String(calls[0]?.init?.body));
+    expect(body.think).toBe(false);
+    expect(body.messages.at(-1)).toEqual({ role: 'assistant', content: '<think>\n\n</think>\n\n' });
+  });
+
   it('sends the documented body and reads content and usage', async () => {
     const { fetch, calls } = mockFetch(ollamaReply);
     const model = new OllamaModel({ model: 'qwen2.5:7b', baseUrl: 'http://localhost:11434/', fetch });
