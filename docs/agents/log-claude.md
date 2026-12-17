@@ -182,3 +182,5 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 ## 2026-12-17 — T7.01 chat UI, T7.02 PC control on Windows (review)
 
 - Human asked for a new chat UI (inspired by Claude/ChatGPT, own look), model choice, and PC control on Windows after studying freefall. Built on `claude/T7.01-chat-ui-and-pc-control` on top of T5.05; touches Antigravity's `apps/web` and `apps/desktop-agent` at the human's request. Verified live on the human's PC with Calculator and `gemma3:4b`: masking, clicks, typing, approval, Esc twice, takeover.
+
+- T7.03, same branch: compared `qwen3-vl:4b` and `gemma3:4b`, then tested Notepad and Edge against a local test site. Found and fixed an unapproved send (risk was judged only by the model's label). Results in ADR-129.
