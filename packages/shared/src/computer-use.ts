@@ -153,6 +153,11 @@ export const ScreenElementSchema = Type.Object(
     /** Centre of the control, in screenshot pixels. */
     x: Px,
     y: Px,
+    /** Size, to tell which control a point lands on. */
+    w: Type.Optional(Px),
+    h: Type.Optional(Px),
+    /** Text in a field, editor or page, read exactly instead of from the picture. Never for password fields. */
+    value: Type.Optional(Type.String({ maxLength: 3000 })),
   },
   strict,
 );
@@ -191,6 +196,10 @@ export const AgentMessageSchema = Type.Union([
       pixels: Type.Optional(Type.String({ minLength: 8, maxLength: 8_000_000 })),
       /** T5.05: the focused control is a password field (UI Automation IsPassword); typing there is handed back. */
       secureField: Type.Optional(Type.Boolean()),
+      /** The control that has the keyboard, when the app in front is visible to this session. */
+      focus: Type.Optional(
+        Type.Object({ role: Type.String({ maxLength: 20 }), name: Type.String({ maxLength: 80 }) }, strict),
+      ),
       /** Controls of the app in front, when it is visible to this session. */
       elements: Type.Optional(Type.Array(ScreenElementSchema, { maxItems: 200 })),
     },

@@ -46,3 +46,14 @@ Screenshots stay on the device by default; only their digest crosses the channel
 - Also refused: Windows-key shortcuts; repeating an action that changed nothing; typing the same text twice; the same step more than three times. Typing three or more characters without Enter needs no confirmation.
 - The agent never controls shells, File Explorer, system tools or password managers (`apps/desktop-agent/src/apps.ts`), whatever the core asks, and opens apps only from its fixed table.
 - Run it: `pnpm pc --core <url> --code <code>` once, then `pnpm pc`. Plain HTTP only to this machine.
+
+## 7. Risk is judged from the screen (T7.03, v1 addition)
+
+- The model's `effect` is no longer the only source. `riskOf` also looks at the control an action lands on (`risk.ts`), and the stricter answer wins:
+  - a button, link, menu item, checkbox or short label whose name means send, pay, delete, install or submit (including "Cancel <something>" and "Sign in") needs approval, whether it was chosen by number or by point;
+  - a click where no known control lies needs approval (`effect: "unknown"`), except in apps that only work on local documents (Notepad, Calculator, Paint, Word, Excel, PowerPoint);
+  - Enter needs approval outside those apps, unless the box is a search or address box; Enter or Space on a focused risky button does too; so does Ctrl+W.
+- **Known limits:** names are matched in English; in other languages the model's own label is what is left. Icon buttons without an accessible name are asked about only outside the local-document apps.
+- `result.elements[]` adds `w`, `h` and `value` (the exact text of a field, editor or page, ≤ 3000 characters; never for password fields, which the query excludes). Roles add `password`, `editor` (writable, most of the window) and `document` (a read-only page). `result.focus { role, name }` is the control with the keyboard. All of it goes to the local model only and is never logged.
+- The model types into a field by number (`type_into`): code puts the cursor there first. Choosing a password field ends the task as `handback`. On a web page this is the only way to type.
+- In a browser only the page, the address bar and Back are offered, not the window's own buttons.

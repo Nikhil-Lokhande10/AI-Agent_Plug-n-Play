@@ -275,6 +275,7 @@ static class Driver
             Native.SetForegroundWindow(h);
             Native.AttachThreadInput(me, fg, false);
             Thread.Sleep(120);
+            if (i == 1 && Native.GetForegroundWindow() != h) { Native.ShowWindow(h, 6); Thread.Sleep(150); Native.ShowWindow(h, 9); Thread.Sleep(250); }
         }
         if (Native.GetForegroundWindow() != h) throw new Exception("Windows did not bring the app to the front");
     }
@@ -302,7 +303,10 @@ static class Driver
 
     static readonly HashSet<string> TitleBar = new HashSet<string> { "Minimize", "Maximize", "Restore", "Close", "SystemMenuBar" };
 
-    class Control1 { public string Role, Name; public Rectangle R; public bool Password; }
+    class Control1 { public string Role, Name, Value; public Rectangle R; public bool Password; }
+
+    static readonly HashSet<string> Browsers = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "msedge", "chrome" };
+    static string Tidy(string s, int max) { s = System.Text.RegularExpressions.Regex.Replace(s ?? "", @"\s+", " ").Trim(); return s.Length > max ? s.Substring(0, max) : s; }
 
     /// Controls of every visible window of the process in front (its menus and dialogs are windows of their own).
     static List<Control1> Controls(uint pid)
@@ -326,20 +330,56 @@ static class Driver
             ProcessOf(h, out p);
             if (p != pid) continue;
             var root = AutomationElement.FromHandle(h); // outside the cache scope, which gives elements no live handle
+            var here = new List<Control1>();
             using (req.Activate())
                 foreach (AutomationElement e in root.FindAll(TreeScope.Descendants, cond))
                 {
                     var r = e.Cached.BoundingRectangle;
                     if (r.IsEmpty || r.Width < 4 || r.Height < 4) continue;
                     // Title-bar buttons are left out: closing a window is the close_app action, which is confirmed.
-                    if (r.Top < RectOf(h).Top + 60 && (TitleBar.Contains(e.Cached.AutomationId) || e.Cached.Name == "System")) continue;
-                    found.Add(new Control1 {
+                    if (r.Top < RectOf(h).Top + 60 && (TitleBar.Contains(e.Cached.AutomationId) || TitleBar.Contains(e.Cached.Name) || e.Cached.Name == "System")) continue;
+                    here.Add(new Control1 {
                         Role = e.Cached.IsPassword ? "password" : Roles[e.Cached.ControlType.Id],
                         Name = e.Cached.Name ?? "", Password = e.Cached.IsPassword,
                         R = Rectangle.FromLTRB((int)r.Left, (int)r.Top, (int)r.Right, (int)r.Bottom) });
                 }
+            ReadValues(root, here, RectOf(h));
+            // In a browser, the page is what matters: of the window around it only the address bar and Back stay.
+            var web = Browsers.Contains(NameOf(pid)) ? here.Find(c => c.Role == "document") : null;
+            found.AddRange(web == null ? here : here.FindAll(c => c == web || c.Password
+                || web.R.Contains(c.R.X + c.R.Width / 2, c.R.Y + c.R.Height / 2)
+                || c.Role == "field" || c.Name.StartsWith("Back")));
         }
         return found;
+    }
+
+    /// The text in fields, editors and pages. Password fields are excluded by the query, so they are never read.
+    static void ReadValues(AutomationElement root, List<Control1> controls, Rectangle window)
+    {
+        var plain = new AndCondition(
+            new PropertyCondition(AutomationElement.IsOffscreenProperty, false),
+            new PropertyCondition(AutomationElement.IsPasswordProperty, false),
+            new OrCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit),
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document)));
+        foreach (AutomationElement e in root.FindAll(TreeScope.Descendants, plain))
+        {
+            var b = e.Current.BoundingRectangle;
+            if (b.IsEmpty) continue;
+            var r = Rectangle.FromLTRB((int)b.Left, (int)b.Top, (int)b.Right, (int)b.Bottom);
+            var c = controls.Find(x => x.R == r && (x.Role == "field" || x.Role == "document"));
+            if (c == null) continue;
+            object value, text;
+            bool hasValue = e.TryGetCurrentPattern(ValuePattern.Pattern, out value);
+            bool readOnly = hasValue && ((ValuePattern)value).Current.IsReadOnly;
+            bool hasText = e.TryGetCurrentPattern(TextPattern.Pattern, out text);
+            if (c.Role == "document" && hasText) c.Value = ((TextPattern)text).DocumentRange.GetText(3000);
+            else if (hasValue) c.Value = ((ValuePattern)value).Current.Value;
+            else if (hasText) c.Value = ((TextPattern)text).DocumentRange.GetText(3000);
+            if (c.Value != null && c.Value.Length > 3000) c.Value = c.Value.Substring(0, 3000);
+            // Something you can write in that fills most of the window is an editor; a page is read only.
+            if (!readOnly && (c.Role == "document" || (long)r.Width * r.Height * 2 > (long)window.Width * window.Height)) c.Role = "editor";
+        }
     }
 
     static T Within<T>(int ms, T fallback, Func<T> f)
@@ -349,13 +389,18 @@ static class Driver
         catch (AggregateException e) { Console.Error.WriteLine(e.InnerException.GetType().Name + ": " + e.InnerException.Message); return fallback; }
     }
 
-    static bool FocusIsPassword()
+    class Focus1 { public bool Password; public string Role, Name; }
+
+    static Focus1 Focused()
     {
         // Unknown counts as a password field: typing is then handed back rather than risked.
-        return Within(1500, true, () =>
+        return Within(1500, new Focus1 { Password = true }, () =>
         {
             var f = AutomationElement.FocusedElement;
-            return f != null && f.Current.IsPassword;
+            if (f == null) return new Focus1();
+            string role;
+            if (!Roles.TryGetValue(f.Current.ControlType.Id, out role)) role = "other";
+            return new Focus1 { Password = f.Current.IsPassword, Role = role, Name = Tidy(f.Current.Name, 80) };
         });
     }
 
@@ -390,6 +435,12 @@ static class Driver
         if (frontVisible)
         {
             var got = Within(4000, (List<Control1>)null, () => Controls(frontPid));
+            // A browser builds its page's controls only once someone asks; the first answers are the window alone.
+            for (int i = 0; i < 4 && got != null && Browsers.Contains(front) && !got.Exists(c => c.Role == "document"); i++)
+            {
+                Rest(500);
+                got = Within(4000, got, () => Controls(frontPid));
+            }
             controlsRead = got != null;
             controls = got ?? controls;
         }
@@ -424,18 +475,22 @@ static class Driver
         var list = new List<object>();
         foreach (var c in controls)
         {
-            if (list.Count >= (c.Role == "text" ? 100 : 80)) continue;
-            string name = System.Text.RegularExpressions.Regex.Replace(c.Name, @"\s+", " ").Trim();
-            if (name == "" && c.Role != "field" && c.Role != "document") continue;
+            if (list.Count >= (c.Role == "text" ? 140 : 80)) continue;
+            string name = Tidy(c.Name, 80);
+            if (name == "" && c.Role != "field" && c.Role != "document" && c.Role != "editor") continue;
             var mid = new Point(c.R.X + c.R.Width / 2, c.R.Y + c.R.Height / 2);
             if (!screen.Contains(mid) || !show.IsVisible(mid.X - screen.X, mid.Y - screen.Y)) continue;
-            list.Add(new Dictionary<string, object> {
-                { "id", list.Count + 1 }, { "role", c.Role }, { "name", name.Length > 80 ? name.Substring(0, 80) : name },
-                { "x", (int)((mid.X - screen.X) * scale) }, { "y", (int)((mid.Y - screen.Y) * scale) } });
+            var item = new Dictionary<string, object> {
+                { "id", list.Count + 1 }, { "role", c.Role }, { "name", name },
+                { "x", (int)((mid.X - screen.X) * scale) }, { "y", (int)((mid.Y - screen.Y) * scale) },
+                { "w", (int)(Math.Min(c.R.Width, screen.Width) * scale) }, { "h", (int)(Math.Min(c.R.Height, screen.Height) * scale) } };
+            if (c.Value != null && !c.Password) item["value"] = c.Value;
+            list.Add(item);
         }
+        var focus = frontVisible ? Focused() : new Focus1();
         return new Dictionary<string, object> {
             { "width", w }, { "height", hgt }, { "png", Convert.ToBase64String(png) }, { "front", front },
-            { "secure", frontVisible && FocusIsPassword() }, { "elements", list }, { "controlsRead", controlsRead } };
+            { "secure", focus.Password }, { "focus", focus.Role == null ? null : new Dictionary<string, object> { { "role", focus.Role }, { "name", focus.Name } } }, { "elements", list }, { "controlsRead", controlsRead } };
     }
 
     // ── acting ──
