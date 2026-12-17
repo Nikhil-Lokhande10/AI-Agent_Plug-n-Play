@@ -5,6 +5,7 @@ import { MAX_FRAME_BYTES, problem, toProblem, WingmanError } from '@wingman/shar
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { IdentityResolver } from './identity/index.js';
 import type { LoopDeps } from './loop/loop.js';
+import type { ModelCatalog } from './models.js';
 import { adminRoutes } from './routes/admin.js';
 import { computerRoutes } from './routes/computer.js';
 import { confirmationRoutes } from './routes/confirmations.js';
@@ -20,8 +21,8 @@ export interface AppDeps extends LoopDeps {
   identity: IdentityResolver;
   /** T5.02: live device channels, set by buildApp. */
   devices?: DeviceHub;
-  /** T5.04: the local vision model for computer use. */
-  vision?: import('./computer/session.js').CuDeps['vision'];
+  /** The models users may pick (chat and computer use). */
+  models: ModelCatalog;
   cuConfirmations?: import('./computer/session.js').CuConfirmations;
   /** Set when production identity is configured (T3.04): enables the session routes. */
   verifyAssertion?: (token: string) => Promise<Assertion>;

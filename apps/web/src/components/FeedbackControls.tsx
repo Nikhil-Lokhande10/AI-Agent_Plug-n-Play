@@ -1,3 +1,4 @@
+import { MessageSquareText, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useState } from 'react';
 import type { Feedback } from '../types.js';
 
@@ -52,31 +53,32 @@ export function FeedbackControls({ runId, feedback, onSaveFeedback, onClearFeedb
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-      <div className="wm-topbar__group">
+    <div className="wm-feedback">
+      <div className="wm-row">
         <button
           type="button"
-          className="wm-btn wm-btn--sm"
+          className="wm-icon"
           aria-label="Helpful answer"
           aria-pressed={feedback?.rating === 'up'}
           disabled={busy}
           onClick={() => void handleThumb('up')}
         >
-          👍 Helpful
+          <ThumbsUp size={16} aria-hidden="true" />
         </button>
         <button
           type="button"
-          className="wm-btn wm-btn--sm"
+          className="wm-icon"
           aria-label="Unhelpful answer"
           aria-pressed={feedback?.rating === 'down'}
           disabled={busy}
           onClick={() => void handleThumb('down')}
         >
-          👎 Needs work
+          <ThumbsDown size={16} aria-hidden="true" />
         </button>
         <button
           type="button"
-          className="wm-btn wm-btn--sm"
+          className="wm-icon"
+          aria-label={feedback?.comment ? 'Edit comment' : 'Add comment'}
           aria-expanded={commentOpen}
           onClick={() => {
             setCommentText(feedback?.comment ?? '');
@@ -84,7 +86,7 @@ export function FeedbackControls({ runId, feedback, onSaveFeedback, onClearFeedb
             setCommentOpen((v) => !v);
           }}
         >
-          {feedback?.comment ? 'Edit comment' : 'Add comment'}
+          <MessageSquareText size={16} aria-hidden="true" />
         </button>
       </div>
 

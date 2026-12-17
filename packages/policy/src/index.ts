@@ -153,6 +153,15 @@ export function allowedMetricNames(policy: Policy, roles: string[], source: stri
 }
 
 const TIER_ORDER = ['none', 'view', 'click', 'full'] as const;
+/** Every app some role may use, with its highest tier (the choices the PC-control screen offers). */
+export function appsOf(policy: Policy, roles: string[]): { name: string; tier: (typeof TIER_ORDER)[number] }[] {
+  const names = new Set(roles.flatMap((r) => Object.keys(grantOf(policy, r)?.apps ?? {})));
+  return [...names]
+    .sort()
+    .map((name) => ({ name, tier: appTier(policy, roles, name) }))
+    .filter((a) => a.tier !== 'none');
+}
+
 /** T5.04: the highest computer-use tier any of these roles grants for an application (default `none`). */
 export function appTier(policy: Policy, roles: string[], app: string | null): (typeof TIER_ORDER)[number] {
   if (!app) return 'none';

@@ -4,7 +4,7 @@ import type { Policy } from '@wingman/policy';
 import { deviceProof } from '@wingman/shared';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CU_SYSTEM, CuConfirmations, riskOf, runComputerSession } from '../src/computer/session.js';
+import { CU_SYSTEM, CuConfirmations, riskOf, runComputerSession, stepSchema } from '../src/computer/session.js';
 import type { DeviceHub } from '../src/routes/devices.js';
 import { type Harness, parseSse, startHarness } from './harness.js';
 
@@ -33,6 +33,10 @@ const POLICY: Policy = {
 
 type WS = { on(e: string, f: (...a: never[]) => void): void; send(s: string): void; close(): void };
 const agent = {
+  elements: [] as object[],
+  states: [] as string[],
+  quit: false,
+
   secure: false,
   app: 'Notepad',
   received: [] as Record<string, unknown>[],
@@ -73,7 +77,14 @@ beforeAll(async () => {
           }),
         );
       else if (m.type === 'ready') ready();
+      else if (m.type === 'session') agent.states.push(m.state);
       else if (m.type === 'action') {
+        if (agent.quit && m.action.kind !== 'screenshot') {
+          agent.quit = false; // the user pressed Esc twice while this action ran: no result ever comes
+          ws.send(JSON.stringify({ type: 'stopped', sessionId: m.sessionId, by: 'hotkey' }));
+          return;
+        }
+        if (m.action.kind === 'focus_app') agent.app = m.action.app;
         agent.received.push(m);
         const screen = { width: 1000, height: 800, sha256: 'a'.repeat(64) };
         ws.send(
@@ -84,7 +95,7 @@ beforeAll(async () => {
             error: null,
             frontmostApp: agent.app,
             screen,
-            ...(m.capture ? { pixels: PNG, secureField: agent.secure } : {}),
+            ...(m.capture ? { pixels: PNG, secureField: agent.secure, elements: agent.elements } : {}),
           }),
         );
       }
@@ -97,12 +108,12 @@ beforeAll(async () => {
 });
 afterAll(async () => h?.stop());
 
-const session = async (goal: string) => {
+const session = async (goal: string, extra: object = {}) => {
   const r = await h.core.app.inject({
     method: 'POST',
     url: '/runtime/v1/computer/sessions',
     headers: { ...user, accept: 'text/event-stream', 'content-type': 'application/json' },
-    payload: { deviceId: agent.deviceId, goal },
+    payload: { deviceId: agent.deviceId, goal, ...extra },
   });
   return { status: r.statusCode, events: parseSse(r.body).map((f) => ({ event: f.event, ...f.data })) };
 };
@@ -120,7 +131,7 @@ describe('computer-use planner (T5.04)', () => {
     ];
     const r = await session('Write a note');
     expect(r.status).toBe(200);
-    expect(r.events.map((e) => e.event)).toEqual(['cu.step', 'cu.step', 'cu.done']);
+    expect(r.events.map((e) => e.event)).toEqual(['cu.started', 'cu.step', 'cu.step', 'cu.done']);
     expect(r.events.at(-1)).toMatchObject({ outcome: 'completed', steps: 2 });
     expect(JSON.stringify(r.events)).not.toContain('secret note text'); // typed text is masked in events
     expect(agent.received.map((m) => [(m.action as { kind: string }).kind, m.capture ?? false])).toEqual([
@@ -156,6 +167,7 @@ describe('computer-use planner (T5.04)', () => {
     ];
     const r = await session('Search something');
     expect(r.events.map((e) => e.event)).toEqual([
+      'cu.started',
       'cu.rejected',
       'cu.step',
       'cu.rejected',
@@ -163,9 +175,9 @@ describe('computer-use planner (T5.04)', () => {
       'cu.rejected',
       'cu.done',
     ]);
-    expect(r.events[0]).toMatchObject({ reason: 'the point is outside the 1000×800 screen' });
-    expect(r.events[2]).toMatchObject({ reason: 'type is not allowed in Browser (tier click)' });
-    expect(r.events[4]).toMatchObject({ reason: 'open_app is not allowed in Terminal (tier none)' });
+    expect(r.events[1]).toMatchObject({ reason: 'the point is outside the 1000×800 screen' });
+    expect(r.events[3]).toMatchObject({ reason: 'type is not allowed in Browser (tier click)' });
+    expect(r.events[5]).toMatchObject({ reason: 'open_app is not allowed in Terminal (tier none)' });
     expect(r.events.at(-1)).toMatchObject({ outcome: 'refused' });
   });
 
@@ -298,8 +310,8 @@ describe('computer-use safety (T5.05)', () => {
     agent.received = [];
     plan = [{ done: false, action: click(5, 5), effect: 'send', reason: 'press Send' }];
     const [r] = await Promise.all([session('Send it'), answer('approve')]);
-    expect(r.events.map((e) => e.event)).toEqual(['cu.confirm', 'cu.step', 'cu.done']);
-    expect(r.events[0]).toMatchObject({ effect: 'send', app: 'Notepad', action: { kind: 'click', x: 5, y: 5 } });
+    expect(r.events.map((e) => e.event)).toEqual(['cu.started', 'cu.confirm', 'cu.step', 'cu.done']);
+    expect(r.events[1]).toMatchObject({ effect: 'send', app: 'Notepad', action: { kind: 'click', x: 5, y: 5 } });
     expect(agent.received.map((m) => [(m.action as { kind: string }).kind, m.capture ?? false])).toEqual([
       ['screenshot', true],
       ['screenshot', false],
@@ -332,5 +344,131 @@ describe('computer-use safety (T5.05)', () => {
       expect(JSON.stringify(r.events)).not.toContain('hunter2');
     }
     agent.secure = false;
+  });
+});
+
+describe('PC control: grants, controls and models (T7.02)', () => {
+  it('the model picks a control by number; code turns it into its position', async () => {
+    agent.app = 'Notepad';
+    agent.elements = [{ id: 1, role: 'button', name: 'Save', x: 640, y: 32 }];
+    agent.received = [];
+    agent.states = [];
+    visionCalls.length = 0;
+    plan = [
+      { done: false, action: { kind: 'click', element: 1 }, reason: 'save' },
+      { done: false, action: { kind: 'click', element: 9 }, reason: 'no such control' },
+    ];
+    const r = await session('Save it', { apps: ['Notepad'] });
+    expect(r.events.map((e) => e.event)).toEqual(['cu.started', 'cu.step', 'cu.rejected', 'cu.done']);
+    expect(r.events[1]).toMatchObject({ target: 'Save', action: { kind: 'click', x: 640, y: 32 } });
+    expect(visionCalls[0]?.messages[0]?.content).toContain('1. button "Save"');
+    expect(agent.received[0]).toMatchObject({ visibleApps: ['Notepad'] }); // Browser was not granted, so it is masked
+    expect(agent.states).toEqual(['working', 'ended']);
+    agent.elements = [];
+  });
+
+  it('only granted apps may be used, and a grant never exceeds the policy', async () => {
+    agent.app = 'Notepad';
+    plan = [1, 2, 3].map((x) => ({ done: false, action: click(x, x), reason: 'not granted' }));
+    const r = await session('Click', { apps: ['Browser'] });
+    expect(r.events[1]).toMatchObject({ reason: 'click is not allowed in Notepad (tier none)' });
+    expect(r.events.at(-1)).toMatchObject({ outcome: 'refused' });
+    expect((await session('x', { apps: ['Terminal'] })).status).toBe(403);
+    const apps = await h.core.app.inject({ method: 'GET', url: '/runtime/v1/computer/apps', headers: user });
+    expect(apps.json()).toEqual({
+      apps: [
+        { name: 'Browser', tier: 'click' },
+        { name: 'Notepad', tier: 'full' },
+      ],
+    });
+  });
+
+  it('approving in the browser brings the approved app back before acting', async () => {
+    agent.app = 'Notepad';
+    agent.received = [];
+    plan = [{ done: false, action: click(7, 7), effect: 'submit', reason: 'submit' }];
+    const c = h.core.deps.cuConfirmations as CuConfirmations;
+    const wait = c.wait.bind(c);
+    c.wait = async () => {
+      agent.app = 'chrome'; // the user clicked Approve in the chat
+      return true;
+    };
+    const r = await session('Submit');
+    c.wait = wait;
+    expect(r.events.map((e) => e.event)).toEqual(['cu.started', 'cu.confirm', 'cu.step', 'cu.done']);
+    expect(agent.received.map((m) => (m.action as { kind: string }).kind).slice(0, 5)).toEqual([
+      'screenshot',
+      'screenshot',
+      'focus_app',
+      'screenshot',
+      'click',
+    ]);
+  });
+
+  it('Esc twice during an action ends the task at once, not after the action times out', async () => {
+    agent.app = 'Notepad';
+    agent.quit = true;
+    plan = [{ done: false, action: { kind: 'type', text: 'a long text' }, reason: 'type' }];
+    const t0 = performance.now();
+    const r = await session('Write');
+    expect(performance.now() - t0).toBeLessThan(3000);
+    expect(r.events.map((e) => e.event)).toEqual(['cu.started', 'cu.done']);
+    expect(r.events.at(-1)).toMatchObject({ outcome: 'stopped', reason: 'stopped on the device (hotkey)' });
+  });
+
+  it('the step schema offers only what is possible now', () => {
+    const kinds = (o: object) =>
+      (
+        o as { properties: { action: { anyOf: { properties: { kind: { const: string } } }[] } } }
+      ).properties.action.anyOf.map((a) => a.properties.kind.const);
+    const elements = [
+      { id: 1, role: 'button', name: 'Save', x: 1, y: 1 },
+      { id: 2, role: 'text', name: 'Saved', x: 1, y: 9 },
+    ];
+    // No granted app in front yet: it can only open one, and cannot claim to be done.
+    expect(kinds(stepSchema({ apps: ['Notepad'], tier: 'none', elements: [], mayFinish: false }))).toEqual([
+      'open_app',
+    ]);
+    expect(kinds(stepSchema({ apps: ['Browser'], tier: 'click', elements, mayFinish: true }))).not.toContain('type');
+    const full = stepSchema({ apps: ['Notepad'], tier: 'full', elements, mayFinish: true });
+    expect(kinds(full)).toEqual(expect.arrayContaining(['click', 'type', 'key', 'close_app', 'done']));
+    expect(JSON.stringify(full)).toContain('{"enum":[1]}'); // text is read, not clicked
+    const again = stepSchema({
+      apps: ['Notepad'],
+      tier: 'full',
+      elements,
+      mayFinish: true,
+      not: { kind: 'click', element: 1 },
+    });
+    expect(kinds(again)).not.toContain('click');
+  });
+
+  it('typing whole words needs no approval; one-key shortcuts and Enter do', () => {
+    const t = (text: string) => riskOf({ kind: 'type', text }, 'send', false).level;
+    expect([t('hello'), t('e'), t('hello\n')]).toEqual(['none', 'confirm', 'confirm']);
+  });
+
+  it('going in circles ends the task', async () => {
+    agent.app = 'Notepad';
+    plan = Array.from({ length: 12 }, (_, i) => ({ done: false, action: click(i % 2, 5), reason: 'again' }));
+    expect((await session('Loop')).events.at(-1)).toMatchObject({
+      outcome: 'refused',
+      reason: 'it kept repeating the same step without getting further',
+    });
+  });
+
+  it('shell shortcuts are refused and an action that changed nothing is not repeated', async () => {
+    agent.app = 'Notepad';
+    const same = { done: false, action: click(3, 3), reason: 'again' };
+    plan = [{ done: false, action: { kind: 'key', keys: ['meta', 'r'] }, reason: 'run' }, same, same];
+    const r = await session('Open the run box');
+    expect(r.events[1]).toMatchObject({ reason: 'Windows-key shortcuts are not allowed' });
+    expect(r.events[3]).toMatchObject({ reason: 'that action was just done and the screen did not change' });
+  });
+
+  it('lists models, and refuses one that is not on the list', async () => {
+    const list = await h.core.app.inject({ method: 'GET', url: '/runtime/v1/models', headers: user });
+    expect(list.json().models).toEqual([{ id: h.model.model, size: null, vision: true, default: true }]);
+    expect((await session('x', { model: 'gpt-elsewhere' })).status).toBe(400);
   });
 });

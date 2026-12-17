@@ -92,7 +92,7 @@ export interface LoopDeps {
 
 /** 01 §13: one message in, a stream of result blocks out. `cancel` stops the run (contract §2.10). */
 export async function* handleMessage(
-  input: { conversationId: string; text: string; cancel?: AbortSignal },
+  input: { conversationId: string; text: string; cancel?: AbortSignal; model?: ChatModel },
   identity: Identity,
   deps: LoopDeps,
 ): AsyncGenerator<SseEvent> {
@@ -103,7 +103,7 @@ export async function* handleMessage(
   const timings: Timings = { planMs: 0, queryMs: 0, totalMs: 0 };
   const dsPack = deps.registry.dataSource;
   const tool = dsPack.manifest.tools.find((t) => t.name === 'query_metric');
-  const model = deps.modelFor(tool?.modelHint);
+  const model = input.model ?? deps.modelFor(tool?.modelHint);
   const llm: LlmUsage = {
     calls: 0,
     inputTokens: 0,

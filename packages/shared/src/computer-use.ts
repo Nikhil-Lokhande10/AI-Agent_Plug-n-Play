@@ -126,12 +126,37 @@ export const CoreMessageSchema = Type.Union([
       action: ActionSchema,
       /** T5.04: attach the screen's pixels to the result (only for a local vision model; computer-use-v1 §4). */
       capture: Type.Optional(Type.Boolean()),
+      /** The apps this session may see; the agent blacks out every other window before anything is sent (§6). */
+      visibleApps: Type.Optional(Type.Array(AppId, { maxItems: 50 })),
     },
     strict,
   ),
   Type.Object({ type: Type.Literal('stop'), sessionId: Id }, strict),
+  /** Drives the on-screen indicator; while `waiting` for a confirmation the user's own input is not a takeover. */
+  Type.Object(
+    {
+      type: Type.Literal('session'),
+      sessionId: Id,
+      state: Type.Union([Type.Literal('working'), Type.Literal('waiting'), Type.Literal('ended')]),
+    },
+    strict,
+  ),
 ]);
 export type CoreMessage = Static<typeof CoreMessageSchema>;
+
+/** A control on the screen, read by the agent (UI Automation). The model names it by id; code knows where it is. */
+export const ScreenElementSchema = Type.Object(
+  {
+    id: Type.Integer({ minimum: 1, maximum: 200 }),
+    role: Type.String({ maxLength: 20 }),
+    name: Type.String({ maxLength: 80 }),
+    /** Centre of the control, in screenshot pixels. */
+    x: Px,
+    y: Px,
+  },
+  strict,
+);
+export type ScreenElement = Static<typeof ScreenElementSchema>;
 
 /** Desktop agent → core. Screenshots stay on the device unless policy allows sending them; digests are always sent. */
 export const AgentMessageSchema = Type.Union([
@@ -166,6 +191,8 @@ export const AgentMessageSchema = Type.Union([
       pixels: Type.Optional(Type.String({ minLength: 8, maxLength: 8_000_000 })),
       /** T5.05: the focused control is a password field (UI Automation IsPassword); typing there is handed back. */
       secureField: Type.Optional(Type.Boolean()),
+      /** Controls of the app in front, when it is visible to this session. */
+      elements: Type.Optional(Type.Array(ScreenElementSchema, { maxItems: 200 })),
     },
     strict,
   ),

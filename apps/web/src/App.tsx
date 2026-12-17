@@ -6,20 +6,38 @@ import {
   ThreadPrimitive,
   useExternalStoreRuntime,
 } from '@assistant-ui/react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  MonitorSmartphone,
+  PanelLeftOpen,
+  Pencil,
+  RotateCcw,
+  Square,
+  SquarePen,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiProblemError, createRuntimeClient, type RuntimeClient, uiMessageForProblem } from './api.js';
 import { BlockRenderer } from './blocks/BlockRenderer.js';
 import type { ChartDataset } from './blocks/ChartBlockView.js';
 import { ConnectionsDialog } from './components/ConnectionsDialog.js';
 import { FeedbackControls } from './components/FeedbackControls.js';
+import { Mark } from './components/Mark.js';
+import { ModelPicker } from './components/ModelPicker.js';
+import { PairDialog } from './components/PairDialog.js';
+import { PcStrip } from './components/PcStrip.js';
+import { PcTaskView } from './components/PcTaskView.js';
 import { Sidebar } from './components/Sidebar.js';
 import { ToolActivityPanel } from './components/ToolActivityPanel.js';
+import { usePcControl } from './pc.js';
 import type {
   ConversationSummary,
   DevTenantInfo,
   ExtendedBlock,
   Feedback,
   MeResponse,
+  ModelInfo,
   ResultBlock,
   RuntimeEvent,
   StepItem,
@@ -61,6 +79,9 @@ function deriveTurnDatasetsAndSparkline(blocks: readonly ExtendedBlock[]): {
   return { datasets, sparkline };
 }
 
+const PC_EXAMPLES = ['Open Calculator and work out 18% of 2,450', 'Open Notepad and write a short packing list'];
+const saved = (key: string) => (typeof localStorage === 'undefined' ? null : localStorage.getItem(`wingman.${key}`));
+
 function turnToAssistantUiMessages(turn: UiTurn): ThreadMessageLike[] {
   const out: ThreadMessageLike[] = [
     {
@@ -101,7 +122,11 @@ export function ChatApp({
     [providedClient],
   );
 
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => (saved('theme') === 'dark' ? 'dark' : 'light'));
+  const [models, setModels] = useState<ModelInfo[]>([]);
+  const [chatModel, setChatModel] = useState<string | null>(() => saved('model'));
+  const [visionModel, setVisionModel] = useState<string | null>(() => saved('visionModel'));
+  const [pairOpen, setPairOpen] = useState(false);
   const [me, setMe] = useState<MeResponse | null>(null);
   const [devTenants, setDevTenants] = useState<DevTenantInfo[]>([]);
   const [selectedDevTenant, setSelectedDevTenant] = useState<string>('');
@@ -111,7 +136,7 @@ export function ChatApp({
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [sidebarLoading, setSidebarLoading] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => typeof window === 'undefined' || window.innerWidth > 800);
 
   const [activeConversationId, setActiveConversationId] = useState<string | null>(() => {
     if (initialConversationId !== undefined) return initialConversationId;
@@ -131,11 +156,15 @@ export function ChatApp({
   const [editingText, setEditingText] = useState('');
   const [connectionsOpen, setConnectionsOpen] = useState(false);
 
+  const pc = usePcControl(client, !embedMode && !sessionExpired);
+  const { clearTasks } = pc;
+
   const abortRef = useRef<AbortController | null>(null);
   const initialConvRef = useRef<string | null>(activeConversationId);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('wingman.theme', theme);
   }, [theme]);
 
   // T3.12 widget postMessage session hand-over with strict origin checks.
@@ -188,6 +217,7 @@ export function ChatApp({
       setInputError(null);
       setBannerError(null);
       setEditingTurnId(null);
+      clearTasks();
       if (typeof window !== 'undefined' && !embedMode) {
         const url = new URL(window.location.href);
         if (id) url.searchParams.set('c', id);
@@ -217,7 +247,7 @@ export function ChatApp({
         }
       }
     },
-    [client, embedMode],
+    [client, embedMode, clearTasks],
   );
 
   // Poll a turn that was already `running` on page reload (runtime-api-v1.md §2.5).
@@ -267,6 +297,8 @@ export function ChatApp({
         setMe(meRes);
         setStarters(startersRes.starters.map((s) => s.text));
         setSessionExpired(false);
+        // The picker is a convenience: without the list, the server's default model answers.
+        client.listModels().then(setModels, () => setModels([]));
         await loadConversations('');
         const targetId = convToLoad !== undefined ? convToLoad : initialConvRef.current;
         initialConvRef.current = null;
@@ -398,6 +430,7 @@ export function ChatApp({
           conversationId: convId,
           text,
           replacesRunId: replacesRunId ?? null,
+          model: models.some((m) => m.id === chatModel) ? chatModel : null,
           signal: ac.signal,
           ...(pollIntervalMs !== undefined ? { pollIntervalMs } : {}),
           onEvent: handleEvent,
@@ -430,7 +463,7 @@ export function ChatApp({
         setActiveRunId(null);
       }
     },
-    [activeConversationId, client, embedMode, loadConversations, pollIntervalMs, searchQuery],
+    [activeConversationId, client, embedMode, loadConversations, pollIntervalMs, searchQuery, models, chatModel],
   );
 
   const stopActiveRun = useCallback(async () => {
@@ -504,6 +537,20 @@ export function ChatApp({
     [client],
   );
 
+  const pickedVision = models.find((m) => m.vision && m.id === visionModel) ?? models.find((m) => m.vision);
+  const pcModel = pickedVision?.id ?? null;
+  const pickedChat = models.find((m) => m.id === chatModel) ?? models.find((m) => m.default);
+  const busy = isRunning || pc.running;
+  const stopAll = useCallback(async () => {
+    pc.stop();
+    if (isRunning) await stopActiveRun();
+  }, [pc, isRunning, stopActiveRun]);
+  const pickModel = (id: string) => {
+    localStorage.setItem(pc.on ? 'wingman.visionModel' : 'wingman.model', id);
+    if (pc.on) setVisionModel(id);
+    else setChatModel(id);
+  };
+
   // Bridge Wingman turns into @assistant-ui/react's ExternalStoreRuntime.
   const auiMessages = useMemo(() => turns.flatMap(turnToAssistantUiMessages), [turns]);
   const auiSuggestions = useMemo(() => starters.map((text) => ({ prompt: text })), [starters]);
@@ -514,18 +561,19 @@ export function ChatApp({
         .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
         .map((p) => p.text)
         .join('\n');
-      await sendQuestion(text);
+      if (pc.on) await pc.start(text, turns.length, pcModel);
+      else await sendQuestion(text);
     },
-    [sendQuestion],
+    [sendQuestion, pc, turns.length, pcModel],
   );
 
   const runtime = useExternalStoreRuntime<ThreadMessageLike>({
-    isRunning,
+    isRunning: busy,
     messages: auiMessages,
     suggestions: auiSuggestions,
     convertMessage: (m) => m,
     onNew: onNewFromAui,
-    onCancel: stopActiveRun,
+    onCancel: stopAll,
   });
 
   const latestFinishedRunId = useMemo(() => {
@@ -536,286 +584,322 @@ export function ChatApp({
     return null;
   }, [turns]);
 
+  const closePair = useCallback(() => setPairOpen(false), []);
+  const title = conversations.find((c) => c.id === activeConversationId)?.title;
+  /** On a phone the sidebar covers the chat, so opening something closes it. */
+  const openFromSidebar = (id: string | null) => {
+    if (window.innerWidth <= 800) setSidebarOpen(false);
+    void selectConversation(id);
+  };
+  const empty = turns.length === 0 && pc.tasks.length === 0;
+  const tasksAt = (n: number) =>
+    pc.tasks
+      .filter((t) => t.after === n)
+      .map((t) => <PcTaskView key={t.id} task={t} onDecide={(c, d) => void pc.decide(c, d)} />);
+  const cannotSend = pc.on && (!pc.device?.connected || pc.granted.length === 0 || !pcModel);
+  const hint =
+    pc.on && models.length > 0 && !pcModel
+      ? 'PC control needs a model that can see. Install one, for example: ollama pull gemma3:4b'
+      : null;
+
+  const composer = (
+    <div className="wm-composer">
+      <ComposerPrimitive.Root className={`wm-box ${pc.on ? 'wm-box--pc' : ''}`.trim()}>
+        <ComposerPrimitive.Input
+          className="wm-box__input"
+          aria-label={pc.on ? 'Describe a task for this PC' : 'Ask a question'}
+          placeholder={pc.on ? 'Describe a task' : 'Ask a question'}
+          maxLength={500}
+          rows={1}
+        />
+        <div className="wm-box__bar">
+          {!embedMode && (
+            <button
+              type="button"
+              className="wm-toggle"
+              aria-pressed={pc.on}
+              disabled={busy}
+              onClick={() => pc.setOn(!pc.on)}
+            >
+              <MonitorSmartphone size={16} aria-hidden="true" /> Use my PC
+            </button>
+          )}
+          <span className="wm-box__gap" />
+          <ModelPicker
+            models={models}
+            selected={(pc.on ? pickedVision : pickedChat)?.id ?? null}
+            needsVision={pc.on}
+            onSelect={pickModel}
+          />
+          {busy ? (
+            <button type="button" className="wm-send" onClick={() => void stopAll()} aria-label="Stop current run">
+              <Square size={14} fill="currentColor" aria-hidden="true" />
+            </button>
+          ) : (
+            <ComposerPrimitive.Send className="wm-send" aria-label="Send" {...(cannotSend ? { disabled: true } : {})}>
+              <ArrowUp size={18} aria-hidden="true" />
+            </ComposerPrimitive.Send>
+          )}
+        </div>
+      </ComposerPrimitive.Root>
+      {pc.on && (
+        <PcStrip
+          device={pc.device}
+          apps={pc.apps}
+          granted={pc.granted}
+          disabled={busy}
+          onToggleApp={pc.toggleApp}
+          onPair={() => setPairOpen(true)}
+        />
+      )}
+      {(inputError || pc.error || hint) && (
+        <p className="wm-box__error" role="alert">
+          {inputError ?? pc.error ?? hint}
+        </p>
+      )}
+    </div>
+  );
+
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <div className={`wm-shell ${embedMode ? 'wm-shell--embed' : ''}`.trim()}>
-        {!embedMode && (
-          <Sidebar
-            conversations={conversations}
-            activeId={activeConversationId}
-            searchQuery={searchQuery}
-            hasMore={nextCursor !== null}
-            isLoading={sidebarLoading}
-            locale={me?.tenant.locale}
-            collapsed={!sidebarOpen}
-            onSearchChange={handleSearchChange}
-            onNewChat={() => void selectConversation(null)}
-            onSelectConversation={(id) => void selectConversation(id)}
-            onRenameConversation={handleRenameConversation}
-            onDeleteConversation={handleDeleteConversation}
-            onLoadMore={() => {
-              if (nextCursor) void loadConversations(searchQuery, nextCursor);
-            }}
-          />
+      <div className={`wm-shell ${embedMode || !sidebarOpen ? 'wm-shell--wide' : ''}`.trim()}>
+        {!embedMode && sidebarOpen && (
+          <>
+            <Sidebar
+              conversations={conversations}
+              activeId={activeConversationId}
+              searchQuery={searchQuery}
+              hasMore={nextCursor !== null}
+              isLoading={sidebarLoading}
+              locale={me?.tenant.locale}
+              me={me}
+              theme={theme}
+              workspaces={devTenants}
+              workspace={selectedDevTenant}
+              onCollapse={() => setSidebarOpen(false)}
+              onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+              onOpenConnections={() => setConnectionsOpen(true)}
+              onSwitchWorkspace={(slug) => {
+                setSelectedDevTenant(slug);
+                client.setAuth({ devTenant: slug });
+                void selectConversation(null).then(() => bootstrap(null));
+              }}
+              onSearchChange={handleSearchChange}
+              onNewChat={() => openFromSidebar(null)}
+              onSelectConversation={openFromSidebar}
+              onRenameConversation={handleRenameConversation}
+              onDeleteConversation={handleDeleteConversation}
+              onLoadMore={() => {
+                if (nextCursor) void loadConversations(searchQuery, nextCursor);
+              }}
+            />
+            <button
+              type="button"
+              className="wm-scrim"
+              aria-label="Close sidebar"
+              tabIndex={-1}
+              onClick={() => setSidebarOpen(false)}
+            />
+          </>
         )}
 
         <div className="wm-main">
           <header className="wm-topbar">
-            <div className="wm-topbar__group">
-              {!embedMode && (
+            {!embedMode && !sidebarOpen && (
+              <>
                 <button
                   type="button"
-                  className="wm-btn wm-btn--sm"
-                  aria-label="Toggle conversation sidebar"
-                  aria-expanded={sidebarOpen}
-                  onClick={() => setSidebarOpen((v) => !v)}
+                  className="wm-icon"
+                  aria-label="Show sidebar"
+                  onClick={() => setSidebarOpen(true)}
                 >
-                  ☰
+                  <PanelLeftOpen size={18} aria-hidden="true" />
                 </button>
-              )}
-              <h1 style={{ margin: 0, fontSize: '1.05rem' }}>Wingman</h1>
-              {me && (
-                <span className="wm-badge" title={`Signed in as ${me.user.ref}`}>
-                  {me.tenant.name} · {me.user.ref}
-                </span>
-              )}
-            </div>
-
-            <div className="wm-topbar__group">
-              {devTenants.length > 0 && (
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.825rem' }}>
-                  <span>Workspace</span>
-                  <select
-                    className="wm-input"
-                    aria-label="Switch workspace"
-                    value={selectedDevTenant}
-                    onChange={(e) => {
-                      const slug = e.target.value;
-                      setSelectedDevTenant(slug);
-                      client.setAuth({ devTenant: slug });
-                      void selectConversation(null).then(() => bootstrap(null));
-                    }}
-                  >
-                    {devTenants.map((t) => (
-                      <option key={t.slug} value={t.slug}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-
-              <button type="button" className="wm-btn wm-btn--sm" onClick={() => setConnectionsOpen(true)}>
-                Connections
+                <button
+                  type="button"
+                  className="wm-icon"
+                  aria-label="Start a new chat"
+                  onClick={() => void selectConversation(null)}
+                >
+                  <SquarePen size={18} aria-hidden="true" />
+                </button>
+              </>
+            )}
+            <h1>{empty ? <span className="wm-sr">Wingman</span> : (title ?? 'New chat')}</h1>
+            {pc.running && (
+              <button type="button" className="wm-live" onClick={pc.stop}>
+                <span className="wm-dot wm-dot--live" aria-hidden="true" /> Using your PC. Stop
               </button>
-
-              <button
-                type="button"
-                className="wm-btn wm-btn--sm"
-                aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
-                onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-              >
-                {theme === 'light' ? 'Dark theme' : 'Light theme'}
-              </button>
-            </div>
+            )}
           </header>
 
           {sessionExpired && (
-            <div className="wm-notice wm-notice--error" role="alert" style={{ margin: '0.75rem 1.25rem 0' }}>
+            <div className="wm-notice wm-notice--error wm-banner" role="alert">
               Your session has ended. Ask your host application to sign in again.
             </div>
           )}
-
           {bannerError && (
-            <div className="wm-notice wm-notice--error" role="alert" style={{ margin: '0.75rem 1.25rem 0' }}>
+            <div className="wm-notice wm-notice--error wm-banner" role="alert">
               {bannerError}
             </div>
           )}
 
-          <main aria-label="Chat" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+          <main aria-label="Chat" className="wm-chat">
             <ThreadPrimitive.Root className="wm-thread-root">
-              <ThreadPrimitive.Viewport className="wm-viewport">
-                {turns.length === 0 ? (
-                  <div className="wm-empty">
-                    <h2 style={{ fontSize: '1.3rem', marginBottom: '0.35rem' }}>Ask a question about your data</h2>
-                    <p style={{ color: 'var(--text-muted)', margin: 0 }}>
-                      Every number comes from verified tools with full SQL and provenance.
-                    </p>
-                    {starters.length > 0 && (
-                      <section className="wm-starters" aria-label="Starter questions">
-                        {starters.map((s) => (
-                          <button
-                            key={s}
-                            type="button"
-                            className="wm-starter-chip"
-                            disabled={isRunning}
-                            onClick={() => void sendQuestion(s)}
-                          >
-                            {s}
-                          </button>
-                        ))}
-                      </section>
-                    )}
-                  </div>
-                ) : (
-                  turns.map((turn) => {
-                    const { datasets, sparkline } = deriveTurnDatasetsAndSparkline(turn.blocks);
-                    const isLatestFinished = turn.runId === latestFinishedRunId && !isRunning;
-                    const canGiveFeedback = turn.status === 'done' || turn.status === 'failed';
+              {empty ? (
+                <div className="wm-empty">
+                  <Mark size={40} />
+                  <h2>{pc.on ? 'What should I do on your PC?' : 'Ask a question about your data'}</h2>
+                  {composer}
+                  {(pc.on ? pc.device?.connected : starters.length > 0) && (
+                    <section className="wm-starters" aria-label={pc.on ? 'Example tasks' : 'Starter questions'}>
+                      {(pc.on ? PC_EXAMPLES : starters.slice(0, 4)).map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          disabled={busy || cannotSend}
+                          onClick={() => void (pc.on ? pc.start(s, 0, pcModel) : sendQuestion(s))}
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </section>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <ThreadPrimitive.Viewport className="wm-viewport">
+                    {tasksAt(0)}
+                    {turns.map((turn, index) => {
+                      const { datasets, sparkline } = deriveTurnDatasetsAndSparkline(turn.blocks);
+                      const isLatestFinished = turn.runId === latestFinishedRunId && !busy;
+                      const canGiveFeedback = turn.status === 'done' || turn.status === 'failed';
+                      const answerText = turn.blocks
+                        .flatMap((b) => (b.type === 'text' ? [(b as { text: string }).text] : []))
+                        .join('\n\n');
+                      const keyedBlocks = turn.blocks.map((b, n) => ({ id: `${turn.runId}-${b.type}-${n}`, block: b }));
 
-                    const keyedBlocks = turn.blocks.map((b, n) => ({
-                      id: `${turn.runId}-${b.type}-${n}`,
-                      block: b,
-                    }));
-
-                    return (
-                      <article key={turn.runId} className="wm-turn" aria-label="Conversation turn">
-                        {editingTurnId === turn.runId ? (
-                          <form
-                            className="wm-question-bubble"
-                            style={{ width: '100%' }}
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              const nextText = editingText;
-                              setEditingTurnId(null);
-                              void sendQuestion(nextText, turn.runId);
-                            }}
-                          >
-                            <label htmlFor={`edit-${turn.runId}`} style={{ fontWeight: 600, fontSize: '0.825rem' }}>
-                              Edit question
-                            </label>
-                            <textarea
-                              id={`edit-${turn.runId}`}
-                              className="wm-composer-input"
-                              style={{ width: '100%', marginTop: '0.35rem' }}
-                              maxLength={500}
-                              value={editingText}
-                              onChange={(e) => setEditingText(e.target.value)}
-                            />
-                            <div className="wm-topbar__group" style={{ marginTop: '0.4rem' }}>
-                              <button type="submit" className="wm-btn wm-btn--sm wm-btn--primary">
-                                Send edited question
-                              </button>
-                              <button
-                                type="button"
-                                className="wm-btn wm-btn--sm"
-                                onClick={() => setEditingTurnId(null)}
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          </form>
-                        ) : (
-                          <div className="wm-question-bubble">
-                            <div>{turn.question ?? '(question text not stored)'}</div>
-                          </div>
-                        )}
-
-                        <div className="wm-answer-card">
-                          <ToolActivityPanel
-                            steps={turn.steps ?? []}
-                            timings={turn.timings}
-                            isRunning={turn.status === 'running'}
-                          />
-
-                          {keyedBlocks.map((entry) => (
-                            <BlockRenderer
-                              key={entry.id}
-                              block={entry.block}
-                              datasets={datasets}
-                              defaultSparkline={sparkline}
-                              locale={me?.tenant.locale}
-                              isRunning={isRunning}
-                              onSelectOption={(opt) => void sendQuestion(opt)}
-                              client={client}
-                              tileStyleUrl={tileStyleUrl}
-                            />
-                          ))}
-
-                          {turn.status === 'cancelled' && <div className="wm-badge">Stopped by user</div>}
-
-                          <div className="wm-turn-footer">
-                            {canGiveFeedback ? (
-                              <FeedbackControls
-                                runId={turn.runId}
-                                feedback={turn.feedback}
-                                onSaveFeedback={handleSaveFeedback}
-                                onClearFeedback={handleClearFeedback}
+                      return [
+                        <article key={turn.runId} className="wm-turn" aria-label="Conversation turn">
+                          {editingTurnId === turn.runId ? (
+                            <form
+                              className="wm-edit"
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                setEditingTurnId(null);
+                                void sendQuestion(editingText, turn.runId);
+                              }}
+                            >
+                              <label className="wm-sr" htmlFor={`edit-${turn.runId}`}>
+                                Edit question
+                              </label>
+                              <textarea
+                                id={`edit-${turn.runId}`}
+                                className="wm-input"
+                                maxLength={500}
+                                rows={3}
+                                value={editingText}
+                                onChange={(e) => setEditingText(e.target.value)}
                               />
-                            ) : (
-                              <span />
-                            )}
+                              <div className="wm-row">
+                                <button type="button" className="wm-btn" onClick={() => setEditingTurnId(null)}>
+                                  Cancel
+                                </button>
+                                <button type="submit" className="wm-btn wm-btn--primary">
+                                  Send edited question
+                                </button>
+                              </div>
+                            </form>
+                          ) : (
+                            <div className="wm-question-bubble">{turn.question ?? '(question text not stored)'}</div>
+                          )}
 
-                            {isLatestFinished && turn.question && (
-                              <div className="wm-topbar__group">
-                                <button
-                                  type="button"
-                                  className="wm-btn wm-btn--sm"
-                                  onClick={() => {
-                                    setEditingTurnId(turn.runId);
-                                    setEditingText(turn.question ?? '');
-                                  }}
-                                >
-                                  Edit & resend
-                                </button>
-                                <button
-                                  type="button"
-                                  className="wm-btn wm-btn--sm"
-                                  onClick={() => void sendQuestion(turn.question ?? '', turn.runId)}
-                                >
-                                  Regenerate
-                                </button>
+                          <div className="wm-answer">
+                            <ToolActivityPanel
+                              steps={turn.steps ?? []}
+                              timings={turn.timings}
+                              isRunning={turn.status === 'running'}
+                            />
+                            {keyedBlocks.map((entry) => (
+                              <BlockRenderer
+                                key={entry.id}
+                                block={entry.block}
+                                datasets={datasets}
+                                defaultSparkline={sparkline}
+                                locale={me?.tenant.locale}
+                                isRunning={isRunning}
+                                onSelectOption={(opt) => void sendQuestion(opt)}
+                                client={client}
+                                tileStyleUrl={tileStyleUrl}
+                              />
+                            ))}
+                            {turn.status === 'cancelled' && <p className="wm-muted">Stopped by user</p>}
+
+                            {turn.status !== 'running' && (
+                              <div className="wm-turn-footer">
+                                {answerText && (
+                                  <button
+                                    type="button"
+                                    className="wm-icon"
+                                    aria-label="Copy answer"
+                                    onClick={() => void navigator.clipboard.writeText(answerText)}
+                                  >
+                                    <Copy size={16} aria-hidden="true" />
+                                  </button>
+                                )}
+                                {isLatestFinished && turn.question && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="wm-icon"
+                                      aria-label="Edit & resend"
+                                      onClick={() => {
+                                        setEditingTurnId(turn.runId);
+                                        setEditingText(turn.question ?? '');
+                                      }}
+                                    >
+                                      <Pencil size={16} aria-hidden="true" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="wm-icon"
+                                      aria-label="Regenerate"
+                                      onClick={() => void sendQuestion(turn.question ?? '', turn.runId)}
+                                    >
+                                      <RotateCcw size={16} aria-hidden="true" />
+                                    </button>
+                                  </>
+                                )}
+                                {canGiveFeedback && (
+                                  <FeedbackControls
+                                    runId={turn.runId}
+                                    feedback={turn.feedback}
+                                    onSaveFeedback={handleSaveFeedback}
+                                    onClearFeedback={handleClearFeedback}
+                                  />
+                                )}
                               </div>
                             )}
                           </div>
-                        </div>
-                      </article>
-                    );
-                  })
-                )}
-              </ThreadPrimitive.Viewport>
-
-              <div className="wm-composer-bar">
-                <ComposerPrimitive.Root className="wm-composer-form">
-                  <ComposerPrimitive.Input
-                    className="wm-composer-input"
-                    aria-label="Ask a question"
-                    placeholder="Ask a question…"
-                    maxLength={500}
-                    rows={1}
-                  />
-                  {isRunning ? (
-                    <button
-                      type="button"
-                      className="wm-btn wm-btn--danger"
-                      onClick={() => void stopActiveRun()}
-                      aria-label="Stop current run"
-                    >
-                      Stop
-                    </button>
-                  ) : (
-                    <ComposerPrimitive.Send className="wm-btn wm-btn--primary">Send</ComposerPrimitive.Send>
-                  )}
-                </ComposerPrimitive.Root>
-                {inputError && (
-                  <div
-                    role="alert"
-                    style={{
-                      maxWidth: '56rem',
-                      margin: '0.4rem auto 0',
-                      color: 'var(--danger)',
-                      fontSize: '0.85rem',
-                    }}
-                  >
-                    {inputError}
+                        </article>,
+                        ...tasksAt(index + 1),
+                      ];
+                    })}
+                  </ThreadPrimitive.Viewport>
+                  <div className="wm-dock">
+                    <ThreadPrimitive.ScrollToBottom className="wm-jump" aria-label="Go to the latest message">
+                      <ArrowDown size={16} aria-hidden="true" />
+                    </ThreadPrimitive.ScrollToBottom>
+                    {composer}
                   </div>
-                )}
-              </div>
+                </>
+              )}
             </ThreadPrimitive.Root>
           </main>
         </div>
 
         <ConnectionsDialog open={connectionsOpen} client={client} onClose={() => setConnectionsOpen(false)} />
+        {pairOpen && <PairDialog client={client} connected={pc.device?.connected ?? false} onClose={closePair} />}
       </div>
     </AssistantRuntimeProvider>
   );

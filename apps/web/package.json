@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@assistant-ui/react": "0.15.38",
+    "@fontsource-variable/geist": "5.3.1",
+    "lucide-react": "1.94.0",
     "maplibre-gl": "6.21.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

@@ -7,8 +7,10 @@ export {
   type DesktopDriver,
   pairDesktopDevice,
   type ScreenCapture,
+  type SessionState,
   type StopReason,
 } from './agent.js';
+export { APPS, appName, isBlocked, type KnownApp, processOf } from './apps.js';
 export {
   type DeviceKeyPair,
   generateDeviceKeys,
@@ -27,3 +29,4 @@ export {
   type ScreenBounds,
   TIERS,
 } from './safety.js';
+export { buildDriver, WindowsDriver } from './windows-driver.js';

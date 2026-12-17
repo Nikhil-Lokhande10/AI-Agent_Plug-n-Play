@@ -50,6 +50,7 @@ const EnvSchema = Type.Object({
   WINGMAN_LICENCE_PUBLIC_KEY_FILE: Type.Optional(Type.String({ minLength: 1 })),
   WINGMAN_INSTALL_ID: Type.Optional(Type.String({ pattern: '^[A-Za-z0-9-]{8,64}$' })),
   WINGMAN_VISION_MODEL: Type.Optional(Type.String({ minLength: 1 })),
+  WINGMAN_LLM_MODELS: Type.Optional(Type.String()),
   WINGMAN_KEYRING_FILE: Type.Optional(Type.String({ minLength: 1 })),
   WINGMAN_PUBLIC_URL: Type.Optional(Type.String({ pattern: '^https?://' })),
   WINGMAN_EMBED_ORIGINS: Type.Optional(Type.String()),
@@ -97,6 +98,8 @@ export interface CoreConfig {
   turnTokenBudget: number;
   /** T5.04: the local vision model name (same provider and base URL as the LLM); null = no computer use. */
   visionModel: string | null;
+  /** Models users may pick besides the default; empty = every chat model the local Ollama has. */
+  selectableModels: string[];
   /** T4.03: keyring file for the token vault (outside the database). */
   keyringFile: string | null;
   /** T4.04: the core's public base URL, for OAuth redirect URIs. */
@@ -221,6 +224,10 @@ export function loadConfig(env: Record<string, string | undefined>): CoreConfig 
     executorSocket: e.WINGMAN_EXECUTOR_SOCKET ?? null,
     turnTokenBudget: Number(e.WINGMAN_TURN_TOKEN_BUDGET ?? 24_000),
     visionModel: e.WINGMAN_VISION_MODEL ?? null,
+    selectableModels: (e.WINGMAN_LLM_MODELS ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
     keyringFile: e.WINGMAN_KEYRING_FILE ? path(e.WINGMAN_KEYRING_FILE) : null,
     publicUrl: e.WINGMAN_PUBLIC_URL ?? null,
     sovereign: e.WINGMAN_SOVEREIGN === 'true',

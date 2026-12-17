@@ -8,6 +8,7 @@ import {
   newId,
   RenameConversationBodySchema,
   type ResultBlock,
+  type SendMessageBody,
   SendMessageBodySchema,
   type Turn,
   WingmanError,
@@ -18,6 +19,7 @@ import { restoreContext } from '../context/index.js';
 import { schema } from '../db/index.js';
 import type { Identity, IdentityResolver } from '../identity/index.js';
 import { handleMessage, type LoopDeps } from '../loop/loop.js';
+import type { ModelCatalog } from '../models.js';
 
 const KEEP_ALIVE_MS = 15_000;
 const PAGE = 30;
@@ -42,7 +44,10 @@ interface ActiveRun {
 }
 
 /** Chat runtime API v1 (docs/contracts/runtime-api-v1.md). */
-export function runtimeRoutes(app: FastifyInstance, deps: LoopDeps & { identity: IdentityResolver }) {
+export function runtimeRoutes(
+  app: FastifyInstance,
+  deps: LoopDeps & { identity: IdentityResolver; models: ModelCatalog },
+) {
   const byConversation = new Map<string, ActiveRun>();
   const byRun = new Map<string, ActiveRun>();
   const who = (headers: Record<string, string | string[] | undefined>) => deps.identity.resolve(headers);
@@ -101,6 +106,11 @@ export function runtimeRoutes(app: FastifyInstance, deps: LoopDeps & { identity:
       tenant: { slug: id.tenant.slug, name: t?.displayName ?? id.tenant.slug, locale: id.tenant.locale },
       user: id.user,
     };
+  });
+
+  app.get('/runtime/v1/models', async (req) => {
+    await who(req.headers);
+    return { models: await deps.models.list() };
   });
 
   app.get('/runtime/v1/starters', async (req) => {
@@ -228,10 +238,11 @@ export function runtimeRoutes(app: FastifyInstance, deps: LoopDeps & { identity:
     if (!String(req.headers.accept ?? '').includes('text/event-stream'))
       throw new WingmanError('INPUT_INVALID', 'Accept must include text/event-stream', { status: 406 });
     const identity = await who(req.headers);
-    const body = check<{ text: string; replacesRunId?: string | null }>(SendMessageBodySchema, req.body);
+    const body = check<SendMessageBody>(SendMessageBodySchema, req.body);
     const text = body.text.trim();
     if (text.length < 1) throw new WingmanError('INPUT_INVALID', 'text must be 1–500 characters');
     const conv = await ownConversation(req.params.id, identity);
+    const model = body.model ? await deps.models.get(body.model) : undefined;
     if (byConversation.has(conv.id))
       throw new WingmanError('LIMIT_EXCEEDED', 'a run is already active for this conversation');
     const active: ActiveRun = { runId: null, abort: new AbortController() };
@@ -280,7 +291,7 @@ export function runtimeRoutes(app: FastifyInstance, deps: LoopDeps & { identity:
     let n = 0;
     try {
       for await (const ev of handleMessage(
-        { conversationId: conv.id, text, cancel: active.abort.signal },
+        { conversationId: conv.id, text, cancel: active.abort.signal, ...(model ? { model } : {}) },
         identity,
         deps,
       )) {

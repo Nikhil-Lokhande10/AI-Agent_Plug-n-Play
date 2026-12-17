@@ -13,6 +13,7 @@
     "format": "biome format --write .",
     "test": "turbo run test --concurrency=1",
     "dev": "pnpm --filter @wingman/core dev",
+    "pc": "node --conditions=source --import tsx apps/desktop-agent/src/cli.ts",
     "db:migrate": "pnpm --filter @wingman/core db:migrate",
     "demo:seed": "pnpm wingman demo seed",
     "wingman": "node --conditions=source --env-file-if-exists=.env --import tsx apps/cli/src/main.ts",
