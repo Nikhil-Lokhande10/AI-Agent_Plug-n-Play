@@ -178,3 +178,7 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 ## 2026-12-09 — T4.08 connector security suites
 
 - Google pack registered in core (`WINGMAN_PACKS=...,google`). Suite runs the real pack against a fake Google API (fetch intercepted): injection in a mail snippet or calendar event cannot send mail, even with `gmail_send` pre-approved (taint → card); approved recipients are exactly the sent To header, CRLF in subject collapsed, CRLF in an address refused before a card; handle refuses non-pack hosts, plain HTTP, userinfo, look-alike hosts and other connectors, follows no redirect, overrides pack-supplied Authorization/Host/Cookie; tokens absent from logs, prompts, SSE/answers, audit and confirmations. Found: step prompts never carry tool output text, so content cannot reach the model at all. Gate green (616).
+
+## 2026-12-17 — T7.01 chat UI, T7.02 PC control on Windows (review)
+
+- Human asked for a new chat UI (inspired by Claude/ChatGPT, own look), model choice, and PC control on Windows after studying freefall. Built on `claude/T7.01-chat-ui-and-pc-control` on top of T5.05; touches Antigravity's `apps/web` and `apps/desktop-agent` at the human's request. Verified live on the human's PC with Calculator and `gemma3:4b`: masking, clicks, typing, approval, Esc twice, takeover.
