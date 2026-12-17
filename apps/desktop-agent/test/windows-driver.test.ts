@@ -1,5 +1,8 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -7,6 +10,7 @@ import {
   appName,
   type ChannelSocket,
   checkAgentActionSafety,
+  chromeProfileFolder,
   DesktopAgent,
   generateDeviceKeys,
   isBlocked,
@@ -52,12 +56,23 @@ describe('apps', () => {
     expect(appName('notepad')).toBe('Notepad');
     expect(appName('SomeTool')).toBe('SomeTool');
     expect(appName('')).toBeNull();
+    expect(appName('chrome-of-the-user')).toBe('Your own window'); // no policy or grant names it
     expect(processOf('Calculator')).toBe('CalculatorApp');
     for (const p of ['cmd', 'PowerShell', 'WindowsTerminal', 'explorer', 'regedit']) {
       expect(isBlocked(p)).toBe(true);
       expect(() => processOf(p)).toThrow('never controlled');
     }
     for (const a of Object.values(APPS)) expect(a.open).toMatch(/^[a-z]+\.exe$/);
+  });
+
+  it('finds a Chrome profile folder by its name, and only from the list', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'wm-chrome-')), 'Local State');
+    writeFileSync(
+      file,
+      JSON.stringify({ profile: { info_cache: { Default: { name: 'work' }, 'Profile 6': { name: 'Tech' } } } }),
+    );
+    expect(chromeProfileFolder('tech', file)).toBe('Profile 6');
+    expect(() => chromeProfileFolder('Other', file)).toThrow('It has: work, Tech');
   });
 
   it('refuses Windows-key shortcuts whatever the app', () => {
@@ -85,6 +100,9 @@ describe('WindowsDriver', () => {
 
     await d.executeAction({ kind: 'open_app', app: 'Calculator' }, signal);
     expect(f.calls.at(-1)).toMatchObject({ cmd: 'open', file: 'calc.exe', process: 'CalculatorApp' });
+    d.chromeProfile = 'Profile 6';
+    await d.executeAction({ kind: 'open_app', app: 'Google Chrome' }, signal);
+    expect(f.calls.at(-1)).toMatchObject({ file: 'chrome.exe', arguments: '--profile-directory="Profile 6"' });
     const n = f.calls.length;
     await expect(d.executeAction({ kind: 'open_app', app: 'C:\\evil.exe' }, signal)).rejects.toThrow('does not know');
     await expect(d.executeAction({ kind: 'close_app', app: 'cmd' }, signal)).rejects.toThrow('never controlled');

@@ -42,6 +42,8 @@ const byName = (e: { role: string; name: string }) =>
 const LOCAL = new Set(['Notepad', 'Calculator', 'Paint', 'Word', 'Excel', 'PowerPoint']);
 /** Boxes where Enter only looks something up. */
 const LOOKUP = /\b(search|find|address|url|filter)\b/i;
+/** Boxes of several lines, where Enter is only a new line. */
+const LINES = /\b(message body|body|description)\b/i;
 
 /** The control under a point: the smallest one there; its own text label only when nothing else is. */
 export function elementAt(elements: ScreenElement[], x: number, y: number): ScreenElement | null {
@@ -109,8 +111,9 @@ export function riskOf(
   if (enter && where) {
     const named = where.focus && byName(where.focus);
     if (named) return ask(named);
+    const box = (where.target ?? where.focus)?.name ?? '';
     const space = action.kind === 'key' && !(action.keys as string[]).includes('enter');
-    if (!space && !local && !LOOKUP.test((where.target ?? where.focus)?.name ?? '')) return ask('submit');
+    if (!space && !local && !LOOKUP.test(box) && !LINES.test(box)) return ask('submit');
   }
   if (action.kind === 'key') {
     const has = (k: string) => (action.keys as string[]).includes(k);

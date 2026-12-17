@@ -130,6 +130,16 @@ export function PcTaskView({ task, onDecide }: PcTaskViewProps) {
               </strong>{' '}
               {EFFECT[confirm.effect] ?? ''} It waits 2 minutes, then stops.
             </p>
+            {confirm.fields && confirm.fields.length > 0 && (
+              <dl className="wm-approve__form">
+                {confirm.fields.map((f) => (
+                  <div key={f.name}>
+                    <dt>{f.name}</dt>
+                    <dd>{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             <div className="wm-row">
               <button type="button" className="wm-btn wm-btn--primary" onClick={() => onDecide(confirm, 'approve')}>
                 Allow once

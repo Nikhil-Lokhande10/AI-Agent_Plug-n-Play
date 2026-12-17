@@ -10,7 +10,7 @@ export {
   type SessionState,
   type StopReason,
 } from './agent.js';
-export { APPS, appName, isBlocked, type KnownApp, processOf } from './apps.js';
+export { APPS, appName, chromeProfileFolder, isBlocked, type KnownApp, processOf } from './apps.js';
 export {
   type DeviceKeyPair,
   generateDeviceKeys,

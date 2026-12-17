@@ -1009,6 +1009,28 @@ pre {
   margin: 0;
 }
 
+.wm-approve__form {
+  display: grid;
+  gap: 0.6rem;
+  max-height: 16rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.8rem 1rem;
+  border-radius: 10px;
+  background: var(--bg-surface);
+}
+
+.wm-approve__form dt {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.wm-approve__form dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
 .wm-task__end {
   display: flex;
   gap: 0.65rem;

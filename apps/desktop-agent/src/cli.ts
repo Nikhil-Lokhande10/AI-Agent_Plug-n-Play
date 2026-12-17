@@ -4,12 +4,18 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { DesktopAgent, pairDesktopDevice } from './agent.js';
+import { chromeProfileFolder } from './apps.js';
 import { generateDeviceKeys, loadDeviceKeys, saveDeviceKeys } from './crypto.js';
 import { buildDriver, WindowsDriver } from './windows-driver.js';
 
 // `pnpm pc --core <url> --code ABCD-EF23` pairs this PC and connects; afterwards `pnpm pc` just connects.
 const { values } = parseArgs({
-  options: { core: { type: 'string' }, code: { type: 'string' }, name: { type: 'string' } },
+  options: {
+    core: { type: 'string' },
+    code: { type: 'string' },
+    name: { type: 'string' },
+    'chrome-profile': { type: 'string' },
+  },
 });
 if (process.platform !== 'win32') {
   console.error('PC control runs on Windows only for now.');
@@ -43,11 +49,24 @@ if (!existsSync(configFile)) {
   console.error('This PC is not paired yet. In Wingman, open "Use my PC" and copy the command it shows.');
   process.exit(1);
 }
-const { core, deviceId } = JSON.parse(readFileSync(configFile, 'utf8')) as { core: string; deviceId: string };
+interface AgentConfig {
+  core: string;
+  deviceId: string;
+  chromeProfile?: string;
+}
+const config = JSON.parse(readFileSync(configFile, 'utf8')) as AgentConfig;
+const { core, deviceId } = config;
+if (values['chrome-profile']) {
+  config.chromeProfile = values['chrome-profile'];
+  writeFileSync(configFile, JSON.stringify(config));
+}
+const chromeProfile = config.chromeProfile ? chromeProfileFolder(config.chromeProfile) : null;
 
 const driver = await WindowsDriver.start(
   buildDriver(fileURLToPath(new URL('../native/WingmanDriver.cs', import.meta.url)), join(home, 'bin')),
 );
+driver.chromeProfile = chromeProfile;
+if (config.chromeProfile) console.log(`Chrome tasks open a new window in your "${config.chromeProfile}" profile.`);
 const agent = new DesktopAgent({
   deviceId,
   privateKeyPem: loadDeviceKeys(keyFile).privateKeyPem,

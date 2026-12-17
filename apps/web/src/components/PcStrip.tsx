@@ -56,7 +56,7 @@ export function PcStrip({ device, apps, granted, disabled, onToggleApp, onPair }
       </fieldset>
       {granted.some((g) => BROWSERS.includes(g)) && (
         <p className="wm-muted">
-          A browser shows Wingman every tab in its window, including ones you are signed in to.
+          Wingman opens its own browser window. It is signed in as you, but it never sees your other windows.
         </p>
       )}
     </div>
