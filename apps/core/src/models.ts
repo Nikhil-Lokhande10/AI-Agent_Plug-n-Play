@@ -13,6 +13,7 @@ interface OllamaTag {
 
 export class ModelCatalog {
   readonly #made = new Map<string, ChatModel>();
+  readonly #thinking = new Set<string>();
   constructor(
     private readonly cfg: ChatModelConfig,
     private readonly base: ChatModel,
@@ -38,13 +39,16 @@ export class ModelCatalog {
     } catch {
       throw new WingmanError('SOURCE_UNAVAILABLE', 'the model server is not reachable');
     }
-    return tags.flatMap((t) => {
+    const list = tags.flatMap((t) => {
       const caps = Array.isArray(t.capabilities) ? t.capabilities : ['completion'];
       if (typeof t.name !== 'string' || !caps.includes('completion')) return [];
       if (this.o.allow.length > 0 && !named.has(t.name)) return [];
+      if (caps.includes('thinking')) this.#thinking.add(t.name);
       const size = typeof t.details?.parameter_size === 'string' ? t.details.parameter_size : null;
       return [info(t.name, size, caps.includes('vision'))];
     });
+    // The configured screen reader first: the chat app offers the first model that can see.
+    return list.sort((a, b) => Number(b.id === this.o.visionModel) - Number(a.id === this.o.visionModel));
   }
 
   /** The model with this id, or a refusal when it is not on the list. */
@@ -54,7 +58,10 @@ export class ModelCatalog {
       throw new WingmanError('INPUT_INVALID', 'that model is not available here');
     let m = this.#made.get(id);
     if (!m) {
-      m = this.base.provider === 'scripted' ? this.base : createChatModel({ ...this.cfg, model: id });
+      m =
+        this.base.provider === 'scripted'
+          ? this.base
+          : createChatModel({ ...this.cfg, model: id, thinks: this.#thinking.has(id) });
       this.#made.set(id, m);
     }
     return m;

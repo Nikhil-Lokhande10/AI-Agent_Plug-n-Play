@@ -446,6 +446,18 @@ describe('PC control: grants, controls and models (T7.02)', () => {
   it('typing whole words needs no approval; one-key shortcuts and Enter do', () => {
     const t = (text: string) => riskOf({ kind: 'type', text }, 'send', false).level;
     expect([t('hello'), t('e'), t('hello\n')]).toEqual(['none', 'confirm', 'confirm']);
+    // A mislabelled close is still only a close: confirmed, not handed back. Typing stays handed back.
+    expect(riskOf({ kind: 'close_app', app: 'Notepad' }, 'credentials', false).level).toBe('confirm');
+    expect(riskOf({ kind: 'type', text: 'hello' }, 'credentials', false).level).toBe('handback');
+  });
+
+  it('the result the model read is what the task reports', async () => {
+    agent.app = 'Notepad';
+    plan = [
+      { action: click(2, 2), reason: 'go' },
+      { action: { kind: 'done', result: ' 84 ' }, reason: 'it is on the screen' },
+    ];
+    expect((await session('Read it')).events.at(-1)).toMatchObject({ outcome: 'completed', reason: '84' });
   });
 
   it('going in circles ends the task', async () => {
