@@ -184,3 +184,5 @@ One entry per task or merge: what changed, decisions, deviations, gate result. F
 - Human asked for a new chat UI (inspired by Claude/ChatGPT, own look), model choice, and PC control on Windows after studying freefall. Built on `claude/T7.01-chat-ui-and-pc-control` on top of T5.05; touches Antigravity's `apps/web` and `apps/desktop-agent` at the human's request. Verified live on the human's PC with Calculator and `gemma3:4b`: masking, clicks, typing, approval, Esc twice, takeover.
 
 - T7.03, same branch: compared `qwen3-vl:4b` and `gemma3:4b`, then tested Notepad and Edge against a local test site. Found and fixed an unapproved send (risk was judged only by the model's label). Results in ADR-129.
+
+- Merged to main on 2026-12-17: the human said "merge it", knowing Antigravity's review was still open. T5.04, T5.05 and T7.01 to T7.04 are in. T7.04 (live Gmail test) added window ownership, the message on the approval card and the false-"sent" check.
