@@ -41,6 +41,9 @@ static class Native
     [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int max);
+    [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint flags);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr l);
     [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
@@ -193,10 +196,19 @@ static class Driver
     // ── windows and apps ──
 
     /// The process that owns a window; a Store app is named by its own process, not by the frame host that draws it.
+    /// A browser window counts only when Wingman opened it. The user's own windows, of any profile, go by another
+    /// name that nobody can grant, so they are never shown, read or acted in.
+    static readonly Dictionary<string, IntPtr> Ours = new Dictionary<string, IntPtr>(StringComparer.OrdinalIgnoreCase);
+
     static string ProcessOf(IntPtr h, out uint pid)
     {
         Native.GetWindowThreadProcessId(h, out pid);
         string name = NameOf(pid);
+        if (Browsers.Contains(name))
+        {
+            IntPtr ours;
+            return Ours.TryGetValue(name, out ours) && Native.GetAncestor(h, 3) == ours ? name : name + "-of-the-user"; // GA_ROOTOWNER
+        }
         if (name != "ApplicationFrameHost") return name;
         uint host = pid, found = 0;
         Native.EnumChildWindows(h, (c, _) =>
@@ -280,8 +292,28 @@ static class Driver
         if (Native.GetForegroundWindow() != h) throw new Exception("Windows did not bring the app to the front");
     }
 
-    static void Open(string file, string process)
+    static void Open(string file, string process, string arguments)
     {
+        IntPtr ours;
+        if (Browsers.Contains(process) && !(Ours.TryGetValue(process, out ours) && Native.IsWindow(ours)))
+        {
+            var before = new HashSet<IntPtr>(Windows());
+            Process.Start(new ProcessStartInfo(file, "--new-window " + arguments) { UseShellExecute = true });
+            IntPtr fresh = IntPtr.Zero;
+            for (int i = 0; i < 100 && fresh == IntPtr.Zero; i++)
+            {
+                Rest(100);
+                fresh = Windows().Find(h =>
+                {
+                    uint pid;
+                    Native.GetWindowThreadProcessId(h, out pid);
+                    return !before.Contains(h) && NameOf(pid).Equals(process, StringComparison.OrdinalIgnoreCase) && RectOf(h).Width > 300;
+                });
+            }
+            if (fresh == IntPtr.Zero) throw new Exception("the browser did not open a window");
+            Ours[process] = fresh;
+            Rest(1500);
+        }
         if (FindWindow(process) == IntPtr.Zero)
         {
             Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
@@ -309,7 +341,7 @@ static class Driver
     static string Tidy(string s, int max) { s = System.Text.RegularExpressions.Regex.Replace(s ?? "", @"\s+", " ").Trim(); return s.Length > max ? s.Substring(0, max) : s; }
 
     /// Controls of every visible window of the process in front (its menus and dialogs are windows of their own).
-    static List<Control1> Controls(uint pid)
+    static List<Control1> Controls(uint pid, string app)
     {
         var found = new List<Control1>();
         var req = new CacheRequest { TreeScope = TreeScope.Element, AutomationElementMode = AutomationElementMode.None };
@@ -327,8 +359,8 @@ static class Driver
         foreach (var h in Windows())
         {
             uint p;
-            ProcessOf(h, out p);
-            if (p != pid) continue;
+            // By name as well: all Chrome windows share one process, and only the one Wingman opened may be read.
+            if (ProcessOf(h, out p) != app || p != pid) continue;
             var root = AutomationElement.FromHandle(h); // outside the cache scope, which gives elements no live handle
             var here = new List<Control1>();
             using (req.Activate())
@@ -361,17 +393,19 @@ static class Driver
             new PropertyCondition(AutomationElement.IsPasswordProperty, false),
             new OrCondition(
                 new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit),
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ComboBox),
                 new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document)));
         foreach (AutomationElement e in root.FindAll(TreeScope.Descendants, plain))
         {
             var b = e.Current.BoundingRectangle;
             if (b.IsEmpty) continue;
             var r = Rectangle.FromLTRB((int)b.Left, (int)b.Top, (int)b.Right, (int)b.Bottom);
-            var c = controls.Find(x => x.R == r && (x.Role == "field" || x.Role == "document"));
+            var c = controls.Find(x => x.R == r && (x.Role == "field" || x.Role == "document" || x.Role == "list"));
             if (c == null) continue;
             object value, text;
             bool hasValue = e.TryGetCurrentPattern(ValuePattern.Pattern, out value);
             bool readOnly = hasValue && ((ValuePattern)value).Current.IsReadOnly;
+            if (c.Role == "list") { if (!hasValue || readOnly) continue; c.Role = "field"; } // a box you can type in
             bool hasText = e.TryGetCurrentPattern(TextPattern.Pattern, out text);
             if (c.Role == "document" && hasText) c.Value = ((TextPattern)text).DocumentRange.GetText(3000);
             else if (hasValue) c.Value = ((ValuePattern)value).Current.Value;
@@ -404,6 +438,9 @@ static class Driver
         });
     }
 
+    /// Fields first (a long page must not push a form out of the list), then controls, then plain text.
+    static int Order(Control1 c) { return c.Role == "text" ? 2 : c.Role == "field" || c.Role == "password" || c.Role == "editor" || c.Role == "document" ? 0 : 1; }
+
     static object Capture(Dictionary<string, object> q)
     {
         var visible = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -434,12 +471,12 @@ static class Driver
         var controls = new List<Control1>();
         if (frontVisible)
         {
-            var got = Within(4000, (List<Control1>)null, () => Controls(frontPid));
+            var got = Within(4000, (List<Control1>)null, () => Controls(frontPid, front));
             // A browser builds its page's controls only once someone asks; the first answers are the window alone.
             for (int i = 0; i < 4 && got != null && Browsers.Contains(front) && !got.Exists(c => c.Role == "document"); i++)
             {
                 Rest(500);
-                got = Within(4000, got, () => Controls(frontPid));
+                got = Within(4000, got, () => Controls(frontPid, front));
             }
             controlsRead = got != null;
             controls = got ?? controls;
@@ -471,7 +508,7 @@ static class Driver
         }
 
         // Controls first, then text read-outs (a result, a status line) while there is room.
-        controls.Sort((a, b) => (a.Role == "text") != (b.Role == "text") ? (a.Role == "text" ? 1 : -1) : a.R.Y / 12 != b.R.Y / 12 ? a.R.Y.CompareTo(b.R.Y) : a.R.X.CompareTo(b.R.X));
+        controls.Sort((a, b) => Order(a) != Order(b) ? Order(a).CompareTo(Order(b)) : a.R.Y / 12 != b.R.Y / 12 ? a.R.Y.CompareTo(b.R.Y) : a.R.X.CompareTo(b.R.X));
         var list = new List<object>();
         foreach (var c in controls)
         {
@@ -566,11 +603,17 @@ static class Driver
         }
     }
 
+    static string TitleOf(IntPtr h) { var s = new StringBuilder(512); Native.GetWindowText(h, s, 512); return s.ToString(); }
+
     static void Act(Dictionary<string, object> a)
     {
         // Shift, Ctrl or Alt held by the user would turn our click or letter into something else.
         foreach (int vk in new[] { 0x10, 0x11, 0x12, 0x5B, 0x5C })
             if ((Native.GetAsyncKeyState(vk) & 0x8000) != 0) throw new Exception("the user is holding a modifier key");
+        uint page;
+        IntPtr fg = Native.GetForegroundWindow();
+        bool web = Browsers.Contains(ProcessOf(fg, out page));
+        string title = web ? TitleOf(fg) : null;
         switch ((string)a["kind"])
         {
             case "move": MoveTo(a["x"], a["y"]); break;
@@ -596,7 +639,16 @@ static class Driver
             case "wait": Rest(Convert.ToInt32(a["ms"])); break;
             default: throw new Exception("unknown action");
         }
-        if ((string)a["kind"] != "wait") Rest(350); // let the app react before the next look
+        if ((string)a["kind"] == "wait") return;
+        Rest(350); // let the app react before the next look
+        if (!web || ((string)a["kind"] != "click" && (string)a["kind"] != "key")) return;
+        // A click or Enter may open another page: its title changes soon after. Look again only once it has loaded,
+        // or the next step acts on the old page.
+        for (int i = 0; i < 12; i++)
+        {
+            if (TitleOf(fg) != title) { Rest(2000); return; }
+            Rest(100);
+        }
     }
 
     static void SetState(string s)
@@ -623,7 +675,7 @@ static class Driver
             case "capture": return Capture(q);
             case "state": SetState((string)q["state"]); return true;
             case "act": armed = true; Act((Dictionary<string, object>)q["action"]); return true;
-            case "open": armed = true; Open((string)q["file"], (string)q["process"]); return true;
+            case "open": armed = true; Open((string)q["file"], (string)q["process"], (string)q["arguments"]); return true;
             case "focus": Focus((string)q["process"]); return true;
             case "close":
                 IntPtr h = FindWindow((string)q["process"]);

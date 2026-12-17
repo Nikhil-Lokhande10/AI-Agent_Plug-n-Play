@@ -96,7 +96,8 @@ beforeAll(async () => {
             error: null,
             frontmostApp: agent.app,
             screen,
-            ...(m.capture ? { pixels: PNG, secureField: agent.secure, elements: agent.elements } : {}),
+            ...(m.action.kind === 'screenshot' ? { secureField: agent.secure, elements: agent.elements } : {}),
+            ...(m.capture ? { pixels: PNG } : {}),
           }),
         );
       }
@@ -317,6 +318,7 @@ describe('computer-use safety (T5.05)', () => {
     expect(r.events[1]).toMatchObject({ effect: 'send', app: 'Notepad', action: { kind: 'click', x: 5, y: 5 } });
     expect(agent.received.map((m) => [(m.action as { kind: string }).kind, m.capture ?? false])).toEqual([
       ['screenshot', true],
+      ['focus_app', false],
       ['screenshot', false],
       ['click', false],
       ['screenshot', true],
@@ -371,6 +373,18 @@ describe('computer-use safety (T5.05)', () => {
   });
 });
 
+/** Answers the next card with no. */
+const denyNext = () =>
+  new Promise<void>((resolve) => {
+    const c = h.core.deps.cuConfirmations as CuConfirmations;
+    const wait = c.wait.bind(c);
+    c.wait = async () => {
+      c.wait = wait;
+      resolve();
+      return false;
+    };
+  });
+
 describe('PC control: grants, controls and models (T7.02)', () => {
   it('the model picks a control by number; code turns it into its position', async () => {
     agent.app = 'Notepad';
@@ -422,10 +436,10 @@ describe('PC control: grants, controls and models (T7.02)', () => {
     expect(r.events.map((e) => e.event)).toEqual(['cu.started', 'cu.confirm', 'cu.step', 'cu.done']);
     expect(agent.received.map((m) => (m.action as { kind: string }).kind).slice(0, 5)).toEqual([
       'screenshot',
-      'screenshot',
       'focus_app',
       'screenshot',
       'click',
+      'screenshot',
     ]);
   });
 
@@ -457,6 +471,15 @@ describe('PC control: grants, controls and models (T7.02)', () => {
     const full = stepSchema({ apps: ['Notepad'], tier: 'full', elements, mayFinish: true });
     expect(kinds(full)).toEqual(expect.arrayContaining(['click', 'type', 'key', 'close_app', 'done']));
     expect(JSON.stringify(full)).toContain('{"enum":[1]}'); // text is read, not clicked
+    // On a web page a short word may be the thing to click; a sentence is not.
+    const web = [
+      { id: 1, role: 'document', name: 'Mail', x: 1, y: 1 },
+      { id: 2, role: 'text', name: 'Recipients', x: 1, y: 9 },
+      { id: 3, role: 'text', name: 'Here is a longer sentence of the page', x: 1, y: 9 },
+    ];
+    expect(JSON.stringify(stepSchema({ apps: ['B'], tier: 'click', elements: web, mayFinish: true }))).toContain(
+      '{"enum":[2]}',
+    );
     const again = stepSchema({
       apps: ['Notepad'],
       tier: 'full',
@@ -484,6 +507,78 @@ describe('PC control: grants, controls and models (T7.02)', () => {
     expect((await session('Read it')).events.at(-1)).toMatchObject({ outcome: 'completed', reason: '84' });
   });
 
+  it('the card shows what would be sent, and approving is void once that changes', async () => {
+    agent.app = 'Browser';
+    const form = (to: string) => [
+      { id: 1, role: 'document', name: 'Mail', x: 500, y: 400, w: 1000, h: 800, value: 'New message' },
+      { id: 2, role: 'field', name: 'Address and search bar', x: 500, y: 10, w: 400, h: 20, value: 'mail.example' },
+      { id: 3, role: 'field', name: 'To', x: 200, y: 90, w: 300, h: 20, value: to },
+      { id: 4, role: 'button', name: 'Send', x: 300, y: 300, w: 100, h: 30 },
+    ];
+    const c = h.core.deps.cuConfirmations as CuConfirmations;
+    const wait = c.wait.bind(c);
+    for (const [after, clicked] of [
+      ['a@x.example', true],
+      ['b@x.example', false],
+    ] as const) {
+      agent.elements = form('a@x.example');
+      c.wait = async () => {
+        agent.elements = form(after);
+        return true;
+      };
+      plan = [{ action: { kind: 'click', element: 4 }, reason: 'send it' }];
+      const r = await session('Send the mail');
+      expect(r.events[1]).toMatchObject({ event: 'cu.confirm', fields: [{ name: 'To', value: 'a@x.example' }] });
+      expect(r.events.some((e) => e.event === 'cu.step')).toBe(clicked);
+    }
+    c.wait = wait;
+    agent.elements = [];
+    agent.app = 'Notepad';
+  });
+
+  it('an address the goal names must be on the form before Send is even asked', async () => {
+    agent.app = 'Browser';
+    const form = [
+      { id: 1, role: 'field', name: 'Subject', x: 200, y: 90, w: 300, h: 20, value: 'a@x.example Hello' },
+      { id: 2, role: 'button', name: 'Send', x: 300, y: 300, w: 100, h: 30 },
+    ];
+    agent.elements = form;
+    plan = [{ action: { kind: 'click', element: 2 }, reason: 'send it' }];
+    const r = await session('Mail a@x.example');
+    expect(r.events.map((e) => e.event)).toEqual(['cu.started', 'cu.rejected', 'cu.done']);
+    // As a chip in the To line it counts, and the card names it.
+    agent.elements = [...form, { id: 3, role: 'row', name: 'a@x.example', x: 20, y: 20, w: 90, h: 20 }];
+    plan = [{ action: { kind: 'click', element: 2 }, reason: 'send it' }];
+    const [ok] = await Promise.all([session('Mail a@x.example'), denyNext()]);
+    expect(ok.events[1]).toMatchObject({
+      event: 'cu.confirm',
+      fields: [{ name: 'Addresses', value: 'a@x.example' }, {}],
+    });
+    agent.elements = [];
+    agent.app = 'Notepad';
+  });
+
+  it('a claim that it was sent is refused while the message is still open', async () => {
+    agent.app = 'Browser';
+    agent.elements = [
+      { id: 1, role: 'field', name: 'To', x: 200, y: 90, w: 300, h: 20, value: 'a@x.example' },
+      { id: 2, role: 'button', name: 'Send', x: 300, y: 300, w: 100, h: 30 },
+    ];
+    const c = h.core.deps.cuConfirmations as CuConfirmations;
+    const wait = c.wait.bind(c);
+    c.wait = async () => true;
+    const done = { action: { kind: 'done', result: 'Email sent successfully' }, reason: 'sent' };
+    plan = [{ action: { kind: 'click', element: 2 }, reason: 'send it' }, done, done, done];
+    const r = await session('Mail a@x.example');
+    expect(r.events.at(-1)).toMatchObject({
+      outcome: 'failed',
+      reason: 'the message was not sent: it is still open on the screen',
+    });
+    c.wait = wait;
+    agent.elements = [];
+    agent.app = 'Notepad';
+  });
+
   it('types into the named field: the cursor goes there first, and a password field is left to the user', async () => {
     agent.app = 'Notepad';
     agent.elements = [
@@ -500,6 +595,19 @@ describe('PC control: grants, controls and models (T7.02)', () => {
       { kind: 'type', text: 'call me' },
     ]);
     expect(visionCalls[0]?.messages[0]?.content).toContain('1. field "Message" (empty)');
+    // A box that already holds something is replaced, not added to; a text with a placeholder is sent back.
+    (agent.elements[0] as { value: string }).value = 'old';
+    agent.received = [];
+    plan = [
+      { action: { kind: 'type_into', element: 1, text: 'Best, [Your Name]' }, reason: 'sign' },
+      { action: { kind: 'type_into', element: 1, text: 'new' }, reason: 'fill in' },
+    ];
+    expect((await session('Again')).events[1]).toMatchObject({ event: 'cu.rejected' });
+    expect(agent.received.map((m) => (m.action as { kind: string }).kind).slice(2, 5)).toEqual([
+      'click',
+      'key',
+      'type',
+    ]);
     agent.received = [];
     plan = [{ action: { kind: 'type_into', element: 2, text: 'rain123' }, reason: 'sign in' }];
     expect((await session('Sign in')).events.at(-1)).toMatchObject({ outcome: 'handback' });
@@ -529,6 +637,7 @@ describe('PC control: grants, controls and models (T7.02)', () => {
     const enter = (app: string, name: string) =>
       riskOf({ kind: 'key', keys: ['enter'] }, 'none', false, { app, target: null, focus: { role: 'field', name } })
         .level;
+    expect(enter('Google Chrome', 'Message Body')).toBe('none'); // a new line in an email
     expect([
       enter('Outlook', 'Message'),
       enter('Google Chrome', 'Address and search bar'),

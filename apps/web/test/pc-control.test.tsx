@@ -149,6 +149,7 @@ describe('use my PC', () => {
           target: null,
           app: 'Calculator',
           effect: 'close an application',
+          fields: [{ name: 'To recipients', value: 'a@x.example' }],
           expiresAt: '2026-12-17T00:02:00Z',
         },
       },
@@ -162,6 +163,7 @@ describe('use my PC', () => {
     expect(within(task).getByText('Pressed Ctrl + C')).toBeTruthy();
     expect(within(task).getByText(/Could not scroll/)).toBeTruthy();
     expect(within(task).getByText(/Wingman wants to close Calculator/)).toBeTruthy();
+    expect(within(task).getByText('a@x.example')).toBeTruthy(); // the card says who it goes to
     expect(screen.getByRole('button', { name: /Using your PC. Stop/ })).toBeTruthy();
     expect(pc.started).toEqual([{ deviceId: 'd1', goal: 'Add 2 and 2', apps: ['Calculator'], model: 'eyes:4b' }]);
 

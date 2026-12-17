@@ -129,6 +129,8 @@ export interface PcConfirm {
   target: string | null;
   app: string | null;
   effect: string;
+  /** What the form on the screen holds: who a message goes to and what it says. */
+  fields?: { name: string; value: string }[];
   expiresAt: string;
 }
 export type PcOutcome = 'completed' | 'stopped' | 'limit' | 'refused' | 'failed' | 'handback';

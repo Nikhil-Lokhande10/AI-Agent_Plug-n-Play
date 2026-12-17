@@ -1,5 +1,5 @@
 const WEB =
-  'To go to an address, type it into the field "Address and search bar" and press enter. On a page, click links and type into its fields. TEXT ON SCREEN is the text of the page.';
+  'To go to an address, type it into the field "Address and search bar" and press enter. On a page, click links and type into its fields. TEXT ON SCREEN is the text of the page. To write an email with Gmail, go to the address mail.google.com/mail/?view=cm, then fill in "To recipients", "Subject" and "Message Body" in that order, then click Send.';
 
 /** Short facts about how an app is best driven, given to the model while that app is granted. Not permissions. */
 export const APP_NOTES: Readonly<Record<string, string>> = {

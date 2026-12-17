@@ -58,6 +58,8 @@ interface Pending {
 export class WindowsDriver implements DesktopDriver {
   /** Set by the caller: the user pressed Esc twice, clicked the indicator, or took the mouse or keyboard. */
   onStop: (by: StopReason) => void = () => {};
+  /** Chrome profile folder (`Profile 6`) Wingman opens its own window in; Chrome's last used one when unset. */
+  chromeProfile: string | null = null;
   #child: ChildProcessWithoutNullStreams;
   #pending = new Map<number, Pending>();
   #n = 0;
@@ -134,7 +136,12 @@ export class WindowsDriver implements DesktopDriver {
       if (action.kind === 'open_app') {
         const known = Object.hasOwn(APPS, action.app) ? APPS[action.app] : undefined;
         if (!known) throw new Error(`Wingman does not know how to open ${action.app}`);
-        await this.#call('open', { file: known.open, process: known.process });
+        await this.#call('open', {
+          file: known.open,
+          process: known.process,
+          arguments:
+            known.process === 'chrome' && this.chromeProfile ? `--profile-directory="${this.chromeProfile}"` : '',
+        });
       } else if (action.kind === 'focus_app' || action.kind === 'close_app') {
         await this.#call(action.kind === 'focus_app' ? 'focus' : 'close', { process: processOf(action.app) });
       } else {
