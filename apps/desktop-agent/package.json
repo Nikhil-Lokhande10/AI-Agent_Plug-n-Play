@@ -11,6 +11,7 @@
     }
   },
   "scripts": {
+    "start": "node --conditions=source --import tsx src/cli.ts",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config ../../vitest.config.ts"

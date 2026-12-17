@@ -127,6 +127,13 @@ export const ConversationDetailSchema = Type.Object(
 );
 export type ConversationDetail = Static<typeof ConversationDetailSchema>;
 
+/** `GET /runtime/v1/models`: what the user may pick. `vision` models can also drive the PC (computer-use-v1 §6). */
+export const ModelInfoSchema = Type.Object(
+  { id: Type.String(), size: Nullable(Type.String()), vision: Type.Boolean(), default: Type.Boolean() },
+  strict,
+);
+export type ModelInfo = Static<typeof ModelInfoSchema>;
+
 // ── messages and runs ────────────────────────────────────────────────────
 
 export const SendMessageBodySchema = Type.Object(
@@ -134,6 +141,8 @@ export const SendMessageBodySchema = Type.Object(
     text: Type.String({ minLength: 1, maxLength: 500 }),
     /** Regenerate or edit-and-resend: the latest finished run of this conversation, which this one replaces. */
     replacesRunId: Type.Optional(Nullable(Id)),
+    /** A model id from `GET /runtime/v1/models`; the server's default when absent. */
+    model: Type.Optional(Type.String({ minLength: 1, maxLength: 128 })),
   },
   strict,
 );

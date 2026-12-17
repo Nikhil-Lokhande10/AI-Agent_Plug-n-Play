@@ -35,7 +35,7 @@ The chat app should import **types only**: `import type { Turn, RuntimeEvent } f
 | 5 | GET | `/conversations/:id` | — | 200 | → `ConversationDetailSchema` |
 | 6 | PATCH | `/conversations/:id` | `{ title }` | 200 | `RenameConversationBodySchema` → `ConversationSummarySchema` |
 | 7 | DELETE | `/conversations/:id` | — | 204 | — |
-| 8 | POST | `/conversations/:id/messages` | `{ text, replacesRunId? }` + `Accept: text/event-stream` | 200 SSE | `SendMessageBodySchema` → stream of `RuntimeEventSchema` |
+| 8 | POST | `/conversations/:id/messages` | `{ text, replacesRunId?, model? }` + `Accept: text/event-stream` | 200 SSE | `SendMessageBodySchema` → stream of `RuntimeEventSchema` |
 | 9 | GET | `/runs/:runId` | — | 200 | → `TurnSchema` |
 | 10 | POST | `/runs/:runId/cancel` | `{}` | 202 | — |
 | 11 | PUT | `/runs/:runId/feedback` | `{ rating, comment }` | 204 | `FeedbackSchema` |
@@ -80,9 +80,10 @@ Soft delete: the conversation disappears from list, search and detail (later cal
 
 ### 2.8 `POST /conversations/:id/messages` (ask; streaming)
 
-Request `{ text, replacesRunId? }`, header `Accept: text/event-stream` (otherwise `406`). `text` is 1–500 characters.
+Request `{ text, replacesRunId?, model? }`, header `Accept: text/event-stream` (otherwise `406`). `text` is 1–500 characters.
 
 - **Clarification answers:** when the last turn ended with a `clarification` block, send the chosen option's text exactly as shown (or its 1-based number). The server resolves it; for value choices it runs the stored request without a model call.
+- **Model:** `model` is an id from `GET /runtime/v1/models` → `{ models: [{ id, size, vision, default }] }`; anything else is `INPUT_INVALID`. The list is `WINGMAN_LLM_MODELS` when set, otherwise every chat model the configured Ollama has. All share the configured base URL, so the locality rules do not change.
 - **Regenerate:** send the same question text with `replacesRunId` = the latest turn's `runId`.
 - **Edit and resend:** send the new text with `replacesRunId` = the latest turn's `runId`.
 - In both cases the server answers with the conversation context as it was **before** the replaced run, and the replaced turn drops out of the history. Only the latest finished turn can be replaced; otherwise `400 INPUT_INVALID`.

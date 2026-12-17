@@ -1,3 +1,4 @@
+import type { ScreenElement } from '@wingman/shared';
 import { signDeviceChallenge } from './crypto.js';
 import {
   type AppTier,
@@ -10,13 +11,18 @@ import {
 export interface ScreenCapture {
   width: number;
   height: number;
+  /** PNG bytes, already masked: only the visible apps' windows, password fields blacked out. */
   pixels: Uint8Array;
+  secureField?: boolean;
+  elements?: ScreenElement[];
 }
 
 export interface DesktopDriver {
   getFrontmostApp(): Promise<string | null>;
-  captureScreen(): Promise<ScreenCapture>;
+  captureScreen(visibleApps: string[]): Promise<ScreenCapture>;
   executeAction(action: DesktopAction, signal: AbortSignal): Promise<void>;
+  /** Drives the on-screen indicator and the takeover watch. */
+  setSession?(state: SessionState): Promise<void>;
 }
 
 export interface ChannelSocket {
@@ -26,12 +32,14 @@ export interface ChannelSocket {
   addEventListener(type: 'close', listener: () => void): void;
 }
 
+export type SessionState = 'working' | 'waiting' | 'ended';
 export type StopReason = 'hotkey' | 'button' | 'takeover';
 
 export type CoreChannelFrame =
   | { type: 'challenge'; nonce: string }
   | { type: 'ready' }
-  | { type: 'action'; id: string; sessionId: string; action: DesktopAction }
+  | { type: 'action'; id: string; sessionId: string; action: DesktopAction; capture?: boolean; visibleApps?: string[] }
+  | { type: 'session'; sessionId: string; state: SessionState }
   | { type: 'stop'; sessionId: string };
 
 export type AgentChannelFrame =
@@ -43,6 +51,9 @@ export type AgentChannelFrame =
       error: string | null;
       frontmostApp: string | null;
       screen: { width: number; height: number; sha256: string } | null;
+      pixels?: string;
+      secureField?: boolean;
+      elements?: ScreenElement[];
     }
   | { type: 'stopped'; sessionId: string; by: StopReason };
 
@@ -76,14 +87,15 @@ export interface DesktopAgentOptions {
 
 /**
  * Wingman Desktop Agent (T5.03): authenticates over `/device/v1/channel` using Ed25519
- * device signatures, executes bounded/tier-checked actions via `DesktopDriver`, keeps raw
- * screenshots local (sending SHA-256 digests only), and halts within <= 1 s on stop/takeover.
+ * device signatures, executes bounded/tier-checked actions via `DesktopDriver`, sends a masked
+ * screenshot only when the core asks for one (`capture`, otherwise a SHA-256 digest), and halts within <= 1 s on stop/takeover.
  */
 export class DesktopAgent {
   private readonly opts: DesktopAgentOptions;
   private socket: ChannelSocket | null = null;
   private lastScreen: ScreenBounds | null = null;
   private activeSessionId: string | null = null;
+  private stoppedSession: string | null = null;
   private activeAbort: AbortController | null = null;
   private status: 'disconnected' | 'authenticating' | 'ready' | 'working' | 'stopped' = 'disconnected';
 
@@ -98,6 +110,10 @@ export class DesktopAgent {
   private setStatus(next: typeof this.status) {
     this.status = next;
     this.opts.onStatusChange?.(next);
+  }
+
+  private indicate(state: SessionState): void {
+    void this.opts.driver.setSession?.(state).catch(() => {});
   }
 
   connect(wsUrl: string, socketFactory?: (url: string) => ChannelSocket): void {
@@ -119,6 +135,7 @@ export class DesktopAgent {
       this.activeAbort?.abort();
       this.activeAbort = null;
       this.activeSessionId = null;
+      this.indicate('ended');
       this.socket = null;
       this.setStatus('disconnected');
     });
@@ -136,7 +153,9 @@ export class DesktopAgent {
     this.activeAbort?.abort();
     this.activeAbort = null;
     const sessionId = this.activeSessionId;
+    this.stoppedSession = sessionId;
     this.activeSessionId = null;
+    this.indicate('ended');
     if (sessionId && this.socket) {
       this.sendFrame({ type: 'stopped', sessionId, by });
     }
@@ -163,12 +182,20 @@ export class DesktopAgent {
       }
       return;
     }
+    if (frame.type === 'session') {
+      if (frame.state === 'ended' && this.activeSessionId !== frame.sessionId) return;
+      this.activeSessionId = frame.state === 'ended' ? null : frame.sessionId;
+      this.stoppedSession = null;
+      this.indicate(frame.state);
+      return;
+    }
     if (frame.type === 'action') {
       await this.runAction(frame);
     }
   }
 
   private async runAction(frame: Extract<CoreChannelFrame, { type: 'action' }>): Promise<void> {
+    if (frame.sessionId === this.stoppedSession) return; // the user took the PC back; nothing more runs
     this.activeSessionId = frame.sessionId;
     const ac = new AbortController();
     this.activeAbort = ac;
@@ -176,6 +203,7 @@ export class DesktopAgent {
 
     let frontmostApp: string | null = null;
     let screenMeta: { width: number; height: number; sha256: string } | null = null;
+    let extra: Pick<ScreenCapture, 'secureField' | 'elements'> & { pixels?: string } = {};
 
     try {
       frontmostApp = await this.opts.driver.getFrontmostApp();
@@ -199,9 +227,14 @@ export class DesktopAgent {
       }
 
       if (frame.action.kind === 'screenshot') {
-        const cap = await this.opts.driver.captureScreen();
+        const cap = await this.opts.driver.captureScreen(frame.visibleApps ?? []);
         this.lastScreen = { width: cap.width, height: cap.height };
         screenMeta = { width: cap.width, height: cap.height, sha256: digestScreenshot(cap.pixels) };
+        extra = {
+          ...(cap.secureField === undefined ? {} : { secureField: cap.secureField }),
+          ...(cap.elements ? { elements: cap.elements } : {}),
+          ...(frame.capture ? { pixels: Buffer.from(cap.pixels).toString('base64') } : {}),
+        };
       } else {
         await this.opts.driver.executeAction(frame.action, ac.signal);
         frontmostApp = await this.opts.driver.getFrontmostApp();
@@ -215,6 +248,7 @@ export class DesktopAgent {
           error: null,
           frontmostApp,
           screen: screenMeta,
+          ...extra,
         });
       }
     } catch (err) {

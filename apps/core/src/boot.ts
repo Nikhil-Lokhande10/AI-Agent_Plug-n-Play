@@ -22,6 +22,7 @@ import type { ConnectorConfig } from './connections/oauth.js';
 import { DatasetCache } from './context/index.js';
 import { createCoreDb, migrateCore, upsertTenants } from './db/index.js';
 import { DevIdentityResolver, SessionIdentityResolver } from './identity/index.js';
+import { ModelCatalog } from './models.js';
 import { loadRegistry, validatePackConfig } from './registry/index.js';
 import { type AppDeps, buildApp, llmProbe } from './server.js';
 import { loadDeployment, type SourceConfig } from './sources.js';
@@ -228,20 +229,23 @@ export async function createCore(
       source.status = source.disabledJoins.size > 0 ? 'degraded' : 'ok';
     }
 
-    const model =
-      opts.model ??
-      createChatModel({
-        provider: config.llm.provider,
-        model: config.llm.model,
-        baseUrl: config.llm.baseUrl,
-        apiKey: config.llm.apiKey,
-        structured: config.llm.structured,
-      });
+    const modelConfig = {
+      provider: config.llm.provider,
+      model: config.llm.model,
+      baseUrl: config.llm.baseUrl,
+      apiKey: config.llm.apiKey,
+      structured: config.llm.structured,
+    };
+    const model = opts.model ?? createChatModel(modelConfig);
     const deps: AppDeps = {
       db,
       corePool,
       sources,
       registry,
+      models: new ModelCatalog(modelConfig, model, {
+        allow: config.selectableModels,
+        visionModel: config.visionModel,
+      }),
       modelFor: () => model, // every modelHint maps to the env defaults (01 §11.3)
       clock: config.clock,
       logger,
@@ -263,24 +267,6 @@ export async function createCore(
       devMode: config.devMode,
       ui: config.ui,
       tenants: deployment.tenants,
-      ...(config.visionModel || config.llm.provider === 'scripted'
-        ? {
-            vision: {
-              model:
-                config.visionModel && config.llm.provider !== 'scripted'
-                  ? createChatModel({
-                      provider: config.llm.provider,
-                      model: config.visionModel,
-                      baseUrl: config.llm.baseUrl,
-                      apiKey: config.llm.apiKey,
-                      structured: config.llm.structured,
-                    })
-                  : model,
-              baseUrl: config.llm.baseUrl,
-              localHosts: config.llm.localHosts,
-            },
-          }
-        : {}),
       llmProbe: llmProbe(model, config.llm.baseUrl),
     };
     return { app: buildApp(deps), deps, close };

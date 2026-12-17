@@ -32,7 +32,7 @@ function SqlBlockView({
 }) {
   return (
     <details className="wm-sql-box">
-      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>SQL ({dialect})</summary>
+      <summary>View the SQL ({dialect})</summary>
       <pre>
         <code>{sql}</code>
       </pre>
@@ -345,8 +345,7 @@ export function BlockRenderer({
       const b = block as { type: 'error'; problem: Problem };
       return (
         <div className="wm-notice wm-notice--error" role="alert">
-          <strong>{uiMessageForProblem(b.problem)}</strong>{' '}
-          <span className="wm-badge wm-badge--danger">{b.problem.code}</span>
+          {uiMessageForProblem(b.problem)} <small className="wm-muted">{b.problem.code}</small>
         </div>
       );
     }

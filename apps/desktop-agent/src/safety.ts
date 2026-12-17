@@ -86,6 +86,10 @@ export function checkAgentActionSafety(params: {
   defaultTier?: AppTier;
   lastScreen: ScreenBounds | null;
 }): { ok: true } | { ok: false; reason: string } {
+  // Screenshots and waits change nothing; what they show is masked to the granted apps by the driver.
+  if (params.action.kind === 'screenshot' || params.action.kind === 'wait') return { ok: true };
+  if (params.action.kind === 'key' && params.action.keys.includes('meta'))
+    return { ok: false, reason: 'Windows-key shortcuts are not allowed' };
   const targetApp =
     params.action.kind === 'open_app' || params.action.kind === 'focus_app' || params.action.kind === 'close_app'
       ? params.action.app

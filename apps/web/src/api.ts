@@ -6,6 +6,10 @@ import type {
   DevTenantInfo,
   Feedback,
   MeResponse,
+  ModelInfo,
+  PcApp,
+  PcDevice,
+  PcEvent,
   Problem,
   RuntimeEvent,
   SessionResponse,
@@ -38,6 +42,8 @@ export function uiMessageForProblem(p: Problem): string {
       return 'A run is already active in this conversation. Stop it before sending another message.';
     case 'SOURCE_UNAVAILABLE':
       return 'The data source is unavailable right now.';
+    case 'PLANNER_TIMEOUT':
+      return 'The model took too long to answer. Try again, or pick a smaller model.';
     case 'FORBIDDEN':
       return p.detail ?? 'You do not have permission for this action.';
     default:
@@ -184,6 +190,61 @@ export function createRuntimeClient(options: RuntimeClientOptions = {}) {
       return requestJson<StartersResponse>('/runtime/v1/starters');
     },
 
+    async listModels(): Promise<ModelInfo[]> {
+      return (await requestJson<{ models: ModelInfo[] }>('/runtime/v1/models')).models;
+    },
+
+    async listDevices(): Promise<PcDevice[]> {
+      return (await requestJson<{ devices: PcDevice[] }>('/runtime/v1/devices')).devices;
+    },
+
+    createPairingCode(): Promise<{ code: string; expiresAt: string }> {
+      return requestJson('/runtime/v1/devices/pairing-codes', { method: 'POST' });
+    },
+
+    removeDevice(id: string): Promise<void> {
+      return requestJson(`/runtime/v1/devices/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    },
+
+    async listPcApps(): Promise<PcApp[]> {
+      return (await requestJson<{ apps: PcApp[] }>('/runtime/v1/computer/apps')).apps;
+    },
+
+    decidePcAction(confirmationId: string, decision: 'approve' | 'deny'): Promise<{ status: string }> {
+      return requestJson(`/runtime/v1/computer/confirmations/${encodeURIComponent(confirmationId)}/${decision}`, {
+        method: 'POST',
+      });
+    },
+
+    /** Runs one PC task; aborting the signal closes the stream, which stops the agent. */
+    async runPcTask(
+      body: { deviceId: string; goal: string; apps: string[]; model?: string },
+      signal: AbortSignal,
+      onEvent: (e: PcEvent) => void,
+    ): Promise<void> {
+      const res = await fetchFn(`${baseUrl}/runtime/v1/computer/sessions`, {
+        method: 'POST',
+        headers: { accept: 'text/event-stream', 'content-type': 'application/json', ...authHeaders() },
+        body: JSON.stringify(body),
+        signal,
+      });
+      if (!res.ok || !res.body) throw new ApiProblemError(await parseProblem(res));
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) return;
+        buffer += value;
+        const frames = buffer.split('\n\n');
+        buffer = frames.pop() ?? '';
+        for (const f of frames) {
+          const event = /^event: (.*)$/m.exec(f)?.[1];
+          const data = /^data: (.*)$/m.exec(f)?.[1];
+          if (event && data) onEvent({ event, data: JSON.parse(data) } as PcEvent);
+        }
+      }
+    },
+
     listConversations(params: { query?: string; cursor?: string; limit?: number } = {}): Promise<{
       conversations: ConversationSummary[];
       nextCursor: string | null;
@@ -281,12 +342,14 @@ export function createRuntimeClient(options: RuntimeClientOptions = {}) {
       conversationId: string;
       text: string;
       replacesRunId?: string | null;
+      model?: string | null;
       signal?: AbortSignal;
       pollIntervalMs?: number;
       onEvent: (evt: RuntimeEvent) => void;
       onRecoveredTurn?: (turn: UiTurn) => void;
     }): Promise<void> {
-      const payload: { text: string; replacesRunId?: string } = { text: params.text };
+      const payload: { text: string; replacesRunId?: string; model?: string } = { text: params.text };
+      if (params.model) payload.model = params.model;
       if (params.replacesRunId) payload.replacesRunId = params.replacesRunId;
 
       let res = await fetchFn(

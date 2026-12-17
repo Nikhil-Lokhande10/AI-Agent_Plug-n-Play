@@ -1,3 +1,4 @@
+import { Check, ChevronRight, LoaderCircle, X } from 'lucide-react';
 import type { RunTimings, StepItem } from '../types.js';
 
 export interface ToolActivityPanelProps {
@@ -6,64 +7,37 @@ export interface ToolActivityPanelProps {
   isRunning: boolean;
 }
 
+const words = (s: StepItem) => (s.kind === 'plan' ? 'Worked out the question' : `Ran ${s.name.replaceAll('_', ' ')}`);
+
+/** What the assistant did, folded to one line; opens to every step with its time. */
 export function ToolActivityPanel({ steps, timings, isRunning }: ToolActivityPanelProps) {
+  if (isRunning)
+    return (
+      <p className="wm-thinking" role="status">
+        <LoaderCircle size={16} className="wm-spin" aria-hidden="true" />
+        {steps.some((s) => s.kind === 'tool') ? 'Getting the answer' : 'Thinking'}
+      </p>
+    );
   if (steps.length === 0 && !timings) return null;
-
-  const activeStep = steps.find((s) => s.status === 'started');
-  const summaryLabel = activeStep
-    ? `Working: ${activeStep.name}…`
-    : timings
-      ? `Activity (${steps.length} ${steps.length === 1 ? 'step' : 'steps'} · ${timings.totalMs} ms)`
-      : `Activity (${steps.length} ${steps.length === 1 ? 'step' : 'steps'})`;
-
   return (
-    <details className="wm-steps" open={isRunning}>
-      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{summaryLabel}</summary>
-      <ul
-        style={{
-          listStyle: 'none',
-          padding: 0,
-          margin: '0.5rem 0 0',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.35rem',
-        }}
-      >
-        {steps.map((s) => {
-          const badgeClass =
-            s.status === 'ok'
-              ? 'wm-badge--success'
-              : s.status === 'error'
-                ? 'wm-badge--danger'
-                : s.status === 'started'
-                  ? 'wm-badge--general'
-                  : '';
-          return (
-            <li
-              key={s.stepId}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}
-            >
-              <span>
-                <span className="wm-badge" style={{ marginRight: '0.4rem' }}>
-                  {s.kind}
-                </span>
-                <code>{s.name}</code>
-              </span>
-              <span>
-                <span className={`wm-badge ${badgeClass}`.trim()}>{s.status}</span>
-                {s.durationMs !== null && (
-                  <span style={{ marginLeft: '0.4rem', color: 'var(--text-muted)' }}>{s.durationMs} ms</span>
-                )}
-              </span>
-            </li>
-          );
-        })}
+    <details className="wm-steps">
+      <summary>
+        <ChevronRight size={14} aria-hidden="true" />
+        {timings ? `Answered in ${(timings.totalMs / 1000).toFixed(1)} s` : 'Steps'}
+      </summary>
+      <ul>
+        {steps.map((s) => (
+          <li key={s.stepId}>
+            {s.status === 'ok' ? (
+              <Check size={14} aria-label="Done" />
+            ) : (
+              <X size={14} aria-label={s.status === 'error' ? 'Failed' : 'Stopped'} />
+            )}
+            <span>{words(s)}</span>
+            {s.durationMs !== null && <span className="wm-muted">{s.durationMs} ms</span>}
+          </li>
+        ))}
       </ul>
-      {timings && (
-        <div style={{ marginTop: '0.45rem', color: 'var(--text-muted)', fontSize: '0.775rem' }}>
-          Plan: {timings.planMs} ms · Query: {timings.queryMs} ms · Total: {timings.totalMs} ms
-        </div>
-      )}
     </details>
   );
 }
