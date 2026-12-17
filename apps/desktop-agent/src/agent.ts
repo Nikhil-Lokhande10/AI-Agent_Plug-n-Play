@@ -15,6 +15,7 @@ export interface ScreenCapture {
   pixels: Uint8Array;
   secureField?: boolean;
   elements?: ScreenElement[];
+  focus?: { role: string; name: string };
 }
 
 export interface DesktopDriver {
@@ -54,6 +55,7 @@ export type AgentChannelFrame =
       pixels?: string;
       secureField?: boolean;
       elements?: ScreenElement[];
+      focus?: { role: string; name: string };
     }
   | { type: 'stopped'; sessionId: string; by: StopReason };
 
@@ -203,7 +205,7 @@ export class DesktopAgent {
 
     let frontmostApp: string | null = null;
     let screenMeta: { width: number; height: number; sha256: string } | null = null;
-    let extra: Pick<ScreenCapture, 'secureField' | 'elements'> & { pixels?: string } = {};
+    let extra: Pick<ScreenCapture, 'secureField' | 'elements' | 'focus'> & { pixels?: string } = {};
 
     try {
       frontmostApp = await this.opts.driver.getFrontmostApp();
@@ -233,6 +235,7 @@ export class DesktopAgent {
         extra = {
           ...(cap.secureField === undefined ? {} : { secureField: cap.secureField }),
           ...(cap.elements ? { elements: cap.elements } : {}),
+          ...(cap.focus ? { focus: cap.focus } : {}),
           ...(frame.capture ? { pixels: Buffer.from(cap.pixels).toString('base64') } : {}),
         };
       } else {

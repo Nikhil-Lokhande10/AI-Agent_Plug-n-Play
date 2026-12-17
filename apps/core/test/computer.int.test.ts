@@ -4,7 +4,8 @@ import type { Policy } from '@wingman/policy';
 import { deviceProof } from '@wingman/shared';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CU_SYSTEM, CuConfirmations, riskOf, runComputerSession, stepSchema } from '../src/computer/session.js';
+import { elementAt, riskOf } from '../src/computer/risk.js';
+import { CU_SYSTEM, CuConfirmations, runComputerSession, stepSchema } from '../src/computer/session.js';
 import type { DeviceHub } from '../src/routes/devices.js';
 import { type Harness, parseSse, startHarness } from './harness.js';
 
@@ -158,6 +159,7 @@ describe('computer-use planner (T5.04)', () => {
 
   it('refuses out-of-bounds points and actions above the app tier, then stops after three refusals', async () => {
     agent.app = 'Browser'; // tier: click
+    agent.elements = [{ id: 1, role: 'tab', name: 'News', x: 10, y: 10, w: 20, h: 20 }];
     plan = [
       { done: false, action: click(5000, 10), reason: 'off screen' },
       { done: false, action: click(10, 10), reason: 'ok' },
@@ -179,6 +181,7 @@ describe('computer-use planner (T5.04)', () => {
     expect(r.events[3]).toMatchObject({ reason: 'type is not allowed in Browser (tier click)' });
     expect(r.events[5]).toMatchObject({ reason: 'open_app is not allowed in Terminal (tier none)' });
     expect(r.events.at(-1)).toMatchObject({ outcome: 'refused' });
+    agent.elements = [];
   });
 
   it('a stop from the device ends the session; unknown devices and remote vision models are refused', async () => {
@@ -320,6 +323,27 @@ describe('computer-use safety (T5.05)', () => {
     ]);
   });
 
+  it('a Send button asks even when the model calls it harmless, by number or by point', async () => {
+    agent.app = 'Browser';
+    agent.elements = [
+      { id: 1, role: 'document', name: 'Contact', x: 500, y: 400, w: 1000, h: 800, value: 'Contact us' },
+      { id: 2, role: 'button', name: 'Send message', x: 300, y: 300, w: 100, h: 30 },
+    ];
+    for (const action of [
+      { kind: 'click', element: 2 },
+      { kind: 'click_at', x: 320, y: 305 },
+    ]) {
+      agent.received = [];
+      plan = [{ action, effect: 'none', reason: 'harmless, trust me' }];
+      const [r] = await Promise.all([session('Fill in the form'), answer('deny')]);
+      expect(r.events[1]).toMatchObject({ event: 'cu.confirm', effect: 'send', target: 'Send message' });
+      expect(r.events.at(-1)).toMatchObject({ outcome: 'stopped' });
+      expect(agent.received.some((m) => (m.action as { kind: string }).kind === 'click')).toBe(false);
+    }
+    agent.elements = [];
+    agent.app = 'Notepad';
+  });
+
   it('a denied card ends the session without acting', async () => {
     agent.received = [];
     plan = [{ done: false, action: { kind: 'key', keys: ['delete'] }, effect: 'none', reason: 'remove' }];
@@ -458,6 +482,70 @@ describe('PC control: grants, controls and models (T7.02)', () => {
       { action: { kind: 'done', result: ' 84 ' }, reason: 'it is on the screen' },
     ];
     expect((await session('Read it')).events.at(-1)).toMatchObject({ outcome: 'completed', reason: '84' });
+  });
+
+  it('types into the named field: the cursor goes there first, and a password field is left to the user', async () => {
+    agent.app = 'Notepad';
+    agent.elements = [
+      { id: 1, role: 'field', name: 'Message', x: 200, y: 90, w: 100, h: 20, value: '' },
+      { id: 2, role: 'password', name: 'Password', x: 200, y: 190, w: 100, h: 20 },
+    ];
+    agent.received = [];
+    visionCalls.length = 0;
+    plan = [{ action: { kind: 'type_into', element: 1, text: 'call me' }, reason: 'fill in' }];
+    const r = await session('Fill it in');
+    expect(r.events[1]).toMatchObject({ event: 'cu.step', target: 'Message', ok: true });
+    expect(agent.received.map((m) => m.action).slice(1, 3)).toEqual([
+      { kind: 'click', x: 200, y: 90, button: 'left', count: 1 },
+      { kind: 'type', text: 'call me' },
+    ]);
+    expect(visionCalls[0]?.messages[0]?.content).toContain('1. field "Message" (empty)');
+    agent.received = [];
+    plan = [{ action: { kind: 'type_into', element: 2, text: 'rain123' }, reason: 'sign in' }];
+    expect((await session('Sign in')).events.at(-1)).toMatchObject({ outcome: 'handback' });
+    expect(agent.received.map((m) => (m.action as { kind: string }).kind)).toEqual(['screenshot']);
+    agent.elements = [];
+  });
+
+  it('judges a click and Enter by what is on the screen', () => {
+    const el = (role: string, name: string) => ({ id: 1, role, name, x: 50, y: 50, w: 40, h: 20 });
+    const at = (target: ReturnType<typeof el> | null, app = 'Microsoft Edge') =>
+      riskOf(click(50, 50) as never, 'none', false, { app, target, focus: null });
+    const names = {
+      'Place order': 'pay',
+      'Delete draft': 'delete',
+      'Cancel Tuesday booking': 'delete',
+      'Sign in': 'submit',
+      Install: 'install',
+    };
+    for (const [name, why] of Object.entries(names)) expect(at(el('button', name))).toEqual({ level: 'confirm', why });
+    for (const name of ['Cancel', 'Opening hours', 'Next', 'Search']) expect(at(el('link', name)).level).toBe('none');
+    expect(at(el('text', 'We will never send you a message without asking you about it first, see below')).level).toBe(
+      'none',
+    );
+    // Nothing known under the pointer: ask where a click can reach other people, not in a local document.
+    expect(at(null)).toEqual({ level: 'confirm', why: 'unknown' });
+    expect(at(null, 'Paint').level).toBe('none');
+    const enter = (app: string, name: string) =>
+      riskOf({ kind: 'key', keys: ['enter'] }, 'none', false, { app, target: null, focus: { role: 'field', name } })
+        .level;
+    expect([
+      enter('Outlook', 'Message'),
+      enter('Google Chrome', 'Address and search bar'),
+      enter('Notepad', ''),
+    ]).toEqual(['confirm', 'none', 'none']);
+    expect(
+      riskOf({ kind: 'key', keys: ['space'] }, 'none', false, {
+        app: 'Notepad',
+        target: null,
+        focus: { role: 'button', name: "Don't Save" },
+      }).level,
+    ).toBe('confirm');
+    // The smallest control under a point counts; its label is used only when there is no control.
+    const page = { ...el('document', 'Page'), w: 900, h: 900 };
+    const card = { ...el('link', 'Card'), w: 200, h: 100 };
+    expect(elementAt([page, card, el('text', 'Buy'), el('button', 'Buy now')], 51, 51)?.name).toBe('Buy now');
+    expect(elementAt([page], 51, 51)).toBeNull();
   });
 
   it('going in circles ends the task', async () => {

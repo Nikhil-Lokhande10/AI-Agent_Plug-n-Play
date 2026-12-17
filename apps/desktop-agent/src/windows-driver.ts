@@ -115,6 +115,7 @@ export class WindowsDriver implements DesktopDriver {
       png: string;
       secure: boolean;
       elements: NonNullable<ScreenCapture['elements']>;
+      focus: { role: string; name: string } | null;
     };
     return {
       width: v.width,
@@ -122,6 +123,7 @@ export class WindowsDriver implements DesktopDriver {
       pixels: Buffer.from(v.png, 'base64'),
       secureField: v.secure,
       elements: v.elements,
+      ...(v.focus ? { focus: v.focus } : {}),
     };
   }
 

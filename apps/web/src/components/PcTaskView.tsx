@@ -44,7 +44,9 @@ export function describeAction(a: PcAction, target: string | null): { done: stri
         will: `${a.count === 2 ? 'double-click' : 'click'}${on}`,
       };
     case 'type':
-      return { done: 'Typed text', will: 'type text' };
+      return target
+        ? { done: `Typed into “${target}”`, will: `type into “${target}”` }
+        : { done: 'Typed text', will: 'type text' };
     case 'key':
       return { done: `Pressed ${keys}`, will: `press ${keys}` };
     case 'scroll':
@@ -73,6 +75,7 @@ const EFFECT: Record<string, string> = {
   pay: 'This makes a payment.',
   install: 'This installs something.',
   settings: 'This changes a setting.',
+  unknown: 'Wingman cannot tell what is there.',
 };
 
 export interface PcTaskViewProps {
