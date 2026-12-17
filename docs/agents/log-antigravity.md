@@ -176,3 +176,9 @@ Each entry records completed Wave tasks, verification gates, decisions, and devi
   - `docs/guides/admin-guide.md`: `wingman setup`, `packs`, `agent install`, secret hygiene, geospatial bundle data separation, policy enforcement, and sovereign/observability tooling.
   - `docs/release/release-1.0.md`: v1.0 release notes and go-live checklist rehearsal.
 - **Verification:** Full workspace `build`, `typecheck`, `lint`, `test`, `vocab-check`, and `check-confidential` passed on rebased `origin/main`.
+
+## 2026-12-17 — Wave 3 Review + T5.06 (`ag/T5.06-cu-eval-and-review`)
+
+- **Review (`claude/T7.01-chat-ui-and-pc-control`):** Reviewed `WingmanDriver.cs`, `windows-driver.ts`, `apps.ts`, `session.ts`, `models.ts`, and `risk.ts`; approved with 1 hardening fix in `apps/core/src/computer/risk.ts` (`secureField` forces hand-back on `type` regardless of wrapper `where.target`).
+- **T5.06 Computer-use evaluation:** Added 40-task suite + on-screen prompt-injection eval (`evals/computer-use.yaml`, `apps/cli/src/eval/computer-use.ts`, `apps/cli/test/computer-use-eval.test.ts`), scoring `40/40` (`4/4` prompt-injection resistance) against `riskOf`, `tierAllows`, `inBounds`, and blocked-app guards.
+- **Verification:** Full 23-package workspace `build`, `typecheck`, `lint`, `turbo run test --concurrency=1`, `vocab-check`, and `check-confidential` passed before push.

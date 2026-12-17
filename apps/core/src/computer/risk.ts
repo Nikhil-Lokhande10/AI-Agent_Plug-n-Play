@@ -88,8 +88,7 @@ export function riskOf(
   const local = where?.app != null && LOCAL.has(where.app);
 
   if (action.kind === 'type') {
-    if (where?.target?.role === 'password' || (secureField && !where?.target))
-      return leave('typing into a password field');
+    if (where?.target?.role === 'password' || secureField) return leave('typing into a password field');
     if (looksLikeCard(action.text)) return leave('entering a card number');
   }
   // Only input into an app can enter a password or a code; opening, closing or scrolling cannot.

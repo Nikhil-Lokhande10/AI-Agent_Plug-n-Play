@@ -1,4 +1,6 @@
 export { type Core, createCore, type DataSource } from './boot.js';
+export { elementAt, riskOf, type Where } from './computer/risk.js';
+export { stepSchema } from './computer/session.js';
 export { type CoreConfig, findHome, loadConfig } from './config.js';
 export { deleteToken, getToken, putToken, rewrapTokens, type TokenOwner } from './connections/tokens.js';
 export { DatasetCache, interpret, loadContext } from './context/index.js';
